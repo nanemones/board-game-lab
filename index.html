@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="給六年級的經典桌遊練習場。用同一台平板操作雙方，觀察規則如何改變選擇。"><title>桌遊機制研究所</title><link rel="stylesheet" href="./style.css"></head>
+<body>
+<header class="mast"><div class="wrap"><p class="eyebrow">六年級生態桌遊設計課</p><h1>桌遊機制研究所</h1><p>用同一台平板輪流操控兩方。先玩幾回合，再想：哪一條規則讓我做了選擇？</p></div></header>
+<main class="wrap">
+<nav aria-label="選擇桌遊" id="nav"></nav>
+<div class="game-top"><div><p id="kind" class="eyebrow"></p><h2 id="title"></h2><div class="now-bar"><p id="now" class="turn-pill" aria-hidden="true"></p><p id="nowMsg" class="now-msg" aria-hidden="true"></p></div></div><div class="actions"><button id="rules" class="primary" type="button">完整規則</button><button id="reset" type="button">重開這局</button></div></div>
+<div class="layout"><section class="panel" aria-labelledby="title"><div id="board"></div></section><aside class="guide panel"><p class="eyebrow">回合提示</p><h3 id="turn" aria-live="polite"></h3><p id="msg" role="status" aria-live="polite"></p><details open><summary>輪到我時，怎麼做？</summary><ol id="steps"></ol></details><div class="reflection"><b>設計師想一想</b><p>如果要把這個玩法放進你的生態桌遊，你想留下哪一條規則，又想改哪一條？</p></div></aside></div>
+<footer>借一個玩法　／　選一個議題　／　根據真實情境改規則 <span>｜</span> <a href="./credits.html">參考作品與授權</a></footer>
+</main>
+<dialog id="rulesDialog" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><button id="closeRules" type="button">關閉</button></div><ol id="ruleList"></ol></dialog>
+<script src="./vendor/chess.js" defer></script><script src="./vendor/xiangqi.js" defer></script><script src="./strategy.js" defer></script><script src="./grid.js" defer></script><script src="./cards.js" defer></script><script src="./race.js" defer></script><script src="./app.js" defer></script>
+</body></html>
