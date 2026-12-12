@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 const by=id=>document.getElementById(id);
-const keys=['reversi','ttt','monopoly','xiangqi','chess','checkers','snakes','uno','memory','bingo'];
+const keys=['reversi','ttt','monopoly','xiangqi','chess','checkers','snakes','uno','memory','bingo','dobutsu'];
 const turns={
 reversi:['點一個能夾住對手棋子的空格。','一般規則會翻開所有夾住的棋子；入侵版的白方要再挑一顆翻。','如果沒有任何合法步，依畫面提示跳過。'],
 ttt:['點一個空格，放上目前這方的符號。','留意橫、直、斜三個連成一線。'],
@@ -12,7 +12,8 @@ checkers:['先點自己的棋子，再點合法的移動位置。','若開始連
 snakes:['點擲骰，棋子自動前進。','停在蛇頭或梯底會自動移動，再換下一方。'],
 uno:['查看桌上最上面一張牌的顏色、數字或符號。','點合法的牌出牌；無牌可出時，依提示抽牌。'],
 memory:['翻兩張尚未配對的牌。','配對成功繼續；沒配到就按「蓋回並換人」。'],
-bingo:['按抽號，把叫到的數字在兩張卡上標記。','按「檢查連線並換人」，看誰先連線。']
+bingo:['按抽號，把叫到的數字在兩張卡上標記。','按「檢查連線並換人」，看誰先連線。'],
+dobutsu:['觀察棋子邊緣圓點的方向，點自己的動物再點亮起格移動。','也可點自己持駒區的俘虜棋子，再點任一空格打入。','抓到對方獅子或讓己方獅子安全抵達對方底線即獲勝。']
 };
 const bank=window.GameBank??{}, games=keys.filter(k=>bank[k]);
 let current, state, feedback='';
