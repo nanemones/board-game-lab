@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS04-B 學習單 04-B：可直接剪裁試玩的遊戲原型（生態冒險島）｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS04-B・STEP 05・試玩原型</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 04-B：可直接剪裁試玩的遊戲原型（生態冒險島）</h1>
+      </div>
+      <p class="ws-subtitle">包含 24 格預設冒險地圖、8 張剪裁事件卡與空白擴充卡，以及 20 格／30 格空白地圖！</p>
+      
+    </div>
+    <h2 class="sec-title">一、預設 24 格 S 形生態冒險地圖（搭配 1 顆六面骰與米寶立即開玩！）</h2>
+    <div class="tip-box">行走順序：第 1 列左→右（1–6）、第 2 列右→左（7–12）、第 3 列左→右（13–18）、第 4 列右→左（19–24 終點）。</div>
+    <div class="proto-board" style="grid-template-columns:repeat(6,1fr);"><div class="proto-cell" style="height:24mm;background:#e8f5ee;"><strong>1. 起點營地</strong><span style="font-size:7.3pt;">所有探險家從這裡出發！</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>2. 林間小徑</strong><span style="font-size:7.3pt;">平安前進</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>3. 野果樹叢</strong><span style="font-size:7.3pt;">獲得 1 個食物資源</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>4. 生態事件</strong><span style="font-size:7.3pt;">抽 1 張事件卡</span></div><div class="proto-cell" style="height:24mm;background:#e8f5ee;"><strong>5. 順風山坡</strong><span style="font-size:7.3pt;">順風前進 2 格</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>6. 苔蘚石階</strong><span style="font-size:7.3pt;">平安前進</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>12. 生態事件</strong><span style="font-size:7.3pt;">抽 1 張事件卡</span></div><div class="proto-cell" style="height:24mm;background:#fff2ee;"><strong>11. 泥濘濕地</strong><span style="font-size:7.3pt;">打滑後退 2 格</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>10. 吊橋入口</strong><span style="font-size:7.3pt;">平安前進</span></div><div class="proto-cell" style="height:24mm;background:#e8f5ee;"><strong>9. 清澈溪流</strong><span style="font-size:7.3pt;">獲得 2 個資源</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>8. 生態事件</strong><span style="font-size:7.3pt;">抽 1 張事件卡</span></div><div class="proto-cell" style="height:24mm;background:#fff2ee;"><strong>7. 垃圾堆積</strong><span style="font-size:7.3pt;">失去 1 資源或退 1 格</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>13. 蜜源花海</strong><span style="font-size:7.3pt;">獲得 1 個資源</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>14. 老榕樹下</strong><span style="font-size:7.3pt;">平安前進</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>15. 賞鳥木屋</strong><span style="font-size:7.3pt;">觀察生態，休息 1 回合</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>16. 生態事件</strong><span style="font-size:7.3pt;">抽 1 張事件卡</span></div><div class="proto-cell" style="height:24mm;background:#e8f5ee;"><strong>17. 生態廊道</strong><span style="font-size:7.3pt;">動物通道前進 2 格</span></div><div class="proto-cell" style="height:24mm;background:#fff2ee;"><strong>18. 外來種叢生</strong><span style="font-size:7.3pt;">失去 1 資源或退 1 格</span></div><div class="proto-cell" style="height:24mm;background:#e8f5ee;"><strong>24. 生態守護終點</strong><span style="font-size:7.3pt;">抵達終點完成冒險！</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>23. 生態事件</strong><span style="font-size:7.3pt;">抽 1 張事件卡</span></div><div class="proto-cell" style="height:24mm;background:#fff2ee;"><strong>22. 落石路段</strong><span style="font-size:7.3pt;">繞路後退 2 格</span></div><div class="proto-cell" style="height:24mm;background:#e8f5ee;"><strong>21. 保育站補給</strong><span style="font-size:7.3pt;">獲得 2 個資源</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>20. 生態事件</strong><span style="font-size:7.3pt;">抽 1 張事件卡</span></div><div class="proto-cell" style="height:24mm;background:#fff;"><strong>19. 竹林步道</strong><span style="font-size:7.3pt;">平安前進</span></div></div>
+    <h2 class="sec-title">二、空白 20 格／30 格規劃格（依 B02 選擇使用）</h2>
+    <div class="proto-board" style="grid-template-columns:repeat(6,1fr);">
+      <div class="proto-cell" style="height:15mm;color:#777;">第 1 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 2 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 3 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 4 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 5 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 6 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 7 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 8 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 9 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 10 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 11 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 12 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 13 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 14 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 15 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 16 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 17 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 18 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 19 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 20 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 21 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 22 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 23 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 24 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 25 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 26 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 27 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 28 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 29 格</div><div class="proto-cell" style="height:15mm;color:#777;">第 30 格</div>
+    </div>
+    <div class="page-break"></div>
+    <h2 class="sec-title">三、沿虛線剪下 8 張預設生態事件卡 ＋ 1 張空白自訂事件卡</h2>
+    <div class="cut-grid">
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-01</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">森林大雨</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">及時雨讓植物快速生長，果實豐收。</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：獲得 2 個資源</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-02</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">季風助力</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">候鳥乘著順風飛越山谷。</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：前進 2 格</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-03</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">溪流垃圾</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">塑膠袋卡在溪邊，需要停下來清理。</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：失去 1 個資源（或退 1 格）</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-04</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">迷霧山徑</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">山區起濃霧，為了安全稍微折返。</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：後退 2 格</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-05</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">發現蜜源花叢</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">蝴蝶和蜜蜂指引你找到豐富棲地！</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：再擲一次骰子</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-06</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">保育志工支援</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">大家一起整理步道，彼此分享補給。</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：你與落後者各獲得 1 個資源</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-07</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">枯木下的獨角仙</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">發現健康的腐木生態，紀錄滿滿！</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：獲得 1 個資源</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-08</span><span>生態事件卡</span></div>
+          <div style="font-weight:800;font-size:10.5pt;margin-top:3px;">道路阻隔</div>
+          <div class="proto-card-art">（手繪插畫示意區）</div>
+          <div style="font-size:8.3pt;">柏油路切斷了動物通道，必須繞路。</div>
+          <div style="font-weight:700;font-size:8.8pt;border-top:1px solid #999;padding-top:3px;">效果：後退 1 格</div>
+        </div>
+        <div class="proto-card">
+          <div class="proto-card-head"><span>B-EVENT-自訂</span><span>空白事件卡</span></div>
+          <div style="font-size:9pt;">事件名稱：____________</div>
+          <div class="proto-card-art">（自由塗鴉草圖）</div>
+          <div style="font-size:8.5pt;">內容：________________<br>效果：________________</div>
+        </div></div>
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS04-B 學習單 04-B：可直接剪裁試玩的遊戲原型（生態冒險島）</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

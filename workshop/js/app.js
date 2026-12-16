@@ -1,0 +1,1420 @@
+'use strict';
+/**
+ * app.js — 我的第一款桌遊：小小桌遊設計師出版計畫（115冬紅心皇后生態好好玩）
+ * 主介面控制器：首頁、學生登入與作品空間、五種模板體驗、八關逐步精靈設計器、
+ * 視覺化配件編輯器、動態試玩與版本管理、手繪素材管理裁切、成品預覽與出版輸出。
+ */
+(function () {
+  const DATA = window.WORKSHOP_DATA;
+  const Store = window.WorkshopStore;
+  const Rules = window.RulesEngine;
+  const Budget = window.BudgetEngine;
+  const Play = window.PlaytestEngine;
+  const Art = window.ArtManager;
+  const Exporter = window.PrintExporter;
+
+  const state = {
+    view: 'home', // home | login | my_projects | templates | wizard | teacher
+    session: Store.getSession(),
+    projectId: null,
+    step: 1,
+    playSession: null,
+    impactAlert: [],
+    editingArtId: null,
+    editingArtParams: null,
+    printSheet: 'A4',
+    printBleed: 3,
+    saveStatus: '已就緒'
+  };
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function currentProject() {
+    return state.projectId ? Store.getProjectById(state.projectId) : null;
+  }
+
+  function isReadOnly(proj) {
+    if (!proj) return true;
+    if (state.session?.role === 'teacher') return false;
+    return proj.isDemo || !state.session || proj.studentCode !== state.session.studentCode;
+  }
+
+  function autoSave(proj, msg) {
+    if (!proj || isReadOnly(proj)) return;
+    try {
+      Store.upsertProject(proj, state.session);
+      state.saveStatus = msg || `已自動儲存 ${new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      const el = document.getElementById('top-save-badge');
+      if (el) el.textContent = '💾 ' + state.saveStatus;
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  function renderTopbar() {
+    const sess = state.session;
+    const topEl = document.getElementById('topbar-actions');
+    if (!topEl) return;
+    topEl.innerHTML = `
+      ${state.view === 'wizard' ? `<span class="save-badge" id="top-save-badge">💾 ${esc(state.saveStatus)}</span>` : ''}
+      <button type="button" class="btn-sm" id="nav-home">🏠 首頁</button>
+      <button type="button" class="btn-sm" id="nav-templates">🎲 五種模板</button>
+      ${sess ? `
+        <span class="user-pill">🪪 ${esc(sess.displayName)} (${esc(sess.studentCode)})</span>
+        ${sess.role === 'teacher' ? `<button type="button" class="btn-sm btn-gold" id="nav-teacher">🏫 教師後台</button>` : `<button type="button" class="btn-sm btn-gold" id="nav-my">📁 我的作品</button>`}
+        <button type="button" class="btn-sm" id="nav-logout">登出</button>
+      ` : `<button type="button" class="btn-sm btn-gold" id="nav-login">🔑 登入</button>`}`;
+
+    document.getElementById('nav-home').onclick = () => go('home');
+    document.getElementById('nav-templates').onclick = () => go('templates');
+    if (document.getElementById('nav-my')) document.getElementById('nav-my').onclick = () => go('my_projects');
+    if (document.getElementById('nav-teacher')) document.getElementById('nav-teacher').onclick = () => go('teacher');
+    if (document.getElementById('nav-login')) document.getElementById('nav-login').onclick = () => go('login');
+    if (document.getElementById('nav-logout')) {
+      document.getElementById('nav-logout').onclick = () => {
+        Store.setSession(null);
+        state.session = null;
+        state.projectId = null;
+        go('home');
+      };
+    }
+  }
+
+  function go(view, opts) {
+    state.view = view;
+    if (opts && opts.projectId !== undefined) state.projectId = opts.projectId;
+    if (opts && opts.step) state.step = opts.step;
+    state.impactAlert = [];
+    if (view !== 'wizard') state.editingArtId = null;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function render() {
+    renderTopbar();
+    const root = document.getElementById('app-root');
+    if (state.view === 'home') renderHome(root);
+    else if (state.view === 'login') renderLogin(root);
+    else if (state.view === 'my_projects') renderMyProjects(root);
+    else if (state.view === 'templates') renderTemplatesGallery(root);
+    else if (state.view === 'teacher') {
+      if (state.session?.role !== 'teacher') { go('login'); return; }
+      window.TeacherPanel.render(root, state.session, () => go('home'));
+    } else if (state.view === 'wizard') renderWizard(root);
+  }
+
+  // ========================================================
+  // 1. 首頁 (Section 十五)
+  // ========================================================
+  function renderHome(root) {
+    const c = DATA.common.course;
+    root.innerHTML = `
+      <section class="hero">
+        <div class="eyebrow">🌿 ${esc(c.courseName)}</div>
+        <h1>${esc(c.projectTitle)}：${esc(c.projectSubtitle)}</h1>
+        <p class="hero-sub">
+          你將成為一位真正的桌遊設計師！先選擇喜歡的基礎遊戲玩法，一步一步設計自己的生態世界、角色、規則和配件，透過同學試玩不斷改良，再<strong>親手畫出全部插畫</strong>，最後把自己的桌遊印成可以帶回家玩的實體成品！
+        </p>
+        <div class="hero-steps-banner">
+          <div class="hero-mini"><strong>1. 選模板・定規則</strong>60% 可玩模板 + 30% 引導選擇 + 10% 自由創作</div>
+          <div class="hero-mini"><strong>2. 做原型・去試玩</strong>紙本或網頁即時試玩，聽同學回饋升級 V2</div>
+          <div class="hero-mini"><strong>3. 親手畫插畫</strong>全部角色、地圖與封面都由你親自創作，不用 AI 假圖</div>
+          <div class="hero-mini"><strong>4. 實體出版</strong>自動排版與 300 元預算控管，印出專屬桌遊！</div>
+        </div>
+      </section>
+
+      <div class="grid-4" style="margin-bottom:1.25rem;">
+        <button type="button" class="entry-card" id="entry-start">
+          <div class="entry-icon">🚀</div>
+          <div>
+            <div class="entry-title">1. 開始設計我的桌遊</div>
+            <div class="entry-desc">用學生代號登入，從五種生態模板出發建立你的專屬作品！</div>
+          </div>
+          <span class="badge badge-ok">進入八大創作關卡 →</span>
+        </button>
+
+        <button type="button" class="entry-card" id="entry-continue">
+          <div class="entry-icon">📂</div>
+          <div>
+            <div class="entry-title">2. 繼續上次的設計</div>
+            <div class="entry-desc">打開你上次自動儲存的草稿、匯入備份檔或下載個人學習單。</div>
+          </div>
+          <span class="badge badge-info">我的作品空間 →</span>
+        </button>
+
+        <button type="button" class="entry-card" id="entry-templates">
+          <div class="entry-icon">🎮</div>
+          <div>
+            <div class="entry-title">3. 體驗五種桌遊模板</div>
+            <div class="entry-desc">先看看五款完整示範作品並親自試玩，再決定最想做哪一種！</div>
+          </div>
+          <span class="badge badge-warn">附 5 份完整示範 →</span>
+        </button>
+
+        <button type="button" class="entry-card" id="entry-teacher">
+          <div class="entry-icon">🏫</div>
+          <div>
+            <div class="entry-title">4. 教師管理後台</div>
+            <div class="entry-desc">全班進度總覽、作品審核、單價預算管理與合併送印輸出。</div>
+          </div>
+          <span class="badge badge-adv">教師專用入口 →</span>
+        </button>
+      </div>
+
+      <div class="panel panel-tint">
+        <h3>🔗 課堂雙軌資源（網頁工坊 ＋ 紙本學習單同步使用）</h3>
+        <p style="font-size:0.94rem;">
+          本工坊所有題目編號（W01–W06、A01–E07）與紙本 A4 學習單（WS01–WS10）完全同步。若平板沒電或網路不穩，隨時可切換紙本繼續設計！
+        </p>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <a class="btn btn-sm" href="../">🧪 返回經典「桌遊機制研究所」複習玩法</a>
+          <a class="btn btn-sm btn-gold" href="./worksheets/">📄 線上開啟／列印全套 A4 紙本學習單 (WS01–WS10)</a>
+          <button type="button" class="btn-sm" id="home-open-demos">🌟 直接試玩 5 份完整示範作品</button>
+        </div>
+      </div>`;
+
+    document.getElementById('entry-start').onclick = () => state.session ? go('my_projects') : go('login');
+    document.getElementById('entry-continue').onclick = () => state.session ? go('my_projects') : go('login');
+    document.getElementById('entry-templates').onclick = () => go('templates');
+    document.getElementById('home-open-demos').onclick = () => go('templates');
+    document.getElementById('entry-teacher').onclick = () => state.session?.role === 'teacher' ? go('teacher') : go('login');
+  }
+
+  // ========================================================
+  // 2. 學生與教師登入頁
+  // ========================================================
+  function renderLogin(root) {
+    const settings = Store.loadTeacherSettings();
+    root.innerHTML = `
+      <div class="grid-2">
+        <div class="panel">
+          <span class="badge badge-ok">學生專用・免填個資</span>
+          <h2>🪪 小小設計師登入</h2>
+          <p style="color:var(--muted);font-size:0.92rem;">請選擇老師發放給你的「學生代號」並輸入 4 碼登入碼，即可進入自己專屬的作品空間（其他同學無法修改你的作品）。</p>
+          <div style="margin-bottom:0.7rem;">
+            <label><strong>我的學生代號：</strong></label>
+            <select id="login-code">
+              ${settings.roster.map(r => `<option value="${esc(r.code)}">${esc(r.code)} — ${esc(r.displayName)}</option>`).join('')}
+            </select>
+          </div>
+          <div style="margin-bottom:0.8rem;">
+            <label><strong>4 碼登入碼（預設示範：S01 為 1101，S02 為 1102…）：</strong></label>
+            <input type="password" id="login-pin" placeholder="請輸入 4 位數字" value="1101">
+          </div>
+          <button type="button" class="btn-primary" id="btn-student-login" style="width:100%;">🚀 登入我的設計空間</button>
+        </div>
+
+        <div class="panel panel-tint">
+          <span class="badge badge-adv">教師專用</span>
+          <h2>🏫 教師管理後台登入</h2>
+          <p style="color:var(--muted);font-size:0.92rem;">檢視全班設計進度、審核學生作品、調整單價與合併送印。（本機離線預設切換碼為 <code>2026</code>，可在後台修改）</p>
+          <div style="margin-bottom:0.8rem;">
+            <label><strong>教師切換碼：</strong></label>
+            <input type="password" id="teacher-pin" placeholder="請輸入教師密碼">
+          </div>
+          <button type="button" class="btn-gold" id="btn-teacher-login" style="width:100%;">🔑 進入教師管理後台</button>
+        </div>
+      </div>`;
+
+    document.getElementById('login-code').onchange = e => {
+      const code = e.target.value;
+      const num = code.replace(/\D/g, '');
+      if (num) document.getElementById('login-pin').value = '11' + num.padStart(2, '0');
+    };
+    document.getElementById('btn-student-login').onclick = () => {
+      const sess = Store.loginStudent(document.getElementById('login-code').value, document.getElementById('login-pin').value);
+      if (!sess) { alert('代號或登入碼不正確，請向老師確認！'); return; }
+      state.session = sess;
+      go('my_projects');
+    };
+    document.getElementById('btn-teacher-login').onclick = () => {
+      const sess = Store.loginTeacher(document.getElementById('teacher-pin').value);
+      if (!sess) { alert('教師切換碼不正確！'); return; }
+      state.session = sess;
+      go('teacher');
+    };
+  }
+
+  // ========================================================
+  // 3. 我的桌遊作品空間 (Section 十六)
+  // ========================================================
+  function renderMyProjects(root) {
+    if (!state.session) { go('login'); return; }
+    const settings = Store.loadTeacherSettings();
+    const myList = Store.listProjectsForSession(state.session);
+
+    root.innerHTML = `
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;">
+          <div>
+            <h2>📁 ${esc(state.session.displayName)} 的桌遊創作空間</h2>
+            <p style="color:var(--muted);margin:0;">預設目標完成 1 款正式出版作品，也可以保留其他草稿構想；所有變更自動儲存在這台裝置中。</p>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn-primary" id="btn-new-project">➕ 建立新桌遊作品</button>
+            <label class="btn btn-sm" style="margin:0;">📥 匯入備份 JSON<input type="file" id="import-json-input" accept=".json" style="display:none;"></label>
+          </div>
+        </div>
+      </div>
+
+      ${myList.length === 0 ? `
+        <div class="panel panel-tint" style="text-align:center;padding:2rem;">
+          <h3>🌱 你還沒有建立自己的桌遊喔！</h3>
+          <p>按下方按鈕，選擇一款生態桌遊模板，開始你的第一關冒險吧！</p>
+          <button type="button" class="btn-primary" id="btn-empty-start">🚀 馬上開始設計我的桌遊</button>
+        </div>` : `
+        <div class="grid-2">
+          ${myList.map(p => {
+            const tpl = Rules.getTemplate(p.templateId);
+            const b = Budget.calculate(p, settings);
+            const pct = Math.round(((p.currentStep || 1) / 8) * 100);
+            return `<div class="panel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+                <span class="badge badge-info">${tpl.icon} 模板 ${tpl.id}：${esc(tpl.name)}</span>
+                <span class="badge ${p.status === 'approved' ? 'badge-ok' : 'badge-warn'}">${esc(p.version || 'V1')}・${p.status === 'approved' ? '已核准' : (p.status === 'submitted' ? '審核中' : (p.status === 'revision' ? '待修正' : '設計中'))}</span>
+              </div>
+              <h3 style="margin-top:0.5rem;">${esc(p.world?.gameName || '（尚未命名）')}</h3>
+              <p style="font-size:0.88rem;color:var(--muted);">進度：STEP 0${p.currentStep || 1} / 08（${pct}%）｜預估出版費：\$${b.total} 元｜最後更新：${esc(Store.formatTime(p.updatedAt))}</p>
+              <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;"></div></div>
+              ${p.teacherReview?.feedback ? `<div class="alert alert-info" style="font-size:0.86rem;"><strong>👩‍🏫 老師回饋：</strong>${esc(p.teacherReview.feedback)}</div>` : ''}
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem;">
+                <button type="button" class="btn-primary btn-sm" data-open-proj="${esc(p.id)}" data-open-step="${p.currentStep || 1}">✏️ 繼續設計</button>
+                <button type="button" class="btn-sm" data-export-proj="${esc(p.id)}">💾 備份 JSON</button>
+                <button type="button" class="btn-danger btn-sm" data-del-proj="${esc(p.id)}">🗑️ 刪除草稿</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`}`;
+
+    const startNew = () => {
+      const enabledTpl = DATA.templates.find(t => settings.enabledTemplates[t.id] !== false) || DATA.templates[0];
+      const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, enabledTpl.id);
+      Store.upsertProject(proj, state.session);
+      go('wizard', { projectId: proj.id, step: 1 });
+    };
+    document.getElementById('btn-new-project').onclick = startNew;
+    if (document.getElementById('btn-empty-start')) document.getElementById('btn-empty-start').onclick = startNew;
+
+    document.getElementById('import-json-input').onchange = async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const obj = JSON.parse(await f.text());
+        const imported = await Store.importProjectBundle(obj, state.session);
+        alert(`匯入成功：「${imported.world?.gameName || '未命名桌遊'}」！`);
+        render();
+      } catch (err) {
+        alert('匯入失敗：' + err.message);
+      }
+    };
+
+    root.querySelectorAll('[data-open-proj]').forEach(btn => {
+      btn.onclick = () => go('wizard', { projectId: btn.dataset.openProj, step: Number(btn.dataset.openStep || 1) });
+    });
+    root.querySelectorAll('[data-export-proj]').forEach(btn => {
+      btn.onclick = async () => {
+        const proj = Store.getProjectById(btn.dataset.exportProj);
+        const bundle = await Store.exportProjectBundle(proj);
+        Exporter.triggerDownload(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), `${proj.studentCode}_${proj.world?.gameName || '桌遊'}_備份.json`);
+      };
+    });
+    root.querySelectorAll('[data-del-proj]').forEach(btn => {
+      btn.onclick = () => {
+        if (!confirm('確定要刪除這份草稿作品嗎？建議先點「備份 JSON」。')) return;
+        Store.deleteProject(btn.dataset.delProj, state.session);
+        render();
+      };
+    });
+  }
+
+  // ========================================================
+  // 4. 五種模板展示與五份完整示範作品體驗區
+  // ========================================================
+  function renderTemplatesGallery(root) {
+    const demos = Store.listDemoProjects();
+    root.innerHTML = `
+      <div class="panel">
+        <h2>🎲 五種基礎桌遊模板 ＋ 完整示範作品體驗</h2>
+        <p style="color:var(--muted);">每一款模板都有可以直接遊玩的完整基礎規則！你可以先點「檢視與試玩示範作品」體驗成品長什麼樣子，再決定自己要設計哪一種。</p>
+        <div class="grid-3">
+          ${DATA.templates.map(t => {
+            const demo = demos.find(d => d.templateId === t.id);
+            return `<div class="panel panel-tint" style="display:flex;flex-direction:column;justify-content:space-between;">
+              <div>
+                <div style="font-size:2rem;">${t.icon}</div>
+                <h3>模板 ${t.id}：${esc(t.name)}</h3>
+                <div style="margin-bottom:0.4rem;">
+                  <span class="badge badge-info">${esc(t.players)}</span>
+                  <span class="badge badge-info">${esc(t.duration)}</span>
+                </div>
+                <p style="font-size:0.88rem;color:var(--muted);">${esc(t.genre)}</p>
+                <p style="font-size:0.9rem;">${esc(t.studentPitch)}</p>
+                <div style="font-size:0.84rem;background:#fff;padding:6px 8px;border-radius:8px;border:1px solid var(--line);">
+                  <strong>基礎玩法：</strong>${esc(t.baseGame.summary)}
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.8rem;">
+                ${demo ? `<button type="button" class="btn-gold btn-sm" data-try-demo="${esc(demo.id)}">▶️ 體驗示範《${esc(demo.world.gameName)}》</button>` : ''}
+                <button type="button" class="btn-primary btn-sm" data-create-tpl="${t.id}">🚀 用模板 ${t.id} 開始設計</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+
+    root.querySelectorAll('[data-try-demo]').forEach(btn => {
+      btn.onclick = () => {
+        state.playSession = null;
+        go('wizard', { projectId: btn.dataset.tryDemo, step: 5 });
+      };
+    });
+    root.querySelectorAll('[data-create-tpl]').forEach(btn => {
+      btn.onclick = () => {
+        if (!state.session) { go('login'); return; }
+        const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, btn.dataset.createTpl);
+        Store.upsertProject(proj, state.session);
+        go('wizard', { projectId: proj.id, step: 2 });
+      };
+    });
+  }
+
+  // ========================================================
+  // 5. 八關精靈設計器 (STEP 01 ~ STEP 08)
+  // ========================================================
+  function renderWizard(root) {
+    const proj = currentProject();
+    if (!proj) { go('my_projects'); return; }
+    const settings = Store.loadTeacherSettings();
+    const readOnly = isReadOnly(proj);
+    const stepMeta = DATA.common.wizardSteps[state.step - 1];
+    const pct = Math.round((state.step / 8) * 100);
+
+    const stepperHtml = DATA.common.wizardSteps.map(s => {
+      const cls = s.step === state.step ? 'active' : (s.step < (proj.currentStep || 1) ? 'done' : '');
+      return `<button type="button" class="step-btn ${cls}" data-go-step="${s.step}">
+        <span class="step-num">${s.code}</span>
+        <span>${esc(s.shortTitle)}</span>
+      </button>`;
+    }).join('');
+
+    let stepBody = '';
+    if (state.step === 1) stepBody = renderStep1(proj, settings, readOnly);
+    else if (state.step === 2) stepBody = renderStep2(proj, readOnly);
+    else if (state.step === 3) stepBody = renderStep3(proj, settings, readOnly);
+    else if (state.step === 4) stepBody = renderStep4(proj, readOnly);
+    else if (state.step === 5) stepBody = renderStep5(proj, settings, readOnly);
+    else if (state.step === 6) stepBody = renderStep6(proj, readOnly);
+    else if (state.step === 7) stepBody = renderStep7(proj, settings);
+    else stepBody = renderStep8(proj, settings, readOnly);
+
+    root.innerHTML = `
+      ${readOnly ? `<div class="alert alert-warn">👀 <strong>示範作品唯讀檢視模式：</strong>你正在體驗《${esc(proj.world?.gameName)}》（所有步驟、規則書、試玩與預算皆可自由探索）。若要建立自己的作品，請登入學生代號！</div>` : ''}
+      <div class="stepper">${stepperHtml}</div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <span class="badge badge-info">${esc(stepMeta.code)}・對應紙本 ${esc(stepMeta.worksheetRef)}</span>
+            <h2 style="margin-top:0.25rem;">${esc(stepMeta.questTitle)}</h2>
+          </div>
+          <span style="font-size:0.9rem;font-weight:700;color:var(--teal);">完成進度：${pct}%（${state.step} / 8 關）</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;"></div></div>
+        <p style="color:var(--muted);margin-bottom:1rem;">💡 ${esc(stepMeta.hint)}</p>
+
+        ${state.impactAlert.length ? `<div class="alert alert-warn"><strong>⚠️ 返回修改影響提醒（系統已保留原本資料備份，不會直接清空）：</strong><br>${state.impactAlert.map(esc).join('<br>')}</div>` : ''}
+
+        <div id="wizard-step-body">${stepBody}</div>
+
+        <div class="wizard-footer">
+          <button type="button" id="wiz-prev" ${state.step <= 1 ? 'disabled' : ''}>← 上一步</button>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn-sm" id="wiz-print-proto">✂️ 列印我的簡易原型</button>
+            <button type="button" class="btn-sm" id="wiz-print-art">🎨 下載專屬美術繪製單</button>
+          </div>
+          <button type="button" class="btn-primary" id="wiz-next" ${state.step >= 8 ? 'disabled' : ''}>下一步 →</button>
+        </div>
+      </div>`;
+
+    // Bind stepper & footer
+    root.querySelectorAll('[data-go-step]').forEach(b => {
+      b.onclick = () => {
+        state.step = Number(b.dataset.goStep);
+        if (!readOnly && state.step > (proj.currentStep || 1)) { proj.currentStep = state.step; autoSave(proj); }
+        state.playSession = null;
+        render();
+      };
+    });
+    document.getElementById('wiz-prev').onclick = () => { if (state.step > 1) { state.step--; state.playSession = null; render(); } };
+    document.getElementById('wiz-next').onclick = () => {
+      if (state.step < 8) {
+        state.step++;
+        if (!readOnly && state.step > (proj.currentStep || 1)) { proj.currentStep = state.step; autoSave(proj); }
+        state.playSession = null;
+        render();
+      }
+    };
+    document.getElementById('wiz-print-proto').onclick = () => Art.printPersonalizedPrototype(proj);
+    document.getElementById('wiz-print-art').onclick = () => Art.printPersonalizedArtWorksheet(proj, 'grid-4');
+
+    bindStepEvents(root, proj, settings, readOnly);
+  }
+
+  // --- STEP 01: 選擇遊戲模式 ---
+  function renderStep1(proj, settings, readOnly) {
+    return `<div class="grid-3">
+      ${DATA.templates.map(t => {
+        const enabled = settings.enabledTemplates[t.id] !== false;
+        const sel = proj.templateId === t.id;
+        return `<div class="tpl-card ${sel ? 'selected' : ''} ${!enabled ? 'disabled' : ''}" data-pick-tpl="${t.id}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:1.8rem;">${t.icon}</span>
+            ${sel ? '<span class="badge badge-ok">✔ 目前選擇</span>' : (!enabled ? '<span class="badge badge-err">老師暫關閉</span>' : '')}
+          </div>
+          <h3>模板 ${t.id}：${esc(t.name)}</h3>
+          <div style="font-size:0.84rem;color:var(--teal);font-weight:700;">${esc(t.players)} ｜ ${esc(t.duration)}</div>
+          <p style="font-size:0.88rem;color:var(--muted);margin:0;">${esc(t.studentPitch)}</p>
+          <div style="font-size:0.82rem;background:var(--hint);padding:5px 7px;border-radius:7px;">核心機制：${esc(t.coreMechanics.join('・'))}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${!readOnly ? '<p style="font-size:0.86rem;color:var(--muted);margin-top:0.7rem;">提示：如果切換成不同的遊戲模板，系統會先提醒你並備份目前內容，避免不小心遺失！</p>' : ''}`;
+  }
+
+  // --- STEP 02: 建立我的遊戲世界 ---
+  function renderStep2(proj, readOnly) {
+    const w = proj.world;
+    const st = w.story || {};
+    const f = w.features || {};
+    const qTheme = DATA.common.commonQuestions.find(q => q.id === 'W02');
+    const qTopic = DATA.common.commonQuestions.find(q => q.id === 'W03');
+    const dis = readOnly ? 'disabled' : '';
+
+    return `
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">W01</span> <strong>我的桌遊名稱（必填）</strong></div></div>
+        <input type="text" data-w-field="gameName" value="${esc(w.gameName)}" placeholder="例如：玉山黑熊守衛戰、紅樹林潮汐大冒險" ${dis}>
+      </div>
+
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">W02</span> <strong>我的遊戲主題場景</strong></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+          ${qTheme.options.map(o => `<button type="button" class="btn-sm ${w.theme === o.value ? 'btn-primary' : ''}" data-w-pill="theme" data-val="${esc(o.value)}" ${dis}>${o.icon || ''} ${esc(o.label.split('（')[0])}</button>`).join('')}
+        </div>
+        ${w.theme === '自訂主題' ? `<input type="text" style="margin-top:0.5rem;" data-w-field="themeCustom" value="${esc(w.themeCustom || '')}" placeholder="請填寫你的自訂場景..." ${dis}>` : ''}
+      </div>
+
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">W03</span> <strong>我的生態議題與連結</strong></div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.6rem;">
+          ${qTopic.options.map(o => `<button type="button" class="btn-sm ${w.ecoTopic === o.value ? 'btn-primary' : ''}" data-w-pill="ecoTopic" data-val="${esc(o.value)}" ${dis}>${esc(o.label.split('（')[0])}</button>`).join('')}
+        </div>
+        ${w.ecoTopic === '自訂生態議題' ? `<input type="text" style="margin-bottom:0.5rem;" data-w-field="ecoTopicCustom" value="${esc(w.ecoTopicCustom || '')}" placeholder="請填寫你的生態議題..." ${dis}>` : ''}
+        <label style="font-size:0.9rem;"><strong>W03B：我的遊戲規則、角色或事件如何連結這個生態議題？</strong></label>
+        <textarea data-w-field="ecoConnection" placeholder="用 1～2 句話說明即可..." ${dis}>${esc(w.ecoConnection || '')}</textarea>
+      </div>
+
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">W04</span> <strong>我的遊戲故事（四格填空）</strong></div></div>
+        <div class="grid-2">
+          <div><label>在 ＿＿＿＿ 這個地方：</label><input type="text" data-story="place" value="${esc(st.place || '')}" placeholder="例如：臺灣高山森林" ${dis}></div>
+          <div><label>發生了 ＿＿＿＿：</label><input type="text" data-story="event" value="${esc(st.event || '')}" placeholder="例如：棲地縮小的挑戰" ${dis}></div>
+          <div><label>玩家將扮演 ＿＿＿＿：</label><input type="text" data-story="role" value="${esc(st.role || '')}" placeholder="例如：動物巡守隊" ${dis}></div>
+          <div><label>透過 ＿＿＿＿ 完成任務：</label><input type="text" data-story="action" value="${esc(st.action || '')}" placeholder="例如：策略走位與合作" ${dis}></div>
+        </div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">W05</span> <strong>我的遊戲目標（用自己的話說怎麼贏）</strong></div></div>
+        <textarea data-w-field="playerGoal" placeholder="例如：率先捕捉對方的黑熊首領，或護送自己的首領到達對岸！" ${dis}>${esc(w.playerGoal || '')}</textarea>
+        <label style="font-size:0.9rem;margin-top:0.5rem;display:block;"><strong>封面一句話標語（Slogan，選填）：</strong></label>
+        <input type="text" data-w-field="tagline" value="${esc(w.tagline || '')}" placeholder="例如：跨越高山溪谷，守護臺灣黑熊的家！" ${dis}>
+      </div>
+
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">W06</span> <strong>我的遊戲特色（至少完成 1～2 項實質修改！）</strong></div></div>
+        <div class="grid-2">
+          <div><label>1. 和原本模板有什麼不同？</label><textarea data-feat="diffFromTemplate" ${dis}>${esc(f.diffFromTemplate || '')}</textarea></div>
+          <div><label>2. 我修改了哪些規則？</label><textarea data-feat="rulesChanged" ${dis}>${esc(f.rulesChanged || '')}</textarea></div>
+          <div><label>3. 我為什麼想這樣修改？</label><textarea data-feat="whyChanged" ${dis}>${esc(f.whyChanged || '')}</textarea></div>
+          <div><label>4. 玩家會認識什麼生態概念？</label><textarea data-feat="ecoConcept" ${dis}>${esc(f.ecoConcept || '')}</textarea></div>
+        </div>
+      </div>`;
+  }
+
+  // --- STEP 03: 設計遊戲機制 (Dynamic Branching A01~E07) ---
+  function renderStep3(proj, settings, readOnly) {
+    const tpl = Rules.getTemplate(proj.templateId);
+    const a = proj.answers || {};
+    return `
+      <div class="alert alert-info">
+        <strong>目前設計分支：${tpl.icon} 模板 ${tpl.id}「${esc(tpl.name)}」</strong>｜系統會自動檢查前後選項相容性，不合適的選項會自動鎖定並說明原因。
+      </div>
+      ${tpl.questions.map(q => {
+        const cur = a[q.id];
+        return `<div class="q-block">
+          <div class="q-header">
+            <div><span class="q-code">${esc(q.id)}</span> <strong>${esc(q.title)}</strong></div>
+            <span class="badge badge-info">${q.type === 'multi' ? '可複選' : '單選'}</span>
+          </div>
+          <div class="q-hint">💡 ${esc(q.studentHint)} <span style="display:block;font-size:0.8rem;margin-top:2px;">📦 配件影響：${esc(q.componentImpact)} ｜ 💰 預算影響：${esc(q.budgetImpact)}</span></div>
+          <div class="opt-cards">
+            ${q.options.map(opt => {
+              const chk = Rules.isOptionAllowed(tpl, q, opt, a, settings);
+              const isSel = Array.isArray(cur) ? cur.includes(opt.value) : cur === opt.value;
+              return `<button type="button" class="opt-choice ${isSel ? 'selected' : ''} ${!chk.allowed ? 'locked' : ''}"
+                data-qid="${esc(q.id)}" data-oval="${esc(opt.value)}" data-qtype="${q.type}" ${(!chk.allowed || readOnly) ? 'disabled' : ''}>
+                <div style="display:flex;justify-content:space-between;gap:4px;">
+                  <span class="opt-title">${isSel ? '☑ ' : '☐ '}${esc(opt.label)}</span>
+                  ${opt.isAdvanced ? '<span class="badge badge-adv">進階</span>' : ''}
+                </div>
+                <span class="opt-eff">${esc(opt.effect)}</span>
+                ${opt.scienceTip ? `<span class="badge badge-warn" style="white-space:normal;text-align:left;">🔬 ${esc(opt.scienceTip)}</span>` : ''}
+                ${!chk.allowed ? `<span class="badge badge-err">🔒 ${esc(chk.reason)}</span>` : ''}
+              </button>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('')}
+      <div class="q-block">
+        <div class="q-header"><div><span class="q-code">10% 自由創作</span> <strong>自訂規則補充說明（若有勾選自訂項目，須經老師核可）</strong></div></div>
+        <textarea id="custom-rule-notes" placeholder="如果你有提出新的特殊能力、地形或事件，請清楚寫下：什麼時候觸發？有什麼效果？" ${readOnly ? 'disabled' : ''}>${esc(proj.customRuleNotes || '')}</textarea>
+      </div>`;
+  }
+
+  // --- STEP 04: 設計遊戲配件 (Visual Editors per Template!) ---
+  function renderStep4(proj, readOnly) {
+    const dis = readOnly ? 'disabled' : '';
+    const a = proj.answers || {};
+
+    if (proj.templateId === 'A') {
+      const count = Number(a.A02 || 4);
+      const pieces = proj.components.pieces || [];
+      const [cols, rows] = (a.A01 || '3x4').split('x').map(Number);
+      const extended = a.A03 === 'extended_2step' || a.A03 === 'jump_move';
+      const dirKeys3 = ['NW', 'N', 'NE', 'W', 'C', 'E', 'SW', 'S', 'SE'];
+      const dirSyms = { NW: '↖', N: '↑', NE: '↗', W: '←', C: '★', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
+      const tMap = {};
+      (proj.components.terrainCells || []).forEach(tc => { tMap[`${tc.r},${tc.c}`] = tc.type; });
+
+      return `
+        <h3>🐾 動物棋子設計表（目前啟用 ${count} 枚；點選方向格設定走法！）</h3>
+        <div class="grid-2">
+          ${pieces.slice(0, count).map((p, idx) => `
+            <div class="q-block">
+              <div class="q-header"><strong>${esc(p.id)}・${esc(p.roleType)}</strong> ${p.isLeader ? '<span class="badge badge-warn">👑 首領</span>' : ''}</div>
+              <div class="grid-2" style="margin-bottom:0.5rem;">
+                <div><label style="font-size:0.84rem;">角色名稱</label><input type="text" data-pa-idx="${idx}" data-pa-f="name" value="${esc(p.name)}" ${dis}></div>
+                <div><label style="font-size:0.84rem;">動物／生物種類</label><input type="text" data-pa-idx="${idx}" data-pa-f="species" value="${esc(p.species)}" ${dis}></div>
+              </div>
+              <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
+                <div>
+                  <div style="font-size:0.82rem;font-weight:700;margin-bottom:3px;">點選 3×3 移動方向：</div>
+                  <div class="dir-picker" style="grid-template-columns:repeat(3,38px);">
+                    ${dirKeys3.map(dk => dk === 'C'
+                      ? '<button type="button" class="dir-cell center" disabled>★</button>'
+                      : `<button type="button" class="dir-cell ${(p.dirs || []).includes(dk) ? 'active' : ''}" data-dir-idx="${idx}" data-dir-k="${dk}" ${dis}>${dirSyms[dk]}</button>`).join('')}
+                  </div>
+                </div>
+                ${extended ? `<div>
+                  <div style="font-size:0.82rem;font-weight:700;margin-bottom:3px;">進階 2 格延伸：</div>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    ${['N2', 'S2', 'W2', 'E2'].map(dk => `<button type="button" class="btn-sm ${(p.dirs || []).includes(dk) ? 'btn-primary' : ''}" data-dir-idx="${idx}" data-dir-k="${dk}" ${dis}>${dirSyms[dk]}</button>`).join('')}
+                  </div>
+                </div>` : ''}
+              </div>
+              <label style="font-size:0.84rem;">設計理由與生態特色：</label>
+              <input type="text" data-pa-idx="${idx}" data-pa-f="reason" value="${esc(p.reason || '')}" ${dis}>
+            </div>`).join('')}
+        </div>
+        ${a.A07 && a.A07 !== 'none' ? `
+          <div class="q-block">
+            <h4>🏞️ 棋盤特殊地形放置器（點選格子切換「${esc(a.A07)}」地形，建議最多放 2 格且勿封死通道）</h4>
+            <div class="play-grid" style="grid-template-columns:repeat(${cols},1fr);max-width:340px;">
+              ${Array.from({ length: rows * cols }).map((_, i) => {
+                const r = Math.floor(i / cols), c = i % cols;
+                const has = !!tMap[`${r},${c}`];
+                return `<button type="button" class="play-cell ${has ? 'terrain-' + a.A07 : ''}" data-terr-r="${r}" data-terr-c="${c}" ${dis}>
+                  ${has ? `<strong>${esc(a.A07)}</strong>` : `<span style="color:#89a;">(${r + 1},${c + 1})</span>`}
+                </button>`;
+              }).join('')}
+            </div>
+          </div>` : ''}`;
+    }
+
+    if (proj.templateId === 'B') {
+      const size = Number(a.B02 || 24);
+      const tiles = proj.components.mapTiles || [];
+      while (tiles.length < size) tiles.push({ index: tiles.length + 1, type: 'normal', label: `生態格 ${tiles.length + 1}`, desc: '平安前進' });
+      const events = proj.components.events || [];
+      const cycleTypes = ['normal', 'resource', 'event', 'forward', 'backward', 'reward', 'crisis', 'rest', 'shop'];
+      return `
+        <h3>🗺️ 互動地圖格子編輯器（點選中間格子可循環切換類型！）</h3>
+        <div class="map-editor-grid" style="margin-bottom:1rem;">
+          ${tiles.slice(0, size).map((t, i) => `
+            <button type="button" class="map-tile-btn t-${esc(t.type)}" data-map-idx="${i}" ${(readOnly || i === 0 || (i === size - 1 && a.B01 !== 'loop')) ? 'disabled' : ''}>
+              <strong>#${i + 1} ${esc(t.type)}</strong>
+              <span>${esc(t.label)}</span>
+            </button>`).join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+          <h3>🎴 生態事件卡設計表（目前 ${events.length} 張，建議 6～12 張）</h3>
+          ${!readOnly && events.length < 12 ? '<button type="button" class="btn-sm btn-primary" id="btn-add-event">➕ 新增事件卡</button>' : ''}
+        </div>
+        <div class="grid-2">
+          ${events.map((ev, idx) => `
+            <div class="q-block">
+              <div class="q-header"><strong>${esc(ev.id)}</strong>${!readOnly && events.length > 6 ? `<button type="button" class="btn-sm btn-danger" data-del-ev="${idx}">刪除</button>` : ''}</div>
+              <div class="grid-2" style="margin-bottom:0.4rem;">
+                <div><label style="font-size:0.82rem;">事件名稱</label><input type="text" data-ev-i="${idx}" data-ev-f="name" value="${esc(ev.name)}" ${dis}></div>
+                <div><label style="font-size:0.82rem;">效果類型</label>
+                  <select data-ev-i="${idx}" data-ev-f="effectType" ${dis}>
+                    ${[['gain_resource', '獲得資源'], ['lose_resource', '失去資源'], ['move_forward', '前進格數'], ['move_backward', '後退格數'], ['roll_again', '再擲一次'], ['help_player', '互助共享']].map(([v, l]) => `<option value="${v}" ${ev.effectType === v ? 'selected' : ''}>${l}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <label style="font-size:0.82rem;">發生什麼事情？</label>
+              <input type="text" data-ev-i="${idx}" data-ev-f="story" value="${esc(ev.story)}" ${dis}>
+              <div class="grid-2" style="margin-top:0.4rem;">
+                <div><label style="font-size:0.82rem;">遊戲效果文字</label><input type="text" data-ev-i="${idx}" data-ev-f="effectText" value="${esc(ev.effectText)}" ${dis}></div>
+                <div><label style="font-size:0.82rem;">生態意義</label><input type="text" data-ev-i="${idx}" data-ev-f="ecoMeaning" value="${esc(ev.ecoMeaning)}" ${dis}></div>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    if (proj.templateId === 'C') {
+      const roles = Number(a.C01 || 3);
+      const budgetPts = Number(a.C04 || 10);
+      const tpl = Rules.getTemplate('C');
+      const attrOpt = Rules.getOption(tpl, 'C02', a.C02 || 'none');
+      const attrTags = (attrOpt && attrOpt.tags && attrOpt.tags.length) ? attrOpt.tags : ['無屬性'];
+      const cards = proj.components.cards || [];
+
+      return `
+        <h3>⚔️ 動物戰鬥角色卡與「互動式 ${budgetPts} 點能力分配器」</h3>
+        <div class="grid-2">
+          ${cards.slice(0, roles).map((c, idx) => {
+            const sum = Number(c.atk) + Number(c.def) + Number(c.spd);
+            const rem = budgetPts - sum;
+            return `<div class="q-block">
+              <div class="q-header">
+                <strong>${esc(c.id)}</strong>
+                <span class="badge ${rem === 0 ? 'badge-ok' : 'badge-err'}">總和 ${sum}/${budgetPts}（剩餘 ${rem} 點）</span>
+              </div>
+              <div class="grid-2" style="margin-bottom:0.5rem;">
+                <div><label style="font-size:0.82rem;">角色名稱</label><input type="text" data-cc-i="${idx}" data-cc-f="name" value="${esc(c.name)}" ${dis}></div>
+                <div><label style="font-size:0.82rem;">屬性</label>
+                  <select data-cc-i="${idx}" data-cc-f="attr" ${dis}>
+                    ${attrTags.map(tg => `<option value="${esc(tg)}" ${c.attr === tg ? 'selected' : ''}>${esc(tg)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              ${[['atk', '⚔️ 攻擊'], ['def', '🛡️ 防禦'], ['spd', '⚡ 速度']].map(([k, lbl]) => `
+                <div class="stat-row">
+                  <label>${lbl}</label>
+                  <button type="button" class="btn-sm" data-stat-i="${idx}" data-stat-k="${k}" data-stat-d="-1" ${(readOnly || c[k] <= 1) ? 'disabled' : ''}>－</button>
+                  <span class="stat-val">${c[k]}</span>
+                  <button type="button" class="btn-sm" data-stat-i="${idx}" data-stat-k="${k}" data-stat-d="1" ${(readOnly || rem <= 0) ? 'disabled' : ''}>＋</button>
+                  <input type="range" min="1" max="${budgetPts - 2}" value="${c[k]}" data-stat-range-i="${idx}" data-stat-range-k="${k}" ${dis}>
+                </div>`).join('')}
+              <div class="grid-2" style="margin-top:0.5rem;">
+                <div><label style="font-size:0.82rem;">技能名稱</label><input type="text" data-cc-i="${idx}" data-cc-f="skillName" value="${esc(c.skillName || '')}" ${dis}></div>
+                <div><label style="font-size:0.82rem;">生態特性理由</label><input type="text" data-cc-i="${idx}" data-cc-f="ecoNote" value="${esc(c.ecoNote || '')}" ${dis}></div>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    if (proj.templateId === 'D') {
+      const count = Number(a.D03 || 6);
+      const tpl = Rules.getTemplate('D');
+      const catOpt = Rules.getOption(tpl, 'D02', a.D02 || 'habitat');
+      const cats = (catOpt && catOpt.categories) || ['分類一', '分類二', '分類三'];
+      const cards = proj.components.cards || [];
+      return `
+        <h3>🌿 生態收藏卡設計表（目前 ${count} 種生物，請平均分進 3 大類別）</h3>
+        ${a.D05 === 'food_chain' ? '<div class="alert alert-warn">🔬 <strong>食物鏈科學檢查：</strong>請確認類別 1 為「生產者（植物/藻類）」、類別 2 為「初級消費者（草食）」、類別 3 為「次級消費者（肉食）或分解者」！</div>' : ''}
+        <div class="grid-2">
+          ${cards.slice(0, count).map((c, idx) => `
+            <div class="q-block">
+              <div class="q-header"><strong>${esc(c.id)}</strong><span class="badge badge-info">${esc(c.category)}</span></div>
+              <div class="grid-2" style="margin-bottom:0.4rem;">
+                <div><label style="font-size:0.82rem;">生物名稱</label><input type="text" data-dc-i="${idx}" data-dc-f="name" value="${esc(c.name)}" ${dis}></div>
+                <div><label style="font-size:0.82rem;">所屬類別</label>
+                  <select data-dc-i="${idx}" data-dc-f="category" ${dis}>
+                    ${cats.map(ct => `<option value="${esc(ct)}" ${c.category === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div><label style="font-size:0.82rem;">棲地</label><input type="text" data-dc-i="${idx}" data-dc-f="habitat" value="${esc(c.habitat || '')}" ${dis}></div>
+                <div><label style="font-size:0.82rem;">生態特性</label><input type="text" data-dc-i="${idx}" data-dc-f="ecoNote" value="${esc(c.ecoNote || '')}" ${dis}></div>
+              </div>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    // Template E
+    return `
+      <h3>🛡️ 救援角色卡（${(proj.components.roles || []).length} 位）</h3>
+      <div class="grid-2">
+        ${(proj.components.roles || []).map((r, idx) => `
+          <div class="q-block">
+            <div class="q-header"><strong>${esc(r.id)}</strong></div>
+            <label style="font-size:0.82rem;">角色名稱</label>
+            <input type="text" data-er-i="${idx}" data-er-f="name" value="${esc(r.name)}" ${dis}>
+            <label style="font-size:0.82rem;margin-top:0.35rem;display:block;">特殊能力</label>
+            <input type="text" data-er-i="${idx}" data-er-f="ability" value="${esc(r.ability)}" ${dis}>
+          </div>`).join('')}
+      </div>
+      <h3 style="margin-top:0.8rem;">⚠️ 生態危機卡（${(proj.components.crises || []).length} 張；建議總解除成本 12～16 資源）</h3>
+      <div class="grid-2">
+        ${(proj.components.crises || []).map((cr, idx) => `
+          <div class="q-block">
+            <div class="q-header"><strong>${esc(cr.id)}</strong><span class="badge badge-warn">解除需 ${cr.resolveCost} 資源</span></div>
+            <div class="grid-2">
+              <div><label style="font-size:0.82rem;">危機名稱</label><input type="text" data-ec-i="${idx}" data-ec-f="name" value="${esc(cr.name)}" ${dis}></div>
+              <div><label style="font-size:0.82rem;">解除資源數 (1–4)</label><input type="number" min="1" max="4" data-ec-i="${idx}" data-ec-f="resolveCost" value="${cr.resolveCost}" ${dis}></div>
+            </div>
+            <label style="font-size:0.82rem;margin-top:0.35rem;display:block;">登場影響與生態衝擊</label>
+            <input type="text" data-ec-i="${idx}" data-ec-f="immediateEffect" value="${esc(cr.immediateEffect)}" ${dis}>
+          </div>`).join('')}
+      </div>`;
+  }
+
+  // --- STEP 05: 試玩與修正 + 規則檢查器 + 規則書 + V1/V2/V3 版本管理 ---
+  function renderStep5(proj, settings, readOnly) {
+    if (!state.playSession) state.playSession = Play.createSession(proj);
+    const check = Rules.checkRules(proj, settings);
+    const rb = Rules.generateRulebook(proj);
+    const dis = readOnly ? 'disabled' : '';
+
+    return `
+      <div class="q-block">
+        <div class="q-header">
+          <strong>🔎 規則檢查器（通過 ${check.summary.pass} ／ 建議修改 ${check.summary.warn} ／ 必須修正 ${check.summary.error}）</strong>
+          <span class="badge ${check.summary.error ? 'badge-err' : 'badge-ok'}">${check.summary.error ? '有必改項目' : '可進入試玩！'}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:0.9rem;">
+          ${check.checks.map(c => `<div>
+            <span class="badge ${c.level === 'pass' ? 'badge-ok' : (c.level === 'warn' ? 'badge-warn' : 'badge-err')}">${c.level === 'pass' ? '✔ 通過' : (c.level === 'warn' ? '💡 建議' : '✖ 必改')}</span>
+            <strong>[${esc(c.category)}]</strong> ${esc(c.message)}
+          </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="q-block" style="background:#f4faf6;">
+        <div class="q-header">
+          <strong>🎮 即時動態試玩區（載入你目前的規則與數值！）</strong>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn-sm" id="btn-reset-play">🔄 重新開局</button>
+            <button type="button" class="btn-sm btn-gold" id="btn-proto-from-s5">✂️ 列印紙本試玩原型</button>
+          </div>
+        </div>
+        <div id="playtest-stage">${Play.renderHtml(state.playSession)}</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="q-block">
+          <h3>📝 填寫試玩紀錄與五分量表（對應學習單 05）</h3>
+          <div class="grid-2" style="margin-bottom:0.4rem;">
+            <div><label style="font-size:0.84rem;">試玩同學</label><input type="text" id="pt-tester" placeholder="例如：設計師 03 號" ${dis}></div>
+            <div><label style="font-size:0.84rem;">遊玩時間（分鐘）</label><input type="number" id="pt-mins" value="10" ${dis}></div>
+          </div>
+          <div class="grid-4" style="margin-bottom:0.4rem;">
+            <div><label style="font-size:0.8rem;">規則清楚(1-5)</label><input type="number" min="1" max="5" id="pt-s1" value="4" ${dis}></div>
+            <div><label style="font-size:0.8rem;">有趣程度(1-5)</label><input type="number" min="1" max="5" id="pt-s2" value="5" ${dis}></div>
+            <div><label style="font-size:0.8rem;">公平程度(1-5)</label><input type="number" min="1" max="5" id="pt-s3" value="4" ${dis}></div>
+            <div><label style="font-size:0.8rem;">想再玩(1-5)</label><input type="number" min="1" max="5" id="pt-s4" value="5" ${dis}></div>
+          </div>
+          <label style="font-size:0.84rem;">最好玩與最不清楚的地方／同學建議：</label>
+          <textarea id="pt-suggest" placeholder="記下同學試玩時卡住的地方或建議..." ${dis}></textarea>
+          <label style="font-size:0.84rem;">我的反思與 V1→V2 修改內容（必填）：</label>
+          <textarea id="pt-reflect" placeholder="我決定修改什麼規則或數值？為什麼？" ${dis}></textarea>
+          <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-sm" id="btn-add-playtest" ${dis}>💾 儲存試玩紀錄</button>
+            <button type="button" class="btn-gold btn-sm" id="btn-bump-version" ${dis}>⬆️ 儲存目前修改並升級版本 (${proj.version === 'V1' ? 'V1→V2' : 'V2→V3'})</button>
+          </div>
+        </div>
+
+        <div class="q-block">
+          <h3>📜 版本演進歷史（目前：${esc(proj.version || 'V1')}）</h3>
+          ${(proj.versions || []).map(v => `<div style="border-left:3px solid var(--teal);padding-left:8px;margin-bottom:6px;font-size:0.88rem;">
+            <strong>${esc(v.version)}</strong>（${esc(v.date)}）：${esc(v.summary)}
+          </div>`).join('')}
+          <h4 style="margin-top:0.8rem;">已紀錄的試玩回饋（${(proj.playtests || []).length} 筆）</h4>
+          ${(proj.playtests || []).map(pt => `<div style="background:var(--hint);padding:6px 8px;border-radius:8px;margin-bottom:5px;font-size:0.84rem;">
+            <strong>${esc(pt.date)}｜${esc(pt.tester)}（${esc(pt.version)}・${pt.minutes}分）</strong>
+            ｜ 清楚${pt.scores?.clarity} 有趣${pt.scores?.fun} 公平${pt.scores?.fairness} 再玩${pt.scores?.replay}<br>
+            反思修改：${esc(pt.reflection)}
+          </div>`).join('') || '<p style="font-size:0.86rem;color:var(--muted);">尚未紀錄試玩，快找同學一起試玩吧！</p>'}
+        </div>
+      </div>
+
+      <details class="q-block">
+        <summary style="cursor:pointer;font-weight:800;">📖 展開自動整理完成的 19 項完整遊戲規則書</summary>
+        <div style="margin-top:0.6rem;font-size:0.9rem;">
+          ${rb.sections.map(s => `<div style="margin-bottom:6px;"><strong>${s.num}. ${esc(s.title)}：</strong><div style="white-space:pre-line;padding-left:1rem;">${esc(s.content)}</div></div>`).join('')}
+        </div>
+      </details>`;
+  }
+
+  // --- STEP 06: 手繪美術素材管理與裁切 ---
+  function renderStep6(proj, readOnly) {
+    const assets = Rules.getRequiredArtAssets(proj);
+    const doneCount = assets.filter(a => proj.artAssets && proj.artAssets[a.id]).length;
+    const dis = readOnly ? 'disabled' : '';
+
+    let editorHtml = '';
+    if (state.editingArtId && !readOnly) {
+      const p = state.editingArtParams || { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false };
+      const thumb = proj.artAssets?.[state.editingArtId]?.thumbDataUrl || '';
+      editorHtml = `
+        <div class="panel panel-tint" style="border:2px solid var(--teal);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3>✂️ 調整手繪掃描圖：${esc(state.editingArtId)}（保留高解析原始檔，隨時可還原）</h3>
+            <button type="button" class="btn-sm" id="art-edit-close">關閉編輯</button>
+          </div>
+          <div class="grid-2" style="align-items:center;">
+            <div style="text-align:center;">
+              <img id="art-edit-preview" src="${thumb}" style="max-width:260px;max-height:260px;border:2px solid var(--pine);border-radius:10px;">
+            </div>
+            <div>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+                <button type="button" class="btn-sm" id="art-rot-l">↺ 左轉 90°</button>
+                <button type="button" class="btn-sm" id="art-rot-r">↻ 右轉 90°</button>
+                <button type="button" class="btn-sm" id="art-revert">↩️ 還原原稿設定</button>
+              </div>
+              <label>縮放裁切 (${Math.round(p.zoom * 100)}%)：<input type="range" id="art-zoom" min="0.8" max="2.2" step="0.05" value="${p.zoom}"></label>
+              <label>水平移動 (${p.offsetX}%)：<input type="range" id="art-ox" min="-30" max="30" step="2" value="${p.offsetX}"></label>
+              <label>垂直移動 (${p.offsetY}%)：<input type="range" id="art-oy" min="-30" max="30" step="2" value="${p.offsetY}"></label>
+              <label>亮度 (${p.brightness}%)：<input type="range" id="art-bri" min="70" max="140" step="5" value="${p.brightness}"></label>
+              <label>對比 (${p.contrast}%)：<input type="range" id="art-con" min="70" max="150" step="5" value="${p.contrast}"></label>
+              <label style="display:flex;align-items:center;gap:0.4rem;margin:0.5rem 0;">
+                <input type="checkbox" id="art-clean" style="width:18px;min-height:18px;" ${p.cleanPaperBg ? 'checked' : ''}> 輕度去除紙張灰影背景（不改變筆觸）
+              </label>
+              <button type="button" class="btn-primary btn-sm" id="art-edit-save">✅ 套用調整</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="alert alert-ok">
+        <strong>🎨 手繪原創約定：</strong>所有角色、地圖、事件與封面插畫都必須由你親手繪製（色鉛筆、彩色筆、水彩、蠟筆或平板手繪皆可），本系統<strong>不提供 AI 生成圖片</strong>，完整保留你獨一無二的創作！
+      </div>
+
+      <div class="q-block">
+        <div class="q-header">
+          <strong>📄 第一步：產生你的個人化 A4 手繪學習單（已自動填入角色名稱與數值！）</strong>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button type="button" class="btn-primary btn-sm" data-art-ws="grid-4">🖨️ A4 四格大型插畫單（推薦）</button>
+          <button type="button" class="btn-sm" data-art-ws="grid-1">🖨️ A4 單張全頁大圖單（封面／棋盤）</button>
+          <button type="button" class="btn-sm" data-art-ws="grid-6">🖨️ A4 六格標準插畫單</button>
+          <button type="button" class="btn-sm" data-art-ws="grid-9">🖨️ A4 九格小型圖示單</button>
+        </div>
+      </div>
+
+      ${editorHtml}
+
+      <div class="q-block">
+        <div class="q-header">
+          <strong>🖼️ 第二步：專屬美術素材管理區（已完成 ${doneCount} / ${assets.length} 張）</strong>
+          ${!readOnly ? `<label class="btn btn-sm btn-gold" style="margin:0;">📤 多檔批次上傳 (依序填入未完成項目)<input type="file" id="art-batch-upload" accept="image/png,image/jpeg" multiple style="display:none;"></label>` : ''}
+        </div>
+        <div class="grid-3">
+          ${assets.map(a => {
+            const up = proj.artAssets && proj.artAssets[a.id];
+            return `<div class="panel" style="padding:0.75rem;margin:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <strong>${esc(a.id)}</strong>
+                <span class="badge ${up ? 'badge-ok' : 'badge-warn'}">${up ? '✔ 已上傳' : '待繪製'}</span>
+              </div>
+              <div style="font-weight:700;font-size:0.94rem;">${esc(a.name)}</div>
+              <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">${esc(a.prompt)}</div>
+              <div class="preview-art-box" style="height:110px;margin-bottom:6px;">
+                ${up && up.thumbDataUrl ? `<img src="${up.thumbDataUrl}" alt="${esc(a.name)}">` : `<span>尚未上傳手繪原稿<br>（${esc(a.sizeHint)}）</span>`}
+              </div>
+              ${!readOnly ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
+                <label class="btn btn-sm btn-primary" style="flex:1;margin:0;">📷 拍照/上傳<input type="file" class="art-single-up" data-aid="${esc(a.id)}" accept="image/png,image/jpeg,application/pdf" style="display:none;"></label>
+                ${up ? `<button type="button" class="btn-sm" data-art-edit="${esc(a.id)}">✂️ 裁切微調</button>` : ''}
+              </div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
+
+  // --- STEP 07: 完成我的桌遊（成品視覺預覽 + 預算控制）---
+  function renderStep7(proj, settings) {
+    const budget = Budget.calculate(proj, settings);
+    const cards = Exporter.buildCardListForProject(proj);
+    const rb = Rules.generateRulebook(proj);
+    const po = proj.printOptions || {};
+    const readOnly = isReadOnly(proj);
+    const dis = readOnly ? 'disabled' : '';
+
+    return `
+      <div class="grid-2">
+        <div class="q-block">
+          <h3>💰 出版預算即時試算（目標 ≤ \$${budget.limit} 元）</h3>
+          <p style="font-size:0.82rem;color:var(--muted);">${esc(budget.disclaimer)}</p>
+          <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.7rem;">
+            ${budget.specs.boardNeeded ? `<label style="font-size:0.86rem;">棋盤尺寸：
+              <select id="po-board" style="width:auto;min-height:34px;padding:2px 8px;" ${dis}>
+                <option value="A4" ${budget.boardSize === 'A4' ? 'selected' : ''}>A4 (\$${settings.unitPrices.boardA4})</option>
+                <option value="A3" ${budget.boardSize === 'A3' ? 'selected' : ''}>A3 (\$${settings.unitPrices.boardA3})</option>
+              </select></label>` : ''}
+            ${budget.specs.cardCount > 0 ? `<label style="font-size:0.86rem;display:inline-flex;align-items:center;gap:4px;">
+              <input type="checkbox" id="po-corner" style="width:18px;min-height:18px;" ${po.cornerRounding ? 'checked' : ''} ${dis}> 卡牌導圓角加工
+            </label>` : ''}
+          </div>
+          <table class="data-table">
+            <thead><tr><th>出版品項</th><th style="text-align:right;">預估費用</th></tr></thead>
+            <tbody>
+              ${budget.items.map(it => `<tr><td>${esc(it.name)}</td><td style="text-align:right;">\$${it.cost}</td></tr>`).join('')}
+              <tr style="background:${budget.overBudget ? 'var(--danger-bg)' : 'var(--ok-bg)'};font-weight:800;">
+                <td>合計（單套預估）</td>
+                <td style="text-align:right;font-size:1.15rem;">\$${budget.total} 元</td>
+              </tr>
+            </tbody>
+          </table>
+          ${budget.overBudget ? `<div class="alert alert-err" style="margin-top:0.6rem;"><strong>⚠️ 超出預算建議調整：</strong><ul style="margin:4px 0 0;padding-left:1.2rem;">${budget.suggestions.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>`
+            : `<div class="alert alert-ok" style="margin-top:0.6rem;">✅ 很棒！目前還有 \$${budget.remaining} 元的預算安全空間！</div>`}
+        </div>
+
+        <div class="q-block">
+          <h3>📦 遊戲盒封面預覽</h3>
+          <div style="border:4px solid var(--pine);border-radius:14px;padding:1rem;background:var(--paper);text-align:center;">
+            <div style="font-size:0.8rem;color:var(--teal);font-weight:700;">${esc(DATA.common.course.courseName)}</div>
+            <h2 style="font-size:1.5rem;margin:0.2rem 0;">${esc(proj.world?.gameName || '我的生態桌遊')}</h2>
+            <p style="font-size:0.88rem;color:var(--muted);">${esc(proj.world?.tagline || proj.world?.ecoTopic || '')}</p>
+            <div class="preview-art-box" style="height:170px;margin:0.6rem 0;">
+              ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl
+                ? `<img src="${proj.artAssets[`${proj.templateId}-COVER-01`].thumbDataUrl}">`
+                : '<span>[封面手繪原稿待上傳：COVER-01]</span>'}
+            </div>
+            <div style="font-size:0.84rem;font-weight:700;">設計師：${esc(proj.designerName || proj.studentCode)} ｜ ${esc(Rules.getTemplate(proj.templateId).players)} ｜ ${esc(proj.version || 'V1')}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="q-block">
+        <h3>🎴 卡牌與配件成品預覽（${cards.length > 0 ? `顯示前 6 張，全套共 ${cards.length} 張` : '純棋類棋片預覽'}）</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:0.85rem;">
+          ${cards.length > 0 ? cards.slice(0, 6).map(c => {
+            const thumb = proj.artAssets?.[c.assetId]?.thumbDataUrl;
+            return `<div class="preview-card-shell" style="border-color:${c.accent};">
+              <div style="background:${c.accent};color:#fff;padding:3px 7px;border-radius:6px;font-size:0.76rem;font-weight:700;">${esc(c.badge)}</div>
+              <div style="font-weight:800;font-size:1.05rem;margin-top:4px;">${esc(c.title)}</div>
+              <div class="preview-art-box">${thumb ? `<img src="${thumb}">` : `<span>[待手繪 ${esc(c.assetId)}]</span>`}</div>
+              <div style="font-size:0.82rem;font-weight:700;">${esc(c.subtitle)}</div>
+              <div style="font-size:0.78rem;color:var(--teal);">${esc(c.footer)}</div>
+            </div>`;
+          }).join('') : (proj.components.pieces || []).slice(0, Number(proj.answers.A02 || 4)).map(p => {
+            const thumb = proj.artAssets?.[p.id]?.thumbDataUrl;
+            return `<div class="preview-card-shell" style="width:170px;min-height:190px;">
+              <strong>${esc(p.name)}（${esc(p.roleType)}）</strong>
+              <div class="preview-art-box" style="height:90px;">${thumb ? `<img src="${thumb}">` : `<span>[待手繪 ${esc(p.id)}]</span>`}</div>
+              <div style="font-size:0.78rem;">方向：${(p.dirs || []).join(' ')}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+
+      <details class="q-block">
+        <summary style="cursor:pointer;font-weight:800;">📖 規則書最終預覽（共 19 項）</summary>
+        <div style="margin-top:0.6rem;font-size:0.9rem;">
+          ${rb.sections.map(s => `<div style="margin-bottom:5px;"><strong>${s.num}. ${esc(s.title)}：</strong><span style="white-space:pre-line;">${esc(s.content)}</span></div>`).join('')}
+        </div>
+      </details>`;
+  }
+
+  // --- STEP 08: 出版與送印 ---
+  function renderStep8(proj, settings, readOnly) {
+    const check = Rules.checkRules(proj, settings);
+    const imp = Exporter.computeImposition(state.printSheet, state.printBleed, 4, 8, 63, 88);
+    const specs = Rules.getComponentSpecs(proj);
+
+    return `
+      <div class="grid-2">
+        <div class="q-block">
+          <h3>✅ 出版審核提交</h3>
+          <p>目前狀態：<strong>${proj.status === 'approved' ? '🎉 老師已核准出版！' : (proj.status === 'submitted' ? '⏳ 已送交老師審核中' : '📝 設計草稿')}</strong></p>
+          ${proj.teacherReview?.feedback ? `<div class="alert alert-info"><strong>👩‍🏫 老師回饋：</strong>${esc(proj.teacherReview.feedback)}</div>` : ''}
+          <ul style="font-size:0.9rem;">
+            <li>規則無必改錯誤：${check.summary.error === 0 ? '✅ 通過' : `❌ 尚有 ${check.summary.error} 項必改`}</li>
+            <li>已完成同學試玩：${(proj.playtests || []).length >= 1 ? '✅ 通過' : '⚠️ 尚未填寫試玩紀錄'}</li>
+            <li>卡牌總數 ≤ 27 張：${specs.cardCount <= 27 ? `✅ ${specs.cardCount} 張` : `❌ 超出上限`}</li>
+          </ul>
+          ${!readOnly ? `<button type="button" class="btn-primary" id="btn-submit-review" ${check.summary.error > 0 ? 'disabled' : ''}>📮 提交給老師進行出版審核</button>` : ''}
+        </div>
+
+        <div class="q-block">
+          <h3>🖨️ 精準毫米 300 DPI 送印 PDF 輸出</h3>
+          <div class="alert alert-warn" style="font-size:0.84rem;">${esc(DATA.pricing.printSpecs.colorSpaceWarning)}</div>
+          <div class="grid-2" style="margin-bottom:0.6rem;">
+            <div>
+              <label style="font-size:0.84rem;"><strong>拼版紙張：</strong></label>
+              <select id="s8-sheet">
+                <option value="A4" ${state.printSheet === 'A4' ? 'selected' : ''}>A4 (210×297 mm)</option>
+                <option value="A3" ${state.printSheet === 'A3' ? 'selected' : ''}>A3 (297×420 mm)</option>
+                <option value="SRA3" ${state.printSheet === 'SRA3' ? 'selected' : ''}>SRA3 (320×450 mm)</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:0.84rem;"><strong>四周出血 (mm)：</strong></label>
+              <input type="number" id="s8-bleed" min="0" max="5" value="${state.printBleed}">
+            </div>
+          </div>
+          <p style="font-size:0.84rem;color:var(--teal);font-weight:700;">📐 拼版試算：每張 ${imp.sheetKey} 可精準排入 ${imp.cols}×${imp.rows}＝${imp.perSheet} 張 63×88mm 卡牌（含裁切線與 ${imp.bleedMm}mm 出血；${imp.uprightNote}）。</p>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+            ${specs.cardCount > 0 ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="cards_front">🎴 遊戲卡牌正面 PDF</button>
+            <button type="button" class="btn-sm" data-s8-pdf="cards_back">🔁 卡牌背面 PDF（鏡射）</button>` : ''}
+            ${specs.boardNeeded ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="board">🗺️ 棋盤／地圖 PDF</button>` : ''}
+            ${proj.templateId === 'A' ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="tokens">♟️ 棋片 PDF</button>` : ''}
+            <button type="button" class="btn-sm" data-s8-pdf="rulebook">📖 遊戲規則書 PDF</button>
+            <button type="button" class="btn-sm" data-s8-pdf="cover">📦 遊戲盒封面 PDF</button>
+            <button type="button" class="btn-gold btn-sm" id="btn-s8-backup">💾 匯出完整作品資料包 (JSON)</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // ========================================================
+  // Bind interactive events per Wizard step
+  // ========================================================
+  function bindStepEvents(root, proj, settings, readOnly) {
+    // STEP 1
+    root.querySelectorAll('[data-pick-tpl]').forEach(card => {
+      card.onclick = () => {
+        if (readOnly) return;
+        const nextTid = card.dataset.pickTpl;
+        if (nextTid === proj.templateId) return;
+        if (!confirm(`確定要切換為「模板 ${nextTid}」嗎？系統會把你目前的設計備份起來，再載入新模板的預設規則。`)) return;
+        proj.componentBackups = proj.componentBackups || {};
+        proj.componentBackups[proj.templateId] = { answers: Store.deepClone(proj.answers), components: Store.deepClone(proj.components) };
+        const tpl = Rules.getTemplate(nextTid);
+        proj.templateId = nextTid;
+        if (proj.componentBackups[nextTid]) {
+          proj.answers = Store.deepClone(proj.componentBackups[nextTid].answers);
+          proj.components = Store.deepClone(proj.componentBackups[nextTid].components);
+        } else {
+          proj.answers = {};
+          tpl.questions.forEach(q => { proj.answers[q.id] = Store.deepClone(q.defaultValue); });
+          proj.components = Store.deepClone(tpl.defaultComponents);
+        }
+        state.impactAlert = [`已切換至模板 ${nextTid}（原本模板內容已安全備份，隨時可切回）。`];
+        autoSave(proj);
+        render();
+      };
+    });
+
+    // STEP 2
+    root.querySelectorAll('[data-w-field]').forEach(el => {
+      el.oninput = () => { proj.world[el.dataset.wField] = el.value; autoSave(proj); };
+    });
+    root.querySelectorAll('[data-w-pill]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        proj.world[btn.dataset.wPill] = btn.dataset.val;
+        autoSave(proj);
+        render();
+      };
+    });
+    root.querySelectorAll('[data-story]').forEach(el => {
+      el.oninput = () => { proj.world.story = proj.world.story || {}; proj.world.story[el.dataset.story] = el.value; autoSave(proj); };
+    });
+    root.querySelectorAll('[data-feat]').forEach(el => {
+      el.oninput = () => { proj.world.features = proj.world.features || {}; proj.world.features[el.dataset.feat] = el.value; autoSave(proj); };
+    });
+
+    // STEP 3
+    root.querySelectorAll('[data-qid]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const qid = btn.dataset.qid, val = btn.dataset.oval, qtype = btn.dataset.qtype;
+        let nextVal = val;
+        if (qtype === 'multi') {
+          const cur = Array.isArray(proj.answers[qid]) ? proj.answers[qid].slice() : [];
+          if (val === 'none') nextVal = ['none'];
+          else {
+            const withoutNone = cur.filter(x => x !== 'none');
+            const idx = withoutNone.indexOf(val);
+            if (idx >= 0) withoutNone.splice(idx, 1);
+            else withoutNone.push(val);
+            nextVal = withoutNone.length ? withoutNone : ['none'];
+          }
+        }
+        const impacts = Rules.analyzeChangeImpact(proj, qid, nextVal);
+        proj.answers[qid] = nextVal;
+        const autoFixes = Rules.applySafeCompatibilityFix(proj);
+        state.impactAlert = [...impacts, ...autoFixes];
+        autoSave(proj);
+        render();
+      };
+    });
+    const crn = document.getElementById('custom-rule-notes');
+    if (crn) crn.oninput = () => { proj.customRuleNotes = crn.value; autoSave(proj); };
+
+    // STEP 4: Template A
+    root.querySelectorAll('[data-pa-idx]').forEach(el => {
+      el.oninput = () => { proj.components.pieces[Number(el.dataset.paIdx)][el.dataset.paF] = el.value; autoSave(proj); };
+    });
+    root.querySelectorAll('[data-dir-idx]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const p = proj.components.pieces[Number(btn.dataset.dirIdx)];
+        p.dirs = p.dirs || [];
+        const k = btn.dataset.dirK;
+        const i = p.dirs.indexOf(k);
+        if (i >= 0) p.dirs.splice(i, 1); else p.dirs.push(k);
+        autoSave(proj);
+        render();
+      };
+    });
+    root.querySelectorAll('[data-terr-r]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const r = Number(btn.dataset.terrR), c = Number(btn.dataset.terrC);
+        proj.components.terrainCells = proj.components.terrainCells || [];
+        const idx = proj.components.terrainCells.findIndex(tc => tc.r === r && tc.c === c);
+        if (idx >= 0) proj.components.terrainCells.splice(idx, 1);
+        else proj.components.terrainCells.push({ r, c, type: proj.answers.A07 });
+        autoSave(proj);
+        render();
+      };
+    });
+
+    // STEP 4: Template B
+    const cycleMapTypes = [
+      ['normal', '林間小徑', '平安前進'],
+      ['resource', '生態採集點', '獲得 1 個資源'],
+      ['event', '生態事件', '抽 1 張事件卡'],
+      ['forward', '生態廊道', '順風前進 2 格'],
+      ['backward', '泥濘路段', '後退 2 格'],
+      ['reward', '保育補給站', '獲得 2 個資源'],
+      ['crisis', '污染危機區', '失 1 資源或退 1 格'],
+      ['rest', '賞鳥休息屋', '觀察生態休息 1 回合']
+    ];
+    root.querySelectorAll('[data-map-idx]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const tile = proj.components.mapTiles[Number(btn.dataset.mapIdx)];
+        const curIdx = cycleMapTypes.findIndex(x => x[0] === tile.type);
+        const nxt = cycleMapTypes[(curIdx + 1) % cycleMapTypes.length];
+        tile.type = nxt[0]; tile.label = nxt[1]; tile.desc = nxt[2];
+        autoSave(proj);
+        render();
+      };
+    });
+    root.querySelectorAll('[data-ev-i]').forEach(el => {
+      const handler = () => { proj.components.events[Number(el.dataset.evI)][el.dataset.evF] = el.value; autoSave(proj); };
+      el.oninput = handler; el.onchange = handler;
+    });
+    const addEv = document.getElementById('btn-add-event');
+    if (addEv) addEv.onclick = () => {
+      const n = proj.components.events.length + 1;
+      proj.components.events.push({ id: `B-EVENT-${String(n).padStart(2, '0')}`, name: `新事件 ${n}`, story: '', effectType: 'gain_resource', effectValue: 1, effectText: '獲得 1 個資源', ecoMeaning: '' });
+      autoSave(proj); render();
+    };
+    root.querySelectorAll('[data-del-ev]').forEach(btn => {
+      btn.onclick = () => { proj.components.events.splice(Number(btn.dataset.delEv), 1); autoSave(proj); render(); };
+    });
+
+    // STEP 4: Template C (Stat allocator enforcing budget!)
+    root.querySelectorAll('[data-cc-i]').forEach(el => {
+      const h = () => { proj.components.cards[Number(el.dataset.ccI)][el.dataset.ccF] = el.value; autoSave(proj); };
+      el.oninput = h; el.onchange = h;
+    });
+    const budgetPtsC = Number(proj.answers.C04 || 10);
+    root.querySelectorAll('[data-stat-i]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const c = proj.components.cards[Number(btn.dataset.statI)];
+        const k = btn.dataset.statK, d = Number(btn.dataset.statD);
+        const sum = Number(c.atk) + Number(c.def) + Number(c.spd);
+        if (d > 0 && sum >= budgetPtsC) return;
+        if (d < 0 && c[k] <= 1) return;
+        c[k] = Number(c[k]) + d;
+        autoSave(proj); render();
+      };
+    });
+    root.querySelectorAll('[data-stat-range-i]').forEach(inp => {
+      inp.oninput = () => {
+        const c = proj.components.cards[Number(inp.dataset.statRangeI)];
+        const k = inp.dataset.statRangeK;
+        const others = (k !== 'atk' ? Number(c.atk) : 0) + (k !== 'def' ? Number(c.def) : 0) + (k !== 'spd' ? Number(c.spd) : 0);
+        const maxAllowed = Math.max(1, budgetPtsC - others);
+        c[k] = Math.min(maxAllowed, Math.max(1, Number(inp.value)));
+        autoSave(proj); render();
+      };
+    });
+
+    // STEP 4: Template D & E
+    root.querySelectorAll('[data-dc-i]').forEach(el => {
+      const h = () => { proj.components.cards[Number(el.dataset.dcI)][el.dataset.dcF] = el.value; autoSave(proj); };
+      el.oninput = h; el.onchange = h;
+    });
+    root.querySelectorAll('[data-er-i]').forEach(el => {
+      el.oninput = () => { proj.components.roles[Number(el.dataset.erI)][el.dataset.erF] = el.value; autoSave(proj); };
+    });
+    root.querySelectorAll('[data-ec-i]').forEach(el => {
+      el.oninput = () => {
+        const v = el.dataset.ecF === 'resolveCost' ? Number(el.value || 2) : el.value;
+        proj.components.crises[Number(el.dataset.ecI)][el.dataset.ecF] = v;
+        autoSave(proj);
+      };
+    });
+
+    // STEP 5: Playtest interactions
+    const stage = document.getElementById('playtest-stage');
+    if (stage) {
+      stage.onclick = e => {
+        const b = e.target.closest('[data-pt-act]');
+        if (!b || b.disabled) return;
+        Play.handleAction(state.playSession, b.dataset);
+        stage.innerHTML = Play.renderHtml(state.playSession);
+      };
+    }
+    const rstPlay = document.getElementById('btn-reset-play');
+    if (rstPlay) rstPlay.onclick = () => { state.playSession = Play.createSession(proj); render(); };
+    const proto5 = document.getElementById('btn-proto-from-s5');
+    if (proto5) proto5.onclick = () => Art.printPersonalizedPrototype(proj);
+
+    const addPt = document.getElementById('btn-add-playtest');
+    if (addPt) addPt.onclick = () => {
+      const tester = document.getElementById('pt-tester').value.trim();
+      const reflect = document.getElementById('pt-reflect').value.trim();
+      if (!tester || !reflect) { alert('請至少填寫「試玩同學」與「我的反思與修改內容」！'); return; }
+      proj.playtests = proj.playtests || [];
+      proj.playtests.unshift({
+        date: new Date().toISOString().slice(0, 10),
+        tester,
+        version: proj.version || 'V1',
+        minutes: Number(document.getElementById('pt-mins').value || 10),
+        suggestions: document.getElementById('pt-suggest').value.trim(),
+        reflection: reflect,
+        scores: {
+          clarity: Number(document.getElementById('pt-s1').value || 4),
+          fun: Number(document.getElementById('pt-s2').value || 4),
+          fairness: Number(document.getElementById('pt-s3').value || 4),
+          replay: Number(document.getElementById('pt-s4').value || 4)
+        }
+      });
+      autoSave(proj);
+      alert('已儲存試玩與修改紀錄！');
+      render();
+    };
+    const bumpBtn = document.getElementById('btn-bump-version');
+    if (bumpBtn) bumpBtn.onclick = () => {
+      const nxt = proj.version === 'V1' ? 'V2' : 'V3';
+      const note = prompt(`請簡短寫下升級到 ${nxt} 修改了什麼：`, '依同學試玩回饋微調規則與數值');
+      if (!note) return;
+      Store.recordVersionSnapshot(proj, nxt, note);
+      autoSave(proj);
+      render();
+    };
+
+    // STEP 6: Art worksheets & uploads & crop editor
+    root.querySelectorAll('[data-art-ws]').forEach(btn => {
+      btn.onclick = () => Art.printPersonalizedArtWorksheet(proj, btn.dataset.artWs);
+    });
+    root.querySelectorAll('.art-single-up').forEach(inp => {
+      inp.onchange = async () => {
+        const f = inp.files[0];
+        if (!f) return;
+        try {
+          await Art.uploadAssetFile(proj, inp.dataset.aid, f, state.session);
+          render();
+        } catch (err) { alert(err.message); }
+      };
+    });
+    const batchUp = document.getElementById('art-batch-upload');
+    if (batchUp) {
+      batchUp.onchange = async () => {
+        const files = Array.from(batchUp.files || []);
+        const missing = Rules.getRequiredArtAssets(proj).filter(a => !proj.artAssets?.[a.id]);
+        for (let i = 0; i < Math.min(files.length, missing.length); i++) {
+          await Art.uploadAssetFile(proj, missing[i].id, files[i], state.session);
+        }
+        render();
+      };
+    }
+    root.querySelectorAll('[data-art-edit]').forEach(btn => {
+      btn.onclick = () => {
+        state.editingArtId = btn.dataset.artEdit;
+        state.editingArtParams = Store.deepClone(proj.artAssets?.[state.editingArtId]?.editParams || { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false });
+        render();
+      };
+    });
+    if (state.editingArtId) {
+      const updatePreviewLive = async () => {
+        const rec = await Store.getArtBlob(proj.id, state.editingArtId);
+        if (!rec) return;
+        const url = await Art.renderEditedImage(rec.originalDataUrl, state.editingArtParams, 360, 360);
+        const imgEl = document.getElementById('art-edit-preview');
+        if (imgEl) imgEl.src = url;
+      };
+      document.getElementById('art-edit-close').onclick = () => { state.editingArtId = null; render(); };
+      document.getElementById('art-rot-l').onclick = () => { state.editingArtParams.rotate = (state.editingArtParams.rotate - 90) % 360; updatePreviewLive(); };
+      document.getElementById('art-rot-r').onclick = () => { state.editingArtParams.rotate = (state.editingArtParams.rotate + 90) % 360; updatePreviewLive(); };
+      document.getElementById('art-revert').onclick = () => { state.editingArtParams = { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false }; render(); };
+      const bindRange = (id, key, isFloat) => {
+        const el = document.getElementById(id);
+        if (el) el.oninput = () => { state.editingArtParams[key] = isFloat ? parseFloat(el.value) : Number(el.value); updatePreviewLive(); };
+      };
+      bindRange('art-zoom', 'zoom', true); bindRange('art-ox', 'offsetX'); bindRange('art-oy', 'offsetY'); bindRange('art-bri', 'brightness'); bindRange('art-con', 'contrast');
+      const cl = document.getElementById('art-clean');
+      if (cl) cl.onchange = () => { state.editingArtParams.cleanPaperBg = cl.checked; updatePreviewLive(); };
+      document.getElementById('art-edit-save').onclick = async () => {
+        await Art.updateAssetEdits(proj, state.editingArtId, state.editingArtParams, state.session);
+        state.editingArtId = null;
+        render();
+      };
+    }
+
+    // STEP 7: Print options
+    const poBoard = document.getElementById('po-board');
+    if (poBoard) poBoard.onchange = () => { proj.printOptions = proj.printOptions || {}; proj.printOptions.boardSize = poBoard.value; autoSave(proj); render(); };
+    const poCorner = document.getElementById('po-corner');
+    if (poCorner) poCorner.onchange = () => { proj.printOptions = proj.printOptions || {}; proj.printOptions.cornerRounding = poCorner.checked; autoSave(proj); render(); };
+
+    // STEP 8: Submit & PDF Export
+    const subBtn = document.getElementById('btn-submit-review');
+    if (subBtn) subBtn.onclick = () => {
+      proj.status = 'submitted';
+      proj.teacherReview = proj.teacherReview || { history: [] };
+      proj.teacherReview.status = 'submitted';
+      autoSave(proj);
+      alert('🎉 已送交給老師審核！老師可以在教師管理後台查看你的完整設計與成品預覽。');
+      render();
+    };
+    const s8s = document.getElementById('s8-sheet');
+    if (s8s) s8s.onchange = () => { state.printSheet = s8s.value; render(); };
+    const s8b = document.getElementById('s8-bleed');
+    if (s8b) s8b.onchange = () => { state.printBleed = Number(s8b.value || 3); render(); };
+    root.querySelectorAll('[data-s8-pdf]').forEach(btn => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const orig = btn.textContent;
+        btn.textContent = '⏳ 產生 300 DPI PDF 中...';
+        try {
+          await Exporter.exportPdf(btn.dataset.s8Pdf, proj, { sheetKey: state.printSheet, bleedMm: state.printBleed });
+        } finally { btn.disabled = false; btn.textContent = orig; }
+      };
+    });
+    const bkBtn = document.getElementById('btn-s8-backup');
+    if (bkBtn) bkBtn.onclick = async () => {
+      const bundle = await Store.exportProjectBundle(proj);
+      Exporter.triggerDownload(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), `${proj.studentCode}_${proj.world?.gameName || '桌遊'}_完整備份.json`);
+    };
+  }
+
+  document.getElementById('brand-home').onclick = () => go('home');
+  render();
+})();

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS02-C 學習單 02-C：我的遊戲規則設計單（模板 C：動物戰鬥卡）｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS02-C・STEP 03・模板C</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 02-C：我的遊戲規則設計單（模板 C：動物戰鬥卡）</h1>
+      </div>
+      <p class="ws-subtitle">對應網頁 STEP 03（第三關）：依序勾選 C01～C07，不需要從頭寫長篇規則，系統會幫你組合成完整規則書！</p>
+      
+        <div class="student-bar">
+          <span>設計師代號／姓名：<i class="fill-line"></i></span>
+          <span>桌遊名稱：<i class="fill-line wide"></i></span>
+          <span>日期：<i class="fill-line short"></i></span>
+        </div>
+    </div>
+        <div class="tip-box">
+          <strong>🎮 基礎模板介紹：</strong>雙人 18 張角色卡對戰，每位角色攻／防／速三項總和固定 10 點；雙方同時出牌比攻防與速度，先贏 3 回合獲勝。<br>
+          <strong>💡 小提醒：</strong>標示「★進階」的選項建議先試玩基礎版再挑戰；標示「自訂」的規則須經老師審核平衡後才能正式出版！
+        </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C01</span><strong>角色種類與總卡數</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 為了讓印刷預算控制在 300 元以內，整套卡牌上限為 27 張，且雙方卡組保持公平對稱！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>3 種角色（每種各 6 張，每人 9 張、共 18 張，基礎推薦） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：剪刀石頭布式的精巧平衡，3 款插畫最容易在課堂完成。</span></div><div class="opt-item"><span class="cb"></span>4 種角色（每種各 6 張，每人 12 張、共 24 張）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：多一種戰術定位（如高攻、高防、高速、均衡），雙人各 12 張。</span></div><div class="opt-item"><span class="cb"></span>6 種角色（每種各 4 張，每人 12 張、共 24 張，進階） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：多達 6 位原創動物角色，每人每種 2 張共 12 張，總數 24 張不超標！</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C02</span><strong>角色屬性分類</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 選了屬性後，可以到 C06 決定要不要開啟「屬性相剋」讓屬性真的影響勝負喔！</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>無屬性（基礎推薦，專注於攻防速數值） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：不區分屬性，單純比數值與技能。</span></div><div class="opt-item"><span class="cb"></span>水／陸／空（棲地空間屬性）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：若開啟屬性相剋：水剋陸、陸剋空、空剋水（相剋時攻擊力 +1）。</span></div><div class="opt-item"><span class="cb"></span>草食／肉食／雜食（食性屬性）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：若開啟屬性相剋：肉食剋草食、草食剋雜食、雜食剋肉食（均衡循環 +1 攻）。</span></div><div class="opt-item"><span class="cb"></span>森林／草原／海洋（生態系屬性）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：若開啟屬性相剋：海洋剋森林、森林剋草原、草原剋海洋（循環相剋 +1 攻）。</span></div><div class="opt-item"><span class="cb"></span>自訂 3 種循環屬性（需填寫並經老師審核） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：自訂三種對稱循環屬性（不可出現單向無敵屬性）。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C03</span><strong>能力項目</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 基礎版使用「攻擊、防禦、速度」三項（總和 10 點）；若想加入「生命值」則會開啟血量對戰與恢復技能。</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>攻擊力・防禦力・速度（基礎推薦，總和 10 點） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每張角色卡三項能力合計 10 點，每項至少 1 點。</span></div><div class="opt-item"><span class="cb"></span>攻／防／速 + 玩家生命值 10 點（進階模式） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：角色三項能力總和仍為 10 點，雙方玩家各持 10 點生命值，可使用生命值扣除與回血技能。</span></div><div class="opt-item"><span class="cb"></span>自訂能力名稱（仍為三項總和 10 點，進階） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：將攻／防／速重新命名（例如：掠食／偽裝／敏捷），保持平衡架構。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C04</span><strong>能力數值總和上限</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 所有角色必須遵守相同的總點數，這樣才不會出現無敵超強卡！下一步可用互動滑桿幫每位角色配點。</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>總和固定 10 點（基礎推薦，每項 1～8 點） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：最經典好算，國小六年級心算一秒就能比出勝負。</span></div><div class="opt-item"><span class="cb"></span>總和固定 12 點（數字較大、區分度高） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每項 1～9 點，總和 12 點。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C05</span><strong>開放的特殊技能（可複選，無特殊技能請單選第一項）</strong></div>
+                <span class="ws-badge">複選</span>
+              </div>
+              <div class="q-hint">👉 注意：「恢復生命值」只有在 C03 開啟生命值機制時才會出現！每個技能都有明確觸發時機與次數限制。</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>無特殊技能（基礎推薦，純數值策略） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：角色不帶額外技能，最快上手。</span></div><div class="opt-item"><span class="cb"></span>額外攻擊（當己方速度高於對手時，本回合攻擊力 +1）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：條件觸發：速度勝出時攻擊 +1（每回合最多觸發 1 次）。</span></div><div class="opt-item"><span class="cb"></span>額外防禦（若上一回合落敗，本回合防禦力 +2）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：逆轉保護：上一回合失分時防禦 +2。</span></div><div class="opt-item"><span class="cb"></span>提升速度（每局首張打出時速度 +2）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：搶先手專用：此卡首次登場時速度 +2。</span></div><div class="opt-item"><span class="cb"></span>抽取卡牌（本回合落敗時可額外多抽 1 張牌，手牌上限仍為 4） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：落敗補償抽 1 張牌。</span></div><div class="opt-item"><span class="cb"></span>交換卡牌（翻牌前可先棄 1 張手牌重抽 1 張，每局限 1 次） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每場限用 1 次調整手牌。</span></div><div class="opt-item"><span class="cb"></span>恢復生命值（本回合獲勝時恢復 1 點生命值，上限 10） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：僅限生命值模式：獲勝時回復 1 點生命值。</span></div><div class="opt-item"><span class="cb"></span>自訂技能（需標明觸發時機與次數，並經老師審核） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：由學生撰寫條件、次數與效果。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C06</span><strong>對戰結算方式</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 每一種對戰方式都有完整獨立的流程，系統會依照 C02 與 C03 的設定自動檢查相容性！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>攻防數值比較（基礎推薦：攻 &gt; 對手防者勝，同結果比速度） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：攻打對方防禦，若雙方皆破防或皆未破防則比速度，仍同平手。</span></div><div class="opt-item"><span class="cb"></span>單項能力值比較（輪流喊出本回合要比攻、防或速）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：奇數回合由玩家 A、偶數回合由玩家 B 指定本回合比哪一項數值，高者勝。</span></div><div class="opt-item"><span class="cb"></span>生命值扣除（需開啟 C03 生命值：速度高者先攻，造成 攻-防 傷害） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：雙方互算傷害 = max(1, 攻 - 對手防)，速度較高者先造成傷害；歸零即結束。</span></div><div class="opt-item"><span class="cb"></span>屬性相剋加強（需於 C02 選擇屬性：剋制對方時攻擊力 +1，再比攻防）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：先判定三元循環屬性相剋（剋制方攻擊力 +1），再進行攻防與速度比較。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">C07</span><strong>勝利條件</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 勝利門檻應符合你的總卡牌數，確保遊戲能在牌用完前分出勝負！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>率先贏得 3 回合（基礎推薦，適合 18 張卡） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：先累積 3 勝者獲勝。</span></div><div class="opt-item"><span class="cb"></span>率先贏得 5 回合（適合 24 張卡，較持久）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：先累積 5 勝者獲勝。</span></div><div class="opt-item"><span class="cb"></span>擊敗對方 4 隻動物角色<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：成功突破對方防禦並擊敗 4 張角色卡即獲勝。</span></div><div class="opt-item"><span class="cb"></span>使對方生命值歸零（需開啟 C03 生命值） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：將對手 10 點生命值扣至 0 即獲勝。</span></div></div>
+            </div>
+        <div class="q-card">
+          <div><span class="q-id">自訂補充</span><strong>如果我有勾選「自訂」項目，請把規則寫在這裡（待老師審核）：</strong></div>
+          <div class="write-box write-lines"></div>
+        </div>
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS02-C 學習單 02-C：我的遊戲規則設計單（模板 C：動物戰鬥卡）</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

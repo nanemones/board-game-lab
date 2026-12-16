@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS10 學習單 10：教師教學指引與課程操作手冊｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS10・教師專用</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 10：教師教學指引與課程操作手冊</h1>
+      </div>
+      <p class="ws-subtitle">課程：115冬紅心皇后生態好好玩｜對象：國小六年級（暫以 14 人規劃）｜單堂 120 分鐘｜出版目標：每人 300 元以內</p>
+      
+    </div>
+    <h2 class="sec-title">一、課程核心目標與設計自由度</h2>
+    <div class="tip-box">
+      採「<strong>60% 固定可玩模板 ＋ 30% 引導式分支設計 ＋ 10% 自由創作（需師審）</strong>」，解決學生面對空白設計容易卡關或無法遊玩的問題。
+      <strong>重要原則：</strong>全班可採「紙本＋平板交替」，不依賴高速網路；所有出版美術素材必須由學生親手繪製，嚴禁 AI 生圖替代。
+    </div>
+    <h2 class="sec-title">二、五款基礎桌遊模板總覽</h2>
+    <table class="ws-table">
+      <thead><tr><th style="width:18%;">模板名稱</th><th style="width:13%;">人數／時間</th><th>完整基礎規則摘要</th><th style="width:22%;">每套試玩教具</th></tr></thead>
+      <tbody><tr><td><strong>模板 A：動物大對決</strong></td><td>2人<br>5至15分鐘</td><td>雙人 3×4 策略棋盤對戰，雙方各有 4 種不同移動方式的動物棋子，率先捕捉對方首領即可獲勝。</td><td>剪刀；彩色筆（區分藍/橘兩陣營）；可選公版圓形底片 8–12 個</td></tr><tr><td><strong>模板 B：生態冒險島</strong></td><td>2至4人<br>10至20分鐘</td><td>2 至 4 人在 24 格 S 形生態島嶼上擲六面骰前進，觸發獎勵、危機與生態事件卡，率先抵達終點者獲勝。</td><td>六面骰 1 顆；不同顏色米寶 2–4 個；資源木方塊 20 個；剪刀</td></tr><tr><td><strong>模板 C：動物戰鬥卡</strong></td><td>2人<br>5至15分鐘</td><td>雙人 18 張角色卡對戰，每位角色攻／防／速三項總和固定 10 點；雙方同時出牌比攻防與速度，先贏 3 回合獲勝。</td><td>剪刀；卡套 24 個（選用）；計分籌碼 6–10 個</td></tr><tr><td><strong>模板 D：生態收藏家</strong></td><td>2至3人<br>10至20分鐘</td><td>2 至 3 人輪流從桌面 3 張公開市場或牌庫選牌，集滿 3 種不同類別生物組成 1 組得 3 分，結束時最高分者獲勝。</td><td>剪刀；籌碼或紙筆計分；可選公版觀察幣 15 個</td></tr><tr><td><strong>模板 E：生態救援隊</strong></td><td>2至4人<br>10至20分鐘</td><td>2 至 4 人組成同盟救援隊，共同守護生態健康值（初始 5）與共用資源（初始 4），在 6 回合內化解至少 4 個生態危機即共同獲勝！</td><td>剪刀；資源木方塊 16 個；健康值與回合指示物 2 個</td></tr></tbody>
+    </table>
+    <h2 class="sec-title">三、120 分鐘課堂教學流程（建議節奏）</h2>
+    <table class="ws-table">
+      <thead><tr><th style="width:14%;">時間</th><th style="width:18%;">教學階段</th><th>教師引導與課堂活動</th><th style="width:20%;">預期學生成果</th></tr></thead>
+      <tbody><tr><td><strong>0–10 分鐘</strong></td><td>介紹五種桌遊模板</td><td>展示五套預設原型，學生於 WS01 勾選模式與初步世界觀</td><td>選定遊戲模式</td></tr><tr><td><strong>10–35 分鐘</strong></td><td>逐步選擇遊戲規則</td><td>依模板進入網頁 STEP 02–04 或紙本 WS02/03 完成規則與配件設定</td><td>完成基本規則與設定</td></tr><tr><td><strong>35–50 分鐘</strong></td><td>製作簡易遊戲原型</td><td>列印或使用 WS04 預設原型＋空白卡快速剪裁、補寫自訂內容</td><td>完成可試玩初版 V1</td></tr><tr><td><strong>50–70 分鐘</strong></td><td>與同學交換試玩</td><td>2–4 人分組交換試玩（亦可用平板試玩引擎輔助），填寫 WS05</td><td>完成試玩紀錄與量表</td></tr><tr><td><strong>70–80 分鐘</strong></td><td>修正遊戲規則</td><td>檢視規則檢查器與同學建議，完成至少 1 項實質修改升級 V2</td><td>確認正式玩法與紀錄</td></tr><tr><td><strong>80–115 分鐘</strong></td><td>手繪美術創作</td><td>依個人清單領取 WS06/07/08 開始手繪主要角色、事件與封面</td><td>完成主要角色與插畫</td></tr><tr><td><strong>115–120 分鐘</strong></td><td>整理及繳交作品</td><td>網頁按「儲存並備份 JSON」，收齊紙本學習單與未完稿插畫袋</td><td>留存完整設計與畫稿</td></tr></tbody>
+    </table>
+    <div class="tip-box">📌 <strong>後續出版作業規劃：</strong>120 分鐘優先確保完成「可玩規則＋試玩修正＋主要角色草稿與上色」。剩餘精細著色可帶回或利用下堂課完成，再由教師集中掃描上傳、後台審核並一鍵匯出全班合併送印包。</div>
+
+    <div class="page-break"></div>
+    <h2 class="sec-title">四、14 人班級課前教具與採買清單</h2>
+    <table class="ws-table"><tbody><tr><td style='width:26%;'><strong>可重複使用教具（優先採購）</strong></td><td>六面骰 15 顆、四色木製米寶 40 個、資源木方塊 160 個、圓形指示物 80 個、透明卡套 350 個（65×90mm）、剪刀 15 把、直尺 15 支</td></tr><tr><td style='width:26%;'><strong>課堂消耗性材料</strong></td><td>A4 影印紙（印學習單與試玩原型）、250g 美術厚紙（備用原型）、膠帶／口紅膠、色鉛筆／彩色筆／簽字筆、作品收納透明夾鏈袋 15 個</td></tr><tr><td style='width:26%;'><strong>正式出版時採買（14 套）</strong></td><td>250–300g 數位印刷卡牌（合併拼版）、A4/A3 棋盤厚紙輸出、公版紙盒 14 個、封面貼紙 14 張、單套隨附公版骰子／米寶／方塊（依全班統計表採買）</td></tr></tbody></table>
+
+    <h2 class="sec-title">五、常見學生問題與平衡檢查速查</h2>
+    <table class="ws-table">
+      <thead><tr><th style="width:26%;">常見問題</th><th>教師引導與系統檢查方式</th></tr></thead>
+      <tbody>
+        <tr><td>每個角色都想設「八方向＋超強技能」</td><td>提醒「沒有弱點的角色就沒有策略樂趣」，並善用網頁規則檢查器與 10 點配點上限。</td></tr>
+        <tr><td>選了環狀地圖卻仍寫「先到終點贏」</td><td>網頁 B07 會自動封鎖不合法選項；紙本請引導改為「集滿 8 資源」或「10 回合最高分」。</td></tr>
+        <tr><td>自訂規則太複雜、講半天同學聽不懂</td><td>請學生先用 WS04 原型講 1 分鐘規則給鄰座聽，講不清楚就精簡成 1 句話，且自訂規則須師審。</td></tr>
+        <tr><td>平板斷線或效能慢</td><td>工坊採零外部套件靜態架構＋本機自動儲存；萬一平板沒電可立即改用編號 100% 同步的紙本 WS01–09。</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="sec-title">六、學習成果評量規準（Rubric）</h2>
+    <table class="ws-table">
+      <thead><tr><th style="width:16%;">評量面向</th><th style="width:8%;">權重</th><th>優秀（A）</th><th>良好（B）</th><th>待加強（C）</th></tr></thead>
+      <tbody><tr><td><strong>遊戲機制設計</strong></td><td style='text-align:center;'><strong>30%</strong></td><td>理解基礎模板且提出 1–2 項合理玩法修改，流程完整無矛盾</td><td>完成基礎規則並小幅微調，流程大致完整</td><td>僅照抄模板或規則明顯缺漏無法進行</td></tr><tr><td><strong>生態主題連結</strong></td><td style='text-align:center;'><strong>20%</strong></td><td>角色、事件或規則自然融入生態概念且無科學錯誤</td><td>有明確生態主題，角色名稱具生態關聯</td><td>缺乏生態連結或出現明顯科學謬誤</td></tr><tr><td><strong>遊戲試玩與修正</strong></td><td style='text-align:center;'><strong>20%</strong></td><td>完整記錄試玩回饋並據以做出具體有理的 V1→V2 修改</td><td>完成試玩與基本紀錄，有小幅修正</td><td>未進行試玩或無修改反思紀錄</td></tr><tr><td><strong>原創美術設計</strong></td><td style='text-align:center;'><strong>20%</strong></td><td>100% 親手原創，完成必要素材且具個人特色（不以畫技優劣為唯一標準）</td><td>親手繪製大部分主要素材，線條清楚</td><td>未完成主要素材或違規使用網路/AI圖</td></tr><tr><td><strong>作品完成度</strong></td><td style='text-align:center;'><strong>10%</strong></td><td>配件齊全、通過出版確認且符合 27 張卡／300 元預算規格</td><td>完成主要配件與規則，略需教師微調</td><td>缺件嚴重或未提交出版確認單</td></tr></tbody>
+    </table>
+
+    <h2 class="sec-title">七、美術繳交與全班合併送印 5 步驟</h2>
+    <div class="q-card">
+      <ol style="margin:2px 0;padding-left:20px;">
+        <li><strong>集中收件與掃描：</strong>收齊 WS06/07/08，以 300 DPI 掃描成 JPG/PNG（或由學生平板拍照），依素材編號上傳至學生空間。</li>
+        <li><strong>裁切與版型預覽：</strong>在 STEP 07 確認裁切位置、正反面卡背與規則書錯字，所有修改保留紀錄。</li>
+        <li><strong>後台全班統計與預算確認：</strong>至「教師管理後台」更新廠商實際單價，匯出全班配件採買 CSV 與費用表（確認 ≤ 4,200 元）。</li>
+        <li><strong>批次輸出送印 PDF：</strong>設定實際廠商出血（2–3 mm）與拼版張數，一鍵輸出單人或全班合併 PDF（注意網頁輸出為 sRGB 300 DPI，送印前向廠商確認是否直接收件或代轉 CMYK）。</li>
+        <li><strong>實體組裝發表會：</strong>收到印刷品後，搭配公版紙盒、封面貼紙與公版骰子米寶，舉辦班級「小小桌遊設計師出版發表會」！</li>
+      </ol>
+    </div>
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS10 學習單 10：教師教學指引與課程操作手冊</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

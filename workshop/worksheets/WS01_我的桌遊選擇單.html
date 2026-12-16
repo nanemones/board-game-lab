@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS01 學習單 01：我的桌遊選擇單｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS01・STEP 01–02</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 01：我的桌遊選擇單</h1>
+      </div>
+      <p class="ws-subtitle">對應網頁 STEP 01～02（第一、二關）：認識五種生態桌遊模板，決定你的遊戲類型與生態世界觀！</p>
+      
+        <div class="student-bar">
+          <span>設計師代號／姓名：<i class="fill-line"></i></span>
+          <span>桌遊名稱：<i class="fill-line wide"></i></span>
+          <span>日期：<i class="fill-line short"></i></span>
+        </div>
+    </div>
+    <h2 class="sec-title">一、認識五種桌遊模板，勾選我想設計的一種（單選）</h2>
+    <table class="ws-table">
+      <thead><tr><th>勾選與模板名稱</th><th>人數／時間</th><th>核心機制</th><th>適合怎樣的你？</th></tr></thead>
+      <tbody>
+        <tr>
+          <td style="width:17%;font-weight:700;"><span class="cb"></span>♟️ 模板 A<br>動物大對決</td>
+          <td style="width:16%;">2人<br>5至15分鐘</td>
+          <td style="width:24%;">棋子移動、位置策略、捕捉對手</td>
+          <td>如果你喜歡移動棋子、思考下一步、捕捉對手，以及使用不同角色的移動能力，可以選擇這款遊戲。</td>
+        </tr>
+        <tr>
+          <td style="width:17%;font-weight:700;"><span class="cb"></span>🗺️ 模板 B<br>生態冒險島</td>
+          <td style="width:16%;">2至4人<br>10至20分鐘</td>
+          <td style="width:24%;">路徑移動、生態探索、隨機事件</td>
+          <td>如果你喜歡探險、擲骰子、製作地圖，以及設計不同的冒險事件，可以選擇這款遊戲。</td>
+        </tr>
+        <tr>
+          <td style="width:17%;font-weight:700;"><span class="cb"></span>⚔️ 模板 C<br>動物戰鬥卡</td>
+          <td style="width:16%;">2人<br>5至15分鐘</td>
+          <td style="width:24%;">角色能力、數值比較、攻防策略</td>
+          <td>如果你喜歡設計不同動物角色、特殊技能、攻擊力、防禦力，以及比較角色之間的能力，可以選擇這款遊戲。</td>
+        </tr>
+        <tr>
+          <td style="width:17%;font-weight:700;"><span class="cb"></span>🌿 模板 D<br>生態收藏家</td>
+          <td style="width:16%;">2至3人<br>10至20分鐘</td>
+          <td style="width:24%;">收集、分類、組合、計分</td>
+          <td>如果你喜歡收集不同的動植物、完成圖鑑、交換卡片，或是將不同卡片組合起來獲得分數，可以選擇這款遊戲。</td>
+        </tr>
+        <tr>
+          <td style="width:17%;font-weight:700;"><span class="cb"></span>🛡️ 模板 E<br>生態救援隊</td>
+          <td style="width:16%;">2至4人<br>10至20分鐘</td>
+          <td style="width:24%;">團隊合作、資源管理、危機處理</td>
+          <td>如果你喜歡和朋友一起完成任務、保護動物、拯救森林或解決環境危機，可以選擇這款遊戲。</td>
+        </tr></tbody>
+    </table>
+    <div class="no-break">
+      <strong>我選擇這個模板的理由：</strong>
+      <div class="write-box"></div>
+    </div>
+
+    <h2 class="sec-title">二、建立我的生態遊戲世界（對應網頁 W01～W05）</h2>
+    <div class="q-card">
+      <div><span class="q-id">W01</span><strong>我的桌遊名稱：</strong><i class="fill-line wide"></i><i class="fill-line"></i></div>
+      <div style="margin-top:6px;"><span class="q-id">W02</span><strong>我的遊戲主題場景（勾選一項）：</strong><br><span class="cb"></span>森林　<span class="cb"></span>海洋　<span class="cb"></span>草原　<span class="cb"></span>沙漠　<span class="cb"></span>河流　<span class="cb"></span>濕地　<span class="cb"></span>山區　<span class="cb"></span>城市　<span class="cb"></span>臺灣生態　<span class="cb"></span>幻想世界　<span class="cb"></span>自訂主題（自訂：<i class="fill-line short"></i>）</div>
+      <div style="margin-top:6px;"><span class="q-id">W03</span><strong>我的生態議題（勾選一項）：</strong><br><span class="cb"></span>動物保育　<span class="cb"></span>生物多樣性　<span class="cb"></span>食物鏈　<span class="cb"></span>生態平衡　<span class="cb"></span>棲地保護　<span class="cb"></span>環境污染　<span class="cb"></span>資源循環　<span class="cb"></span>氣候變遷　<span class="cb"></span>節能減碳　<span class="cb"></span>淨零排放　<span class="cb"></span>人類與自然的關係　<span class="cb"></span>自訂生態議題（自訂：<i class="fill-line short"></i>）</div>
+      <div style="margin-top:6px;"><span class="q-id">W03B</span><strong>我的遊戲規則或角色如何與生態議題連結？</strong>
+        <div class="write-box"></div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div><span class="q-id">W04</span><strong>我的遊戲故事（四格填空）</strong></div>
+      <p style="line-height:2.1;margin:4px 0;">
+        在 <i class="fill-line wide"></i> 這個地方，發生了 <i class="fill-line wide"></i> 。<br>
+        玩家將扮演 <i class="fill-line wide"></i> ，透過 <i class="fill-line wide"></i> 完成任務。
+      </p>
+      <div><span class="q-id">W05</span><strong>我的遊戲目標（用自己的話說：玩家要做什麼才能獲勝？）</strong>
+        <div class="write-box"></div>
+      </div>
+    </div>
+
+    <div class="q-card">
+      <div><span class="q-id">W06</span><strong>我的遊戲特色構想（至少規劃 1～2 項會改變實際玩法的修改！）</strong></div>
+      <table class="ws-table" style="margin-top:5px;">
+        <tr><td style="width:40%;">1. 我的遊戲和原本模板有什麼不同？</td><td style="height:26px;"></td></tr>
+        <tr><td>2. 我打算修改哪一條規則或配件？為什麼？</td><td style="height:26px;"></td></tr>
+        <tr><td>3. 玩家玩完後會認識什麼生態概念？</td><td style="height:26px;"></td></tr>
+      </table>
+    </div>
+    
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS01 學習單 01：我的桌遊選擇單</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

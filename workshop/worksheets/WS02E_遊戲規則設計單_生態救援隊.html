@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS02-E 學習單 02-E：我的遊戲規則設計單（模板 E：生態救援隊）｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS02-E・STEP 03・模板E</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 02-E：我的遊戲規則設計單（模板 E：生態救援隊）</h1>
+      </div>
+      <p class="ws-subtitle">對應網頁 STEP 03（第三關）：依序勾選 E01～E07，不需要從頭寫長篇規則，系統會幫你組合成完整規則書！</p>
+      
+        <div class="student-bar">
+          <span>設計師代號／姓名：<i class="fill-line"></i></span>
+          <span>桌遊名稱：<i class="fill-line wide"></i></span>
+          <span>日期：<i class="fill-line short"></i></span>
+        </div>
+    </div>
+        <div class="tip-box">
+          <strong>🎮 基礎模板介紹：</strong>2 至 4 人組成同盟救援隊，共同守護生態健康值（初始 5）與共用資源（初始 4），在 6 回合內化解至少 4 個生態危機即共同獲勝！<br>
+          <strong>💡 小提醒：</strong>標示「★進階」的選項建議先試玩基礎版再挑戰；標示「自訂」的規則須經老師審核平衡後才能正式出版！
+        </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E01</span><strong>要面對的生態危機類型（請選 3 至 6 種）</strong></div>
+                <span class="ws-badge">複選</span>
+              </div>
+              <div class="q-hint">👉 選出的每一種危機都會在下一步變成 1 張專屬「危機卡」，你可以幫它設定故事與解法！</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>森林大火 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：高溫火災威脅林地，需水源與人力控制。</span></div><div class="opt-item"><span class="cb"></span>海洋垃圾 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：塑膠廢棄物危害海龜與海鳥。</span></div><div class="opt-item"><span class="cb"></span>水源污染 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：廢水流入溪流影響水生生物。</span></div><div class="opt-item"><span class="cb"></span>棲地破壞 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：開發造成森林破碎，動物無家可歸。</span></div><div class="opt-item"><span class="cb"></span>氣候變遷 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：極端乾旱或豪雨考驗生態韌性。</span></div><div class="opt-item"><span class="cb"></span>外來入侵種 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：強勢外來種排擠原生動物生存空間。</span></div><div class="opt-item"><span class="cb"></span>動物族群減少<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：物種數量下降，需要緊急復育。</span></div><div class="opt-item"><span class="cb"></span>自訂生態危機（需填寫） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：自訂危機主題。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E02</span><strong>救援隊角色陣容（請選 3 至 4 位）</strong></div>
+                <span class="ws-badge">複選</span>
+              </div>
+              <div class="q-hint">👉 每位角色有各自擅長的任務，不能有某位角色完全沒用或太過無敵！</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>保育員（保護生態只需 1 資源，每回合限 1 次） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：修復生態健康效率加倍。</span></div><div class="opt-item"><span class="cb"></span>生態研究員（偷看下一張危機卡，提前準備資源） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每回合免費預覽牌庫頂 1 張危機卡並與隊友討論。</span></div><div class="opt-item"><span class="cb"></span>動物夥伴（收集資源時額外 +1 資源）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：熟悉自然環境，採集資源更快速。</span></div><div class="opt-item"><span class="cb"></span>環保志工（清除垃圾／污染類危機所需資源 -1） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：擅長動員群眾清理污染。</span></div><div class="opt-item"><span class="cb"></span>森林消防員（解決火災／氣候危機所需資源 -1）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：專精撲滅山火與急難救助。</span></div><div class="opt-item"><span class="cb"></span>環境工程師（可將任一行動卡或資源效率提升，解決棲地危機 -1 資源） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：擅長修復棲地與淨水設備。</span></div><div class="opt-item"><span class="cb"></span>自訂救援角色（需填寫能力並經老師審核） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：由學生自訂救援角色。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E03</span><strong>團隊管理資源類型（基礎推薦選 1 種共用資源，進階可選 2 種）</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 六年級首版強烈建議先用「1 種共用救援資源」最容易平衡；熟練後再挑戰雙資源！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>單一共用資源：生態補給（基礎推薦，最好算也最不易卡關） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：全隊共用一種補給資源方塊，專注策略分配。</span></div><div class="opt-item"><span class="cb"></span>雙資源：潔淨水源 ＋ 救援工具（進階） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：收集時可任選 2 個資源，危機分別要求水源或工具。</span></div><div class="opt-item"><span class="cb"></span>雙資源：食物補給 ＋ 綠色能源（進階） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：平衡動物照護與再生能源支援。</span></div><div class="opt-item"><span class="cb"></span>自訂資源名稱（1 至 2 種） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：自訂資源名稱與意義。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E04</span><strong>玩家可執行的團隊行動（基礎 4 項，可加選進階行動）</strong></div>
+                <span class="ws-badge">複選</span>
+              </div>
+              <div class="q-hint">👉 每回合全隊共 2 次行動（4 人時可改為每輪 2 次並輪流擔任主行動者，確保每個人都有貢獻）。</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>收集資源（免費獲得 2 個資源，必備基礎行動） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：永遠可用的資源來源，防止卡關。</span></div><div class="opt-item"><span class="cb"></span>保護動物／恢復生態（花 2 資源，生態健康 +1） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：拉高生態健康避免歸零。</span></div><div class="opt-item"><span class="cb"></span>解決危機／清除污染（支付危機所需資源，移除危機卡） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：達成勝利的核心行動。</span></div><div class="opt-item"><span class="cb"></span>發動角色特殊能力 <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：搭配隊友角色打出連攜效果。</span></div><div class="opt-item"><span class="cb"></span>修復棲地（花 3 資源，生態健康 +1 且下回合抽危機可減傷 1 點） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：建立長期生態緩衝保護。</span></div><div class="opt-item"><span class="cb"></span>跨區支援／調度資源（將手中行動卡借給隊友或轉化資源） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：強化團隊溝通合作。</span></div><div class="opt-item"><span class="cb"></span>區域移動（配合生態分區圖板移動救援位置） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：需先移動至危機所在生態區才能解決該危機。</span></div><div class="opt-item"><span class="cb"></span>自訂救援行動（需老師審核） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：自訂行動卡。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E05</span><strong>危機發生方式</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 「每回合抽 1 張危機卡」最穩定，不會發生剛開局就連抽三張大災難必敗的狀況！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>每回合翻開 1 張危機卡（基礎推薦，共 6 回合） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每回合開始穩定出現 1 個危機。</span></div><div class="opt-item"><span class="cb"></span>依序發生（由輕度到重度排列第 1–6 回合危機）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：難度循序漸進，開局最友善。</span></div><div class="opt-item"><span class="cb"></span>擲骰決定危機（1–6 對應 6 種危機，若已解決則獲得 1 資源） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：隨機性高，重複擲到已解決危機改給補給獎勵。</span></div><div class="opt-item"><span class="cb"></span>雙重觸發（每回合抽 1 張，若場上未解危機達 3 張則加扣 1 點健康） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：增加緊張感，鼓勵儘早化解危機。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E06</span><strong>團隊失敗條件</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 失敗條件和勝利條件不能互相矛盾，且不能讓遊戲在第一回合就直接失敗！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>生態健康值歸零，或第 6 回合結束未達勝利目標（基礎推薦） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：清晰明確的雙重守線。</span></div><div class="opt-item"><span class="cb"></span>生態健康歸零，或場上同時累積 4 張未解危機<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：防止玩家一直囤資源都不處理危機。</span></div><div class="opt-item"><span class="cb"></span>6 回合時間耗盡仍未完成全部指定任務<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：強調時間壓力與行動效率。</span></div><div class="opt-item"><span class="cb"></span>生態健康歸零（額外挑戰：資源為 0 且場上有危機時回合末 -1 健康） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：考驗資源安全水位管理（不會真正卡死）。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">E07</span><strong>團隊勝利條件</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 請確認勝利目標在 6 回合（共 12 次團隊行動）內確實有合理機會達成！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>完成 6 回合且成功化解至少 4 個危機（基礎推薦） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：平衡度最佳，勝率約 60%–75%，既有挑戰又能開心過關！</span></div><div class="opt-item"><span class="cb"></span>化解全部 6 張危機卡（進階高難度，每回合開放 3 次團隊行動） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：為確保可通關，自動將每回合團隊行動提升為 3 次！</span></div><div class="opt-item"><span class="cb"></span>將生態健康值恢復至 8 點滿分並化解至少 3 個危機<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：鼓勵積極保護生態與修復棲地。</span></div><div class="opt-item"><span class="cb"></span>成功守護 4 個動物棲地任務並完成 6 回合<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：以拯救動物族群為視覺化目標。</span></div></div>
+            </div>
+        <div class="q-card">
+          <div><span class="q-id">自訂補充</span><strong>如果我有勾選「自訂」項目，請把規則寫在這裡（待老師審核）：</strong></div>
+          <div class="write-box write-lines"></div>
+        </div>
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS02-E 學習單 02-E：我的遊戲規則設計單（模板 E：生態救援隊）</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

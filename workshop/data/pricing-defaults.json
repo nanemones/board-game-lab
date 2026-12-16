@@ -1,0 +1,58 @@
+{
+  "currency": "TWD",
+  "disclaimer": "以下單價僅作為課程預算規劃初始值，並非已取得印刷廠商之正式報價；教師應於實際詢價後至後台更新單價。",
+  "studentTargetBudget": 300,
+  "defaultClassSize": 14,
+  "classBudgetLimit": 4200,
+  "unitPrices": {
+    "cardDoubleSidedPerCard": 1.89,
+    "cardSingleSidedPerCard": 1.35,
+    "cardCuttingAndCornerBase": 40,
+    "cardCuttingNoCornerBase": 20,
+    "boardA3": 40,
+    "boardA4": 22,
+    "boardNone": 0,
+    "tokenSheetPaper": 15,
+    "genericComponentsPack": 30,
+    "dicePerUnit": 6,
+    "meeplePerUnit": 4,
+    "cubeTokenPerUnit": 1.5,
+    "rulebookA4": 10,
+    "genericBox": 25,
+    "coverSticker": 15,
+    "miscAndReserve": 30,
+    "sharedSetupFee": 0,
+    "sharedShippingFee": 0,
+    "taxRatePercent": 0
+  },
+  "referenceExampleSet": {
+    "description": "參考單套基準（27張雙面厚紙卡 + 圓角裁切 + A3棋盤 + 公版配件 + 規則書 + 公版紙盒 + 封面貼紙 + 預備費）",
+    "items": [
+      { "name": "27張雙面彩色厚紙卡牌（250–300g）", "cost": 51 },
+      { "name": "裁切及圓角加工", "cost": 40 },
+      { "name": "A3棋盤（厚紙輸出）", "cost": 40 },
+      { "name": "公版零配件（骰子／米寶／指示物）", "cost": 30 },
+      { "name": "遊戲規則書（A4折頁）", "cost": 10 },
+      { "name": "公版紙盒", "cost": 25 },
+      { "name": "封面貼紙", "cost": 15 },
+      { "name": "其他加工及預備費用", "cost": 30 }
+    ],
+    "total": 241
+  },
+  "printSpecs": {
+    "cardWidthMm": 63,
+    "cardHeightMm": 88,
+    "maxCardsPerSet": 27,
+    "defaultBleedMm": 3,
+    "safeMarginMm": 3,
+    "cardGapMm": 4,
+    "sheetMarginMm": 8,
+    "targetDpi": 300,
+    "colorSpaceWarning": "瀏覽器輸出的 PDF 為 sRGB 色彩模式，並非專業印刷廠要求的 CMYK PDF/X-1a。送印前請確認數位印刷廠是否接受 300 DPI RGB PDF，或由教師透過印前工具轉換為 CMYK。",
+    "sheets": {
+      "A4": { "label": "A4 (210×297 mm)", "widthMm": 210, "heightMm": 297 },
+      "A3": { "label": "A3 (297×420 mm)", "widthMm": 297, "heightMm": 420 },
+      "SRA3": { "label": "SRA3 (320×450 mm)", "widthMm": 320, "heightMm": 450 }
+    }
+  }
+}

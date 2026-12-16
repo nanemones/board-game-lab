@@ -1,0 +1,225 @@
+{
+  "course": {
+    "courseName": "115冬紅心皇后生態好好玩",
+    "projectTitle": "我的第一款桌遊",
+    "projectSubtitle": "小小桌遊設計師出版計畫",
+    "gradeLevel": "國小六年級",
+    "sessionMinutes": 120,
+    "defaultStudentCount": 14,
+    "budgetPerStudent": 300,
+    "existingLabUrl": "https://nanemones.github.io/board-game-lab/",
+    "freedomRatio": {
+      "fixedTemplate": 60,
+      "guidedDesign": 30,
+      "freeCreation": 10
+    }
+  },
+  "wizardSteps": [
+    {
+      "step": 1,
+      "code": "STEP 01",
+      "title": "選擇遊戲模式",
+      "questTitle": "第一關：選擇你的遊戲冒險",
+      "shortTitle": "選模式",
+      "worksheetRef": "學習單01",
+      "hint": "先體驗並挑選一款你最喜歡的基礎桌遊模板，所有模板都能實際遊玩！"
+    },
+    {
+      "step": 2,
+      "code": "STEP 02",
+      "title": "建立我的遊戲世界",
+      "questTitle": "第二關：建立你的生態世界",
+      "shortTitle": "建世界",
+      "worksheetRef": "學習單01",
+      "hint": "幫你的桌遊取一個響亮的名字，決定場景、生態議題與故事。"
+    },
+    {
+      "step": 3,
+      "code": "STEP 03",
+      "title": "設計遊戲機制",
+      "questTitle": "第三關：制定你的遊戲規則",
+      "shortTitle": "定規則",
+      "worksheetRef": "學習單02",
+      "hint": "依照你選的模板，一題一題決定玩法、互動方式與勝利條件。"
+    },
+    {
+      "step": 4,
+      "code": "STEP 04",
+      "title": "設計遊戲配件",
+      "questTitle": "第四關：打造你的遊戲配件",
+      "shortTitle": "做配件",
+      "worksheetRef": "學習單03",
+      "hint": "為你的角色、卡牌、棋盤格子或生態危機填入名稱、數值與生態特性。"
+    },
+    {
+      "step": 5,
+      "code": "STEP 05",
+      "title": "試玩與修正",
+      "questTitle": "第五關：接受試玩挑戰",
+      "shortTitle": "去試玩",
+      "worksheetRef": "學習單04、05",
+      "hint": "用網頁試玩或列印紙本原型和同學實際玩一次，記下問題並升級成 V2！"
+    },
+    {
+      "step": 6,
+      "code": "STEP 06",
+      "title": "手繪美術素材",
+      "questTitle": "第六關：成為桌遊插畫家",
+      "shortTitle": "畫插畫",
+      "worksheetRef": "學習單06、07、08",
+      "hint": "下載你的專屬美術繪製單，用畫筆親自完成角色、地圖與封面插畫！"
+    },
+    {
+      "step": 7,
+      "code": "STEP 07",
+      "title": "完成我的桌遊",
+      "questTitle": "第七關：組裝你的桌遊",
+      "shortTitle": "來組裝",
+      "worksheetRef": "學習單09",
+      "hint": "上傳你的手繪圖並微調裁切，預覽成品卡牌、棋盤、規則書與盒面！"
+    },
+    {
+      "step": 8,
+      "code": "STEP 08",
+      "title": "出版與送印",
+      "questTitle": "第八關：正式出版",
+      "shortTitle": "要出版",
+      "worksheetRef": "學習單09",
+      "hint": "完成出版自我檢查、確認預算在 300 元以內，送交老師審核並輸出印刷檔！"
+    }
+  ],
+  "commonQuestions": [
+    {
+      "id": "W01",
+      "field": "gameName",
+      "title": "我的桌遊名稱",
+      "type": "text",
+      "required": true,
+      "placeholder": "例如：玉山黑熊守衛戰、紅樹林大冒險",
+      "studentHint": "取一個讓人一聽就知道主題和玩法的好名字（之後隨時都能修改）。"
+    },
+    {
+      "id": "W02",
+      "field": "theme",
+      "title": "我的遊戲主題場景",
+      "type": "select_with_custom",
+      "required": true,
+      "defaultValue": "森林",
+      "studentHint": "這場遊戲發生在什麼樣的環境裡？",
+      "options": [
+        { "value": "森林", "label": "森林", "icon": "🌲" },
+        { "value": "海洋", "label": "海洋", "icon": "🌊" },
+        { "value": "草原", "label": "草原", "icon": "🌾" },
+        { "value": "沙漠", "label": "沙漠", "icon": "🏜️" },
+        { "value": "河流", "label": "河流", "icon": "🏞️" },
+        { "value": "濕地", "label": "濕地", "icon": "🌿" },
+        { "value": "山區", "label": "山區", "icon": "⛰️" },
+        { "value": "城市", "label": "城市", "icon": "🏙️" },
+        { "value": "臺灣生態", "label": "臺灣生態", "icon": "🇹🇼" },
+        { "value": "幻想世界", "label": "幻想世界", "icon": "✨" },
+        { "value": "自訂主題", "label": "自訂主題（需填寫）", "icon": "✏️", "isCustom": true }
+      ]
+    },
+    {
+      "id": "W03",
+      "field": "ecoTopic",
+      "title": "我的生態議題",
+      "type": "select_with_custom",
+      "required": true,
+      "defaultValue": "動物保育",
+      "studentHint": "不必寫成困難的課本知識，但要能說明你的角色、規則或事件和生態有什麼關係。",
+      "options": [
+        { "value": "動物保育", "label": "動物保育" },
+        { "value": "生物多樣性", "label": "生物多樣性" },
+        { "value": "食物鏈", "label": "食物鏈" },
+        { "value": "生態平衡", "label": "生態平衡" },
+        { "value": "棲地保護", "label": "棲地保護" },
+        { "value": "環境污染", "label": "環境污染" },
+        { "value": "資源循環", "label": "資源循環" },
+        { "value": "氣候變遷", "label": "氣候變遷" },
+        { "value": "節能減碳", "label": "節能減碳" },
+        { "value": "淨零排放", "label": "淨零排放" },
+        { "value": "人類與自然的關係", "label": "人類與自然的關係" },
+        { "value": "自訂生態議題", "label": "自訂生態議題（需填寫）", "isCustom": true }
+      ]
+    },
+    {
+      "id": "W03B",
+      "field": "ecoConnection",
+      "title": "我的桌遊與生態的連結",
+      "type": "textarea",
+      "required": true,
+      "placeholder": "例如：遊戲中把河流設為只有水生動物能通過的地形，讓玩家認識不同動物的棲地特性。",
+      "studentHint": "用 1～2 句話說明：玩家在玩這款遊戲時，會怎麼感受到你選的生態議題？"
+    },
+    {
+      "id": "W04",
+      "field": "story",
+      "title": "我的遊戲故事（四格填空）",
+      "type": "story_fill",
+      "required": true,
+      "studentHint": "把四個空格填好，就能自動變成精彩的遊戲開場故事！",
+      "fields": [
+        { "key": "place", "prefix": "在", "suffix": "這個地方，", "placeholder": "例如：迷霧籠罩的臺灣高山森林" },
+        { "key": "event", "prefix": "發生了", "suffix": "。", "placeholder": "例如：外來種入侵與棲地縮小的危機" },
+        { "key": "role", "prefix": "玩家將扮演", "suffix": "，", "placeholder": "例如：守護山林的原生動物小隊" },
+        { "key": "action", "prefix": "透過", "suffix": "完成任務。", "placeholder": "例如：巧妙移動站位並守護領地" }
+      ]
+    },
+    {
+      "id": "W05",
+      "field": "playerGoal",
+      "title": "我的遊戲目標",
+      "type": "textarea",
+      "required": true,
+      "placeholder": "例如：搶先帶領自己的首領抵達對方森林基地，或捕捉對方的首領就獲勝！",
+      "studentHint": "用你自己的話，簡單說明玩家要做什麼才能贏得遊戲。"
+    },
+    {
+      "id": "W06",
+      "field": "features",
+      "title": "我的遊戲特色與修改構想",
+      "type": "group",
+      "required": true,
+      "studentHint": "每位設計師至少要做出 1～2 項「會影響實際玩法」的規則或設計修改喔！",
+      "subQuestions": [
+        { "key": "diffFromTemplate", "label": "1. 我的遊戲和原本的模板有什麼不同？", "placeholder": "例如：我把棋盤加大成 4×4，並加入了會阻擋前進的河流地形。" },
+        { "key": "rulesChanged", "label": "2. 我修改了哪些遊戲規則？", "placeholder": "例如：新增「抵達對岸可進化」的能力，讓弱小動物也有逆轉機會。" },
+        { "key": "whyChanged", "label": "3. 我為什麼想這樣修改？", "placeholder": "例如：試玩時發現原本太快結束，加入河流後更需要動腦繞路。" },
+        { "key": "playerFeeling", "label": "4. 我希望玩家在遊戲中感受到什麼？", "placeholder": "例如：緊張思考下一步，以及保護弱小動物的成就感。" },
+        { "key": "ecoConcept", "label": "5. 玩家可以從我的桌遊認識什麼生態概念？", "placeholder": "例如：認識臺灣原生動物的棲地分工與溪流生態廊道。" }
+      ]
+    }
+  ],
+  "artAssetConventions": {
+    "format": "[模板代碼]-[素材類型]-[兩位數編號]",
+    "types": {
+      "CHAR": "角色／棋子插畫",
+      "CARD": "卡牌插畫",
+      "EVENT": "事件卡插畫",
+      "CRISIS": "危機卡插畫",
+      "ACTION": "行動卡插畫",
+      "SPECIAL": "特殊卡插畫",
+      "TERRAIN": "特殊地形圖案",
+      "BOARD": "棋盤／冒險地圖背景",
+      "BACK": "共用卡背",
+      "COVER": "遊戲封面"
+    }
+  },
+  "studentRoster": [
+    { "code": "S01", "pin": "1101", "displayName": "設計師 01 號" },
+    { "code": "S02", "pin": "1102", "displayName": "設計師 02 號" },
+    { "code": "S03", "pin": "1103", "displayName": "設計師 03 號" },
+    { "code": "S04", "pin": "1104", "displayName": "設計師 04 號" },
+    { "code": "S05", "pin": "1105", "displayName": "設計師 05 號" },
+    { "code": "S06", "pin": "1106", "displayName": "設計師 06 號" },
+    { "code": "S07", "pin": "1107", "displayName": "設計師 07 號" },
+    { "code": "S08", "pin": "1108", "displayName": "設計師 08 號" },
+    { "code": "S09", "pin": "1109", "displayName": "設計師 09 號" },
+    { "code": "S10", "pin": "1110", "displayName": "設計師 10 號" },
+    { "code": "S11", "pin": "1111", "displayName": "設計師 11 號" },
+    { "code": "S12", "pin": "1112", "displayName": "設計師 12 號" },
+    { "code": "S13", "pin": "1113", "displayName": "設計師 13 號" },
+    { "code": "S14", "pin": "1114", "displayName": "設計師 14 號" }
+  ]
+}

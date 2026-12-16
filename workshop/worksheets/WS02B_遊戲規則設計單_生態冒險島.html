@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS02-B 學習單 02-B：我的遊戲規則設計單（模板 B：生態冒險島）｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS02-B・STEP 03・模板B</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 02-B：我的遊戲規則設計單（模板 B：生態冒險島）</h1>
+      </div>
+      <p class="ws-subtitle">對應網頁 STEP 03（第三關）：依序勾選 B01～B07，不需要從頭寫長篇規則，系統會幫你組合成完整規則書！</p>
+      
+        <div class="student-bar">
+          <span>設計師代號／姓名：<i class="fill-line"></i></span>
+          <span>桌遊名稱：<i class="fill-line wide"></i></span>
+          <span>日期：<i class="fill-line short"></i></span>
+        </div>
+    </div>
+        <div class="tip-box">
+          <strong>🎮 基礎模板介紹：</strong>2 至 4 人在 24 格 S 形生態島嶼上擲六面骰前進，觸發獎勵、危機與生態事件卡，率先抵達終點者獲勝。<br>
+          <strong>💡 小提醒：</strong>標示「★進階」的選項建議先試玩基礎版再挑戰；標示「自訂」的規則須經老師審核平衡後才能正式出版！
+        </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B01</span><strong>地圖形式</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 注意！如果選擇「環狀路徑」，因為沒有終點線，勝利條件必須搭配資源或高分制喔。</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>直線式（最清楚直覺，一路衝向終點）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：從第 1 格一路走到最後一格。</span></div><div class="opt-item"><span class="cb"></span>S形路徑（基礎推薦，彎曲探險最有畫面感） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：像蜿蜒山路一樣折返前進，格子大又好閱讀。</span></div><div class="opt-item"><span class="cb"></span>環狀路徑（循環巡島，需搭配資源或回合結算）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：繞著生態島循環移動，每經過起點領取 1 個補給資源，進行 10 回合或先集滿目標者勝。</span></div><div class="opt-item"><span class="cb"></span>分岔路線（含捷徑與安全路選擇，進階） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：地圖中段分為高風險短捷徑與穩健資源路，玩家抵達分岔格時自行決定方向。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B02</span><strong>地圖大小（總格數）</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 24 格最適合 10～15 分鐘的課堂遊玩節奏。</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>20 格（輕快版，約 10 分鐘）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：節奏明快，適合快速試玩。</span></div><div class="opt-item"><span class="cb"></span>24 格（基礎推薦，約 15 分鐘） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：最平衡的格數，足以安排多種生態事件。</span></div><div class="opt-item"><span class="cb"></span>30 格（長途大冒險，約 20 分鐘） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：可放進豐富的多樣棲地與商店互動。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B03</span><strong>移動方式</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 想靠運氣驚喜就選六面骰；想讓玩家自己動腦規劃步數就選移動卡或行動點！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>六面骰（基礎推薦，經典隨機探險） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每回合擲 1 顆六面骰移動 1–6 格。</span></div><div class="opt-item"><span class="cb"></span>移動卡（每人手牌 3 張，自選步數 1–4 步） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：使用 12 張 1–4 步移動卡（每種 3 張），出牌後補 1 張，兼顧策略與運氣。</span></div><div class="opt-item"><span class="cb"></span>固定行動點數（每回合 3 點自由分配） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每回合有 3 點行動力：走 1 格花 1 點、抽事件卡或採集資源花 1 點。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B04</span><strong>使用的特殊格子類型（可複選 2 至 6 種）</strong></div>
+                <span class="ws-badge">複選</span>
+              </div>
+              <div class="q-hint">👉 選好種類後，下一步可以在互動地圖編輯器中點選每一格來自由排位！</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>前進格（順風／生態廊道，多走 2 格） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：停在此格立即再前進 2 格。</span></div><div class="opt-item"><span class="cb"></span>後退格（泥濘／逆流，退後 2 格） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：停在此格退後 2 格（最多退回起點）。</span></div><div class="opt-item"><span class="cb"></span>事件格（抽 1 張生態事件卡） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：翻開事件卡並執行對應效果。</span></div><div class="opt-item"><span class="cb"></span>獎勵格（生態豐收，獲得 2 個資源） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：立即獲得 2 個生態資源（若無資源制則再擲一次骰子）。</span></div><div class="opt-item"><span class="cb"></span>危機格（環境威脅，失去 1 資源或退 1 格） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：失去 1 個資源；若無資源則後退 1 格。</span></div><div class="opt-item"><span class="cb"></span>資源格（採集 1 個生態資源）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：獲得 1 個生態資源指示物。</span></div><div class="opt-item"><span class="cb"></span>補給站／商店格（用 2 資源換取前進 3 格或護盾） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：可選擇支付 2 個資源，立即前進 3 格或換取 1 次免受危機保護。</span></div><div class="opt-item"><span class="cb"></span>傳送格（單向生態通道，跳至指定格） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：單向移動至指定目標格（不可連環傳送）。</span></div><div class="opt-item"><span class="cb"></span>休息格（觀察生態，下回合暫停一次）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：停下觀察自然生態，跳過下 1 回合（絕不連續暫停兩次）。</span></div><div class="opt-item"><span class="cb"></span>自訂格子（需說明效果並經老師審核） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：由學生自訂格子名稱與規則。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B05</span><strong>事件卡包含的效果類型（可複選 3 至 6 種）</strong></div>
+                <span class="ws-badge">複選</span>
+              </div>
+              <div class="q-hint">👉 好的冒險遊戲應該同時有「好消息（獎勵）」和「小挑戰（危機）」，比例大約各半最刺激！</div>
+              <div class="opt-grid"><div class="opt-item"><span class="cb"></span>前進指定格數（例如：順風飛行前進 2 格） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：事件卡可讓玩家額外前進。</span></div><div class="opt-item"><span class="cb"></span>後退指定格數（例如：豪雨泥濘後退 2 格） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：事件卡可能使玩家後退。</span></div><div class="opt-item"><span class="cb"></span>獲得資源（例如：森林大雨植物生長 +2 食物） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：獲得 1–2 個生態資源。</span></div><div class="opt-item"><span class="cb"></span>失去資源（例如：塑膠垃圾污染 -1 資源） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：失去 1 個生態資源（最低至 0）。</span></div><div class="opt-item"><span class="cb"></span>再擲一次骰子（活力充沛） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：本回合結束後可立即再行動一次。</span></div><div class="opt-item"><span class="cb"></span>選擇不同路線／跳格決策 <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：玩家可在兩個效果中擇一執行（如拿資源或前進）。</span></div><div class="opt-item"><span class="cb"></span>幫助其他玩家（共好事件，雙方各得 1 資源）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：指定一名其他玩家與你共享生態收穫。</span></div><div class="opt-item"><span class="cb"></span>阻礙其他玩家（領先者退 1 格或讓對手交出 1 資源） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：適度拉近與領先者的距離。</span></div><div class="opt-item"><span class="cb"></span>自訂事件效果（需老師審核） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：由學生自訂特色事件。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B06</span><strong>玩家互動方式</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 決定玩家在同一個格子相遇或抽到事件時，要如何互動！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>各自冒險（基礎推薦，專心推進自己的進度） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：玩家在同一格相遇不互相干擾。</span></div><div class="opt-item"><span class="cb"></span>交換資源（同格相遇可互相交換 1 個資源或卡片）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：同格時經雙方同意可交換資源或互贈 1 點補給。</span></div><div class="opt-item"><span class="cb"></span>互相幫助（同格相遇時兩人各獲得 1 個生態資源）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：鼓勵友善合作，相遇即得生態共好獎勵。</span></div><div class="opt-item"><span class="cb"></span>互相阻礙（同格相遇可搶走對手 1 個資源） <strong>[★進階]</strong><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：競爭感更強，踩到對手所在格可拿取對方 1 個資源。</span></div></div>
+            </div>
+            <div class="q-card">
+              <div class="q-head">
+                <div><span class="q-id">B07</span><strong>勝利條件</strong></div>
+                <span class="ws-badge">單選</span>
+              </div>
+              <div class="q-hint">👉 如果選了「環狀地圖」，不能選「最先抵達終點」，系統會自動為你調整合法選項！</div>
+              <div class="opt-list"><div class="opt-item"><span class="cb"></span>最先抵達終點（基礎推薦，不適用環狀地圖） <em>（預設）</em><br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：第一位抵達或超過終點格的玩家立即獲勝。</span></div><div class="opt-item"><span class="cb"></span>最先收集滿 8 個生態資源（適用所有地圖，含環狀）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：不論所在位置，最先集滿 8 個資源方塊者獲勝。</span></div><div class="opt-item"><span class="cb"></span>抵達終點且身上至少有 5 個生態資源（不適用環狀地圖）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：到終點時若資源不足 5 個，需退回前一個資源格繼續收集。</span></div><div class="opt-item"><span class="cb"></span>固定 10 回合結束後最高分者勝（適用環狀及所有地圖）<br><span style="color:#4a655c;font-size:8.4pt;padding-left:16px;display:inline-block;">效果：每資源 1 分、完成一圈或抵達終點加 4 分，第 10 回合結束最高分勝。</span></div></div>
+            </div>
+        <div class="q-card">
+          <div><span class="q-id">自訂補充</span><strong>如果我有勾選「自訂」項目，請把規則寫在這裡（待老師審核）：</strong></div>
+          <div class="write-box write-lines"></div>
+        </div>
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS02-B 學習單 02-B：我的遊戲規則設計單（模板 B：生態冒險島）</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

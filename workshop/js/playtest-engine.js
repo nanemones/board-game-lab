@@ -1,0 +1,816 @@
+'use strict';
+/**
+ * playtest-engine.js
+ * 五種模板的「動態可遊玩試玩引擎」：
+ * 直接讀取學生當前的設定、角色、方向、數值、地圖格子、事件卡、生物卡與危機卡，
+ * 讓學生在同台平板上與同學實際對戰或合作試玩！
+ * 若有無法自動執行的「自訂文字規則」，會明確標示提醒改用紙本原型試玩。
+ */
+(function () {
+  const DIR_DELTAS = {
+    NW: [-1, -1], N: [-1, 0], NE: [-1, 1],
+    W: [0, -1], E: [0, 1],
+    SW: [1, -1], S: [1, 0], SE: [1, 1],
+    N2: [-2, 0], S2: [2, 0], W2: [0, -2], E2: [0, 2],
+    JUMP_L1: [-2, -1], JUMP_L2: [-2, 1], JUMP_L3: [2, -1], JUMP_L4: [2, 1]
+  };
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function detectUnsupported(project) {
+    const notes = [];
+    const a = project.answers || {};
+    Object.entries(a).forEach(([k, v]) => {
+      if (v === 'custom' || (Array.isArray(v) && v.includes('custom'))) {
+        notes.push(`題目 ${k} 包含「自訂規則」，網頁試玩無法自動判讀文字效果，請於紙本原型試玩時由雙方口頭執行。`);
+      }
+    });
+    if (project.templateId === 'A' && a.A04 === 'once_special_move') {
+      notes.push('A04「每場一次特殊移動」請於紙本原型試玩測試，本網頁模擬器以標準移動為主。');
+    }
+    if (project.templateId === 'B' && a.B01 === 'branching') {
+      notes.push('B01「分岔路線」在網頁試玩中以線性格序模擬，實體岔路體驗請使用紙本原型！');
+    }
+    return notes;
+  }
+
+  // ========================================================
+  // TEMPLATE A: 動物大對決 (Dynamic 3x4 / 4x4 / 5x5 Strategy)
+  // ========================================================
+  function startA(project) {
+    const a = project.answers || {};
+    const [cols, rows] = (a.A01 || '3x4').split('x').map(Number);
+    const pieceCount = Math.min(Number(a.A02 || 4), (project.components.pieces || []).length);
+    const defs = (project.components.pieces || []).slice(0, pieceCount);
+    const board = Array.from({ length: rows }, () => Array(cols).fill(null));
+    const terrains = {};
+    (project.components.terrainCells || []).forEach(tc => {
+      if (tc.r < rows && tc.c < cols) terrains[`${tc.r},${tc.c}`] = tc.type;
+    });
+
+    // Place pieces symmetrically: Blue (owner 0) at bottom, Orange (owner 1) at top
+    const mid = Math.floor(cols / 2);
+    const blueSlots = [[rows - 1, mid]];
+    for (let dc = 1; dc < cols; dc++) {
+      if (mid - dc >= 0) blueSlots.push([rows - 1, mid - dc]);
+      if (mid + dc < cols) blueSlots.push([rows - 1, mid + dc]);
+    }
+    // Second row from bottom
+    blueSlots.push([rows - 2, mid]);
+    for (let dc = 1; dc < cols; dc++) {
+      if (mid - dc >= 0) blueSlots.push([rows - 2, mid - dc]);
+      if (mid + dc < cols) blueSlots.push([rows - 2, mid + dc]);
+    }
+
+    defs.forEach((def, idx) => {
+      if (!blueSlots[idx]) return;
+      const [br, bc] = blueSlots[idx];
+      const or = rows - 1 - br;
+      const oc = cols - 1 - bc;
+      board[br][bc] = { owner: 0, defIdx: idx, name: def.name, isLeader: !!def.isLeader, dirs: def.dirs || ['N'], evolved: false };
+      board[or][oc] = { owner: 1, defIdx: idx, name: def.name, isLeader: !!def.isLeader, dirs: def.dirs || ['N'], evolved: false };
+    });
+
+    return {
+      tpl: 'A', cols, rows, board, terrains,
+      turn: 0, selected: null, turnCount: 1,
+      captured: [0, 0],
+      leaderAtEndTurn: [false, false],
+      winner: null,
+      log: ['對戰開始！藍方（下方）先攻，請點選己方棋子查看可走格子。'],
+      rules: a,
+      unsupported: detectUnsupported(project)
+    };
+  }
+
+  function getLegalMovesA(st, r, c) {
+    const p = st.board[r][c];
+    if (!p || p.owner !== st.turn) return [];
+    const dirs = p.evolved ? ['NW', 'N', 'NE', 'W', 'E', 'S'] : p.dirs;
+    const moves = [];
+    const flip = p.owner === 1 ? -1 : 1; // Owner 0 moves UP (-r), Owner 1 moves DOWN (+r)
+    const surroundMode = st.rules.A05 === 'surround_two';
+
+    dirs.forEach(d => {
+      const delta = DIR_DELTAS[d];
+      if (!delta) return;
+      const dr = delta[0] * flip;
+      const dc = delta[1] * flip;
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr < 0 || nr >= st.rows || nc < 0 || nc >= st.cols) return;
+      const tType = st.terrains[`${nr},${nc}`];
+      if (tType === 'rock' && !d.startsWith('JUMP')) return;
+      // 2-step blocking check
+      if (Math.abs(dr) === 2 && dc === 0) {
+        if (st.board[r + Math.sign(dr)][c]) return;
+      }
+      if (Math.abs(dc) === 2 && dr === 0) {
+        if (st.board[r][c + Math.sign(dc)]) return;
+      }
+      const target = st.board[nr][nc];
+      if (target) {
+        if (target.owner === p.owner) return;
+        if (surroundMode) return; // Surround mode cannot move onto enemy
+        if (tType === 'safe_zone' && !target.isLeader) return;
+        if (tType === 'forest' && !target.isLeader && dr !== 0 && dc !== 0) return;
+      }
+      moves.push([nr, nc]);
+    });
+    return moves;
+  }
+
+  function actA(st, r, c) {
+    if (st.winner !== null) return;
+    const cell = st.board[r][c];
+    if (st.selected) {
+      const [sr, sc] = st.selected;
+      const legals = getLegalMovesA(st, sr, sc);
+      const isLegal = legals.some(([lr, lc]) => lr === r && lc === c);
+      if (isLegal) {
+        const mover = st.board[sr][sc];
+        const target = st.board[r][c];
+        st.board[r][c] = mover;
+        st.board[sr][sc] = null;
+        st.selected = null;
+        let msg = `${mover.owner === 0 ? '藍方' : '橘方'}移動「${mover.name}」至 (${r + 1},${c + 1})。`;
+
+        if (target && target.owner !== mover.owner) {
+          st.captured[mover.owner]++;
+          msg += ` 捕捉了「${target.name}」！`;
+          if (target.isLeader) {
+            st.winner = mover.owner;
+            st.log.unshift(msg + ` 🎉 捕捉對方首領，${mover.owner === 0 ? '藍方' : '橘方'}獲勝！`);
+            return;
+          }
+        }
+
+        // Surround capture check if A05 === 'surround_two'
+        if (st.rules.A05 === 'surround_two') {
+          [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([dr, dc]) => {
+            const er = r + dr, ec = c + dc;
+            const fr = r + dr * 2, fc = c + dc * 2;
+            if (fr >= 0 && fr < st.rows && fc >= 0 && fc < st.cols) {
+              const midP = st.board[er][ec];
+              const farP = st.board[fr][fc];
+              if (midP && midP.owner !== mover.owner && farP && farP.owner === mover.owner) {
+                st.board[er][ec] = null;
+                st.captured[mover.owner]++;
+                msg += ` 夾擊捕捉「${midP.name}」！`;
+                if (midP.isLeader) st.winner = mover.owner;
+              }
+            }
+          });
+        }
+
+        // Evolution check
+        if (st.rules.A04 === 'evolve_far_row' && !mover.isLeader && !mover.evolved) {
+          if ((mover.owner === 0 && r === 0) || (mover.owner === 1 && r === st.rows - 1)) {
+            mover.evolved = true;
+            msg += ` ✨「${mover.name}」抵達對岸進化了！`;
+          }
+        }
+
+        // Capture count win
+        if (st.rules.A06 === 'capture_count' && st.captured[mover.owner] >= 3) {
+          st.winner = mover.owner;
+          st.log.unshift(msg + ` 🎉 累計捕捉 3 枚棋子，${mover.owner === 0 ? '藍方' : '橘方'}獲勝！`);
+          return;
+        }
+
+        // Leader reach end win (survive 1 opponent turn)
+        const nextTurn = 1 - st.turn;
+        if (st.rules.A06 === 'leader_reach_end') {
+          const oppGoalRow = nextTurn === 0 ? 0 : st.rows - 1;
+          let oppLeaderStillAtEnd = false;
+          for (let cc = 0; cc < st.cols; cc++) {
+            const p = st.board[oppGoalRow][cc];
+            if (p && p.owner === nextTurn && p.isLeader) oppLeaderStillAtEnd = true;
+          }
+          if (oppLeaderStillAtEnd && st.leaderAtEndTurn[nextTurn]) {
+            st.winner = nextTurn;
+            st.log.unshift(msg + ` 🎉 ${nextTurn === 0 ? '藍方' : '橘方'}首領成功守住對岸獲勝！`);
+            return;
+          }
+          const myGoalRow = mover.owner === 0 ? 0 : st.rows - 1;
+          st.leaderAtEndTurn[mover.owner] = mover.isLeader && r === myGoalRow;
+        }
+
+        st.turn = nextTurn;
+        st.turnCount++;
+        if (st.turnCount > 40) {
+          st.winner = st.captured[0] > st.captured[1] ? 0 : (st.captured[1] > st.captured[0] ? 1 : -1);
+          msg += ' 滿 40 回合結算！';
+        }
+        st.log.unshift(msg);
+        return;
+      }
+    }
+    if (cell && cell.owner === st.turn) {
+      st.selected = [r, c];
+    } else {
+      st.selected = null;
+    }
+  }
+
+  // ========================================================
+  // TEMPLATE B: 生態冒險島 (Dynamic Map + Event Cards)
+  // ========================================================
+  function startB(project) {
+    const a = project.answers || {};
+    const size = Number(a.B02 || 24);
+    const baseTiles = (project.components.mapTiles || []).slice(0, size);
+    while (baseTiles.length < size) {
+      baseTiles.push({ index: baseTiles.length + 1, type: 'normal', label: `生態格 ${baseTiles.length + 1}`, desc: '平安前進' });
+    }
+    if (a.B01 !== 'loop') baseTiles[baseTiles.length - 1].type = 'finish';
+    const events = shuffle(project.components.events || []);
+    return {
+      tpl: 'B',
+      tiles: baseTiles,
+      eventsDeck: events,
+      discard: [],
+      players: [
+        { name: '探險家 1（藍）', pos: 0, res: 2, laps: 0, skip: false },
+        { name: '探險家 2（橘）', pos: 0, res: 2, laps: 0, skip: false }
+      ],
+      turn: 0, round: 1, lastRoll: null, lastEvent: null,
+      winner: null, rules: a,
+      log: ['冒險出發！兩位探險家站在起點，請按「擲骰前進」。'],
+      unsupported: detectUnsupported(project)
+    };
+  }
+
+  function actB(st) {
+    if (st.winner !== null) return;
+    const p = st.players[st.turn];
+    const opp = st.players[1 - st.turn];
+    if (p.skip) {
+      p.skip = false;
+      st.log.unshift(`${p.name} 本回合在休息格觀察生態，下回合恢復行動。`);
+      st.turn = 1 - st.turn;
+      if (st.turn === 0) st.round++;
+      return;
+    }
+
+    const roll = st.rules.B03 === 'move_cards' ? (1 + Math.floor(Math.random() * 4)) : (st.rules.B03 === 'fixed_ap' ? 3 : (1 + Math.floor(Math.random() * 6)));
+    st.lastRoll = roll;
+    let nextPos = p.pos + roll;
+    const maxIdx = st.tiles.length - 1;
+    let msg = `${p.name} 擲出 ${roll}，`;
+
+    if (st.rules.B01 === 'loop') {
+      if (nextPos >= st.tiles.length) {
+        p.laps++;
+        p.res++;
+        msg += '繞島一圈獲得 1 資源，';
+      }
+      nextPos = nextPos % st.tiles.length;
+    } else {
+      if (nextPos > maxIdx) nextPos = maxIdx;
+    }
+    p.pos = nextPos;
+    const tile = st.tiles[p.pos];
+    msg += `停在第 ${tile.index} 格「${tile.label}」。`;
+
+    // Player interaction on same tile
+    if (p.pos === opp.pos && p.pos > 0) {
+      if (st.rules.B06 === 'mutual_help') { p.res++; opp.res++; msg += ' 與夥伴相遇互助各 +1 資源！'; }
+      if (st.rules.B06 === 'mutual_hinder' && opp.res > 0) { opp.res--; p.res++; msg += ' 踩到對手拿走 1 個資源！'; }
+    }
+
+    let extraTurn = false;
+    st.lastEvent = null;
+    if (tile.type === 'forward') { p.pos = Math.min(maxIdx, p.pos + 2); msg += ' 順風再前進 2 格！'; }
+    else if (tile.type === 'backward') { p.pos = Math.max(0, p.pos - 2); msg += ' 遇阻後退 2 格。'; }
+    else if (tile.type === 'reward') { p.res += 2; msg += ' 獎勵格 +2 資源！'; }
+    else if (tile.type === 'resource') { p.res += 1; msg += ' 採集 +1 資源。'; }
+    else if (tile.type === 'crisis') {
+      if (p.res > 0) { p.res--; msg += ' 危機格消耗 1 資源化解。'; }
+      else { p.pos = Math.max(0, p.pos - 1); msg += ' 資源不足後退 1 格。'; }
+    } else if (tile.type === 'rest') { p.skip = true; msg += ' 休息觀察生態，下回合暫停一次。'; }
+    else if (tile.type === 'event') {
+      if (st.eventsDeck.length === 0) { st.eventsDeck = shuffle(st.discard); st.discard = []; }
+      const ev = st.eventsDeck.pop();
+      if (ev) {
+        st.discard.push(ev);
+        st.lastEvent = ev;
+        msg += ` 抽到事件「${ev.name}」：${ev.effectText}`;
+        const v = Number(ev.effectValue || 1);
+        if (ev.effectType === 'gain_resource') p.res += v;
+        else if (ev.effectType === 'lose_resource') p.res = Math.max(0, p.res - v);
+        else if (ev.effectType === 'move_forward') p.pos = Math.min(maxIdx, p.pos + v);
+        else if (ev.effectType === 'move_backward') p.pos = Math.max(0, p.pos - v);
+        else if (ev.effectType === 'roll_again') extraTurn = true;
+        else if (ev.effectType === 'help_player') { p.res += v; opp.res += v; }
+      }
+    }
+
+    // Check victory
+    const winRule = st.rules.B07 || 'first_finish';
+    if (winRule === 'first_finish' && p.pos >= maxIdx && st.rules.B01 !== 'loop') st.winner = st.turn;
+    if (winRule === 'collect_resource' && p.res >= 8) st.winner = st.turn;
+    if (winRule === 'finish_and_quest' && p.pos >= maxIdx && p.res >= 5) st.winner = st.turn;
+
+    if (st.winner !== null) {
+      st.log.unshift(msg + ` 🎉 ${p.name} 達成目標獲勝！`);
+      return;
+    }
+
+    if (!extraTurn) {
+      st.turn = 1 - st.turn;
+      if (st.turn === 0) st.round++;
+      if ((winRule === 'highest_score' && st.round > 10) || st.round > 20) {
+        const s0 = st.players[0].res + st.players[0].laps * 4 + (st.players[0].pos >= maxIdx ? 4 : 0);
+        const s1 = st.players[1].res + st.players[1].laps * 4 + (st.players[1].pos >= maxIdx ? 4 : 0);
+        st.winner = s0 > s1 ? 0 : (s1 > s0 ? 1 : -1);
+        msg += ` 回合結束結算（${s0} vs ${s1} 分）！`;
+      }
+    } else {
+      msg += ' ✨ 再動一次！';
+    }
+    st.log.unshift(msg);
+  }
+
+  // ========================================================
+  // TEMPLATE C: 動物戰鬥卡 (Dynamic Cards + Stats + Skills)
+  // ========================================================
+  function startC(project) {
+    const a = project.answers || {};
+    const tpl = window.RulesEngine.getTemplate('C');
+    const cOpt = window.RulesEngine.getOption(tpl, 'C01', a.C01 || '3') || { roles: 3, copiesPerPlayer: 3 };
+    const roleDefs = (project.components.cards || []).slice(0, cOpt.roles);
+    const makeDeck = () => {
+      const d = [];
+      roleDefs.forEach(c => {
+        for (let i = 0; i < cOpt.copiesPerPlayer; i++) d.push({ ...c });
+      });
+      return shuffle(d);
+    };
+    const d0 = makeDeck(), d1 = makeDeck();
+    return {
+      tpl: 'C', rules: a,
+      decks: [d0, d1],
+      hands: [d0.splice(0, 3), d1.splice(0, 3)],
+      wins: [0, 0],
+      hp: [10, 10],
+      lastLost: [false, false],
+      round: 1,
+      lastBattle: null,
+      winner: null,
+      log: ['雙方各抽 3 張手牌！請玩家 A 點選要出戰的角色卡（玩家 B 將隨機出牌進行同機快測）。'],
+      unsupported: detectUnsupported(project)
+    };
+  }
+
+  function attrBeats(a1, a2) {
+    const pairs = [['水', '陸'], ['陸', '空'], ['空', '水'], ['肉食', '草食'], ['草食', '雜食'], ['雜食', '肉食'], ['海洋', '森林'], ['森林', '草原'], ['草原', '海洋']];
+    return pairs.some(([x, y]) => x === a1 && y === a2);
+  }
+
+  function actC(st, cardIdx) {
+    if (st.winner !== null) return;
+    if (!st.hands[0][cardIdx] || st.hands[1].length === 0) return;
+    const c0 = st.hands[0].splice(cardIdx, 1)[0];
+    const bIdx = Math.floor(Math.random() * st.hands[1].length);
+    const c1 = st.hands[1].splice(bIdx, 1)[0];
+
+    let atk0 = Number(c0.atk), def0 = Number(c0.def), spd0 = Number(c0.spd);
+    let atk1 = Number(c1.atk), def1 = Number(c1.def), spd1 = Number(c1.spd);
+    const skills = Array.isArray(st.rules.C05) ? st.rules.C05 : [];
+    const notes = [];
+
+    if (st.rules.C06 === 'element_rps' && st.rules.C02 !== 'none') {
+      if (attrBeats(c0.attr, c1.attr)) { atk0++; notes.push(`玩家A屬性剋制(${c0.attr}>${c1.attr}) 攻+1`); }
+      if (attrBeats(c1.attr, c0.attr)) { atk1++; notes.push(`玩家B屬性剋制(${c1.attr}>${c0.attr}) 攻+1`); }
+    }
+    if (skills.includes('bonus_atk')) {
+      if (spd0 > spd1) { atk0++; notes.push('玩家A高速加攻+1'); }
+      if (spd1 > spd0) { atk1++; notes.push('玩家B高速加攻+1'); }
+    }
+    if (skills.includes('bonus_def')) {
+      if (st.lastLost[0]) { def0 += 2; notes.push('玩家A逆轉防禦+2'); }
+      if (st.lastLost[1]) { def1 += 2; notes.push('玩家B逆轉防禦+2'); }
+    }
+
+    let roundWin = -1; // -1 tie, 0 p0, 1 p1
+    if (st.rules.C06 === 'hp_damage' && st.rules.C03 === 'with_hp') {
+      const dmg0 = Math.max(1, atk0 - def1);
+      const dmg1 = Math.max(1, atk1 - def0);
+      if (spd0 >= spd1) {
+        st.hp[1] = Math.max(0, st.hp[1] - dmg0);
+        if (st.hp[1] > 0) st.hp[0] = Math.max(0, st.hp[0] - dmg1);
+      } else {
+        st.hp[0] = Math.max(0, st.hp[0] - dmg1);
+        if (st.hp[0] > 0) st.hp[1] = Math.max(0, st.hp[1] - dmg0);
+      }
+      roundWin = dmg0 > dmg1 ? 0 : (dmg1 > dmg0 ? 1 : -1);
+      notes.push(`造成傷害 A→B:${dmg0}, B→A:${dmg1}`);
+    } else if (st.rules.C06 === 'single_stat') {
+      const statKeys = ['攻', '防', '速'];
+      const pick = (st.round - 1) % 3;
+      const v0 = [atk0, def0, spd0][pick], v1 = [atk1, def1, spd1][pick];
+      roundWin = v0 > v1 ? 0 : (v1 > v0 ? 1 : -1);
+      notes.push(`本回合指定比「${statKeys[pick]}」：${v0} vs ${v1}`);
+    } else {
+      const b0 = atk0 > def1;
+      const b1 = atk1 > def0;
+      if (b0 && !b1) roundWin = 0;
+      else if (b1 && !b0) roundWin = 1;
+      else roundWin = spd0 > spd1 ? 0 : (spd1 > spd0 ? 1 : -1);
+    }
+
+    if (roundWin === 0) {
+      st.wins[0]++; st.lastLost = [false, true];
+      if (skills.includes('heal_hp') && st.rules.C03 === 'with_hp') st.hp[0] = Math.min(10, st.hp[0] + 1);
+    } else if (roundWin === 1) {
+      st.wins[1]++; st.lastLost = [true, false];
+      if (skills.includes('heal_hp') && st.rules.C03 === 'with_hp') st.hp[1] = Math.min(10, st.hp[1] + 1);
+    } else {
+      st.lastLost = [false, false];
+    }
+
+    if (st.decks[0].length) st.hands[0].push(st.decks[0].pop());
+    if (st.decks[1].length) st.hands[1].push(st.decks[1].pop());
+
+    st.lastBattle = { c0, c1, roundWin, notes };
+    const targetWins = st.rules.C07 === 'win_5_rounds' ? 5 : (st.rules.C07 === 'defeat_count' ? 4 : 3);
+    if (st.rules.C03 === 'with_hp' && st.rules.C07 === 'zero_hp') {
+      if (st.hp[1] <= 0) st.winner = 0;
+      else if (st.hp[0] <= 0) st.winner = 1;
+    } else {
+      if (st.wins[0] >= targetWins) st.winner = 0;
+      else if (st.wins[1] >= targetWins) st.winner = 1;
+    }
+    if (st.winner === null && st.hands[0].length === 0) {
+      st.winner = st.wins[0] > st.wins[1] ? 0 : (st.wins[1] > st.wins[0] ? 1 : -1);
+    }
+    st.log.unshift(`第 ${st.round} 回合：${c0.name} vs ${c1.name} → ${roundWin === 0 ? '玩家A勝' : (roundWin === 1 ? '玩家B勝' : '平手')} ${notes.length ? '(' + notes.join('；') + ')' : ''}`);
+    st.round++;
+  }
+
+  // ========================================================
+  // TEMPLATE D: 生態收藏家 (Market + Set Scoring)
+  // ========================================================
+  function startD(project) {
+    const a = project.answers || {};
+    const speciesN = Number(a.D03 || 6);
+    const copies = speciesN === 9 ? 3 : 4;
+    const defs = (project.components.cards || []).slice(0, speciesN);
+    let deck = [];
+    defs.forEach(c => {
+      for (let i = 0; i < copies; i++) deck.push({ ...c, uid: `${c.id}-${i}` });
+    });
+    if (Array.isArray(a.D06) && a.D06.includes('wild')) {
+      deck.push({ id: 'D-WILD-1', name: '萬用生態卡', category: 'WILD', habitat: '全棲地', isWild: true, uid: 'w1' });
+      deck.push({ id: 'D-WILD-2', name: '萬用生態卡', category: 'WILD', habitat: '全棲地', isWild: true, uid: 'w2' });
+    }
+    deck = shuffle(deck);
+    return {
+      tpl: 'D', rules: a, deck,
+      market: deck.splice(0, 3),
+      players: [
+        { name: '收藏家 1', hand: deck.splice(0, 3), score: 0, sets: 0 },
+        { name: '收藏家 2', hand: deck.splice(0, 3), score: 0, sets: 0 }
+      ],
+      turn: 0, round: 1, pickedThisTurn: false,
+      winner: null,
+      log: ['生態市場開張！請點選桌面市場 1 張卡或「從牌庫盲抽」，集滿 3 張即可按下「組合得分」。'],
+      unsupported: detectUnsupported(project)
+    };
+  }
+
+  function findValidSetD(hand, comboMode) {
+    if (hand.length < 3) return null;
+    for (let i = 0; i < hand.length; i++) {
+      for (let j = i + 1; j < hand.length; j++) {
+        for (let k = j + 1; k < hand.length; k++) {
+          const trio = [hand[i], hand[j], hand[k]];
+          const wilds = trio.filter(c => c.isWild).length;
+          if (wilds > 1) continue;
+          const nonWild = trio.filter(c => !c.isWild);
+          const cats = new Set(nonWild.map(c => c.category));
+          const names = new Set(nonWild.map(c => c.name));
+          if (comboMode === 'same_species') {
+            if (names.size === 1) return { indices: [i, j, k], pts: 4, label: '相同物種復育組 (+4分)' };
+          } else if (comboMode === 'same_habitat') {
+            if (cats.size === 1) return { indices: [i, j, k], pts: 3, label: '相同棲地組 (+3分)' };
+          } else if (comboMode === 'diff_species') {
+            if (names.size === nonWild.length) return { indices: [i, j, k], pts: cats.size + wilds >= 3 ? 3 : 2, label: '多樣物種組' };
+          } else {
+            // diff_eco_role or food_chain: 3 different categories!
+            if (cats.size + wilds >= 3) {
+              const pts = comboMode === 'food_chain' ? 4 : 3;
+              return { indices: [i, j, k], pts, label: comboMode === 'food_chain' ? '完整食物鏈 (+4分)' : '三大分類多樣組 (+3分)' };
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function actD(st, action, idx) {
+    if (st.winner !== null) return;
+    const p = st.players[st.turn];
+    if (action === 'take_market' && !st.pickedThisTurn) {
+      const card = st.market.splice(idx, 1)[0];
+      if (!card) return;
+      p.hand.push(card);
+      if (st.deck.length) st.market.push(st.deck.pop());
+      st.pickedThisTurn = true;
+      st.log.unshift(`${p.name} 從市場拿取了「${card.name}（${card.category}）」。`);
+    } else if (action === 'draw_deck' && !st.pickedThisTurn) {
+      const card = st.deck.pop();
+      if (card) {
+        p.hand.push(card);
+        st.log.unshift(`${p.name} 從牌庫抽到了「${card.name}」。`);
+      }
+      st.pickedThisTurn = true;
+    } else if (action === 'score_set') {
+      const found = findValidSetD(p.hand, st.rules.D05 || 'diff_eco_role');
+      if (!found) {
+        st.log.unshift('目前手牌尚未湊齊符合規則的 3 張組合！');
+        return;
+      }
+      // Remove highest index first
+      found.indices.sort((a, b) => b - a).forEach(rm => p.hand.splice(rm, 1));
+      p.score += found.pts;
+      p.sets++;
+      st.log.unshift(`✨ ${p.name} 成功打出【${found.label}】！目前總分 ${p.score} 分。`);
+      if (st.rules.D07 === 'target_score' && p.score >= 9) {
+        st.winner = st.turn;
+        st.log.unshift(`🎉 ${p.name} 率先達到 9 分獲勝！`);
+      }
+    } else if (action === 'end_turn' && st.pickedThisTurn) {
+      while (p.hand.length > 6) p.hand.pop();
+      st.pickedThisTurn = false;
+      st.turn = 1 - st.turn;
+      if (st.turn === 0) st.round++;
+      if (st.round > 8 || (st.deck.length === 0 && st.market.length === 0)) {
+        const s0 = st.players[0].score, s1 = st.players[1].score;
+        st.winner = s0 > s1 ? 0 : (s1 > s0 ? 1 : -1);
+        st.log.unshift(`🏁 遊戲結束結算：收藏家1 (${s0}分) vs 收藏家2 (${s1}分)！`);
+      }
+    }
+  }
+
+  // ========================================================
+  // TEMPLATE E: 生態救援隊 (Co-op Crisis & Resource Manager)
+  // ========================================================
+  function startE(project) {
+    const a = project.answers || {};
+    const crises = a.E05 === 'scheduled_round' ? (project.components.crises || []).slice() : shuffle(project.components.crises || []);
+    const actionsPerRound = a.E07 === 'clear_all_crises' ? 3 : 2;
+    const first = crises.shift();
+    let health = 5;
+    let res = 4;
+    const active = [];
+    const logs = ['合作救援啟動！全隊共同守護生態健康值。'];
+    if (first) {
+      active.push(first);
+      health = Math.max(0, health - Number(first.healthPenalty || 0));
+      res = Math.max(0, res - Number(first.resourcePenalty || 0));
+      logs.unshift(`第 1 回合危機降臨：「${first.name}」→ ${first.immediateEffect}`);
+    }
+    return {
+      tpl: 'E', rules: a,
+      health, maxHealth: 8, resources: res, shield: 0,
+      round: 1, maxRounds: 6,
+      actionsLeft: actionsPerRound, actionsPerRound,
+      crisisDeck: crises, activeCrises: active, resolvedCount: 0,
+      roles: project.components.roles || [],
+      outcome: null, // 'win' | 'lose'
+      log: logs,
+      unsupported: detectUnsupported(project)
+    };
+  }
+
+  function actE(st, action, crisisIdx) {
+    if (st.outcome) return;
+    if (st.actionsLeft <= 0 && action !== 'next_round') return;
+
+    if (action === 'collect') {
+      st.resources += 2;
+      st.actionsLeft--;
+      st.log.unshift('📦 團隊執行「收集資源」：共用資源 +2！');
+    } else if (action === 'protect') {
+      const cost = st.roles.some(r => (r.ability || '').includes('保護生態')) ? 1 : 2;
+      if (st.resources < cost) { st.log.unshift(`資源不足（需要 ${cost} 個資源）！`); return; }
+      st.resources -= cost;
+      st.health = Math.min(st.maxHealth, st.health + 1);
+      st.actionsLeft--;
+      st.log.unshift(`💚 執行「保護生態」（花費 ${cost} 資源）：生態健康 +1（目前 ${st.health}）！`);
+    } else if (action === 'shield') {
+      if (st.resources < 3) { st.log.unshift('資源不足（建立護盾需 3 個資源）！'); return; }
+      st.resources -= 3;
+      st.health = Math.min(st.maxHealth, st.health + 1);
+      st.shield++;
+      st.actionsLeft--;
+      st.log.unshift('🛡️ 修復棲地：生態健康 +1 並獲得 1 枚生態護盾！');
+    } else if (action === 'resolve') {
+      const cr = st.activeCrises[crisisIdx];
+      if (!cr) return;
+      const cost = Number(cr.resolveCost || 2);
+      if (st.resources < cost) { st.log.unshift(`資源不足！解決「${cr.name}」需要 ${cost} 個資源。`); return; }
+      st.resources -= cost;
+      st.activeCrises.splice(crisisIdx, 1);
+      st.resolvedCount++;
+      st.actionsLeft--;
+      st.log.unshift(`✅ 成功化解危機「${cr.name}」（花費 ${cost} 資源）！累計化解 ${st.resolvedCount} 個。`);
+    } else if (action === 'next_round') {
+      if (st.activeCrises.length >= 3) {
+        if (st.shield > 0) { st.shield--; st.log.unshift('🛡️ 生態護盾抵擋了累積危機的扣血！'); }
+        else { st.health = Math.max(0, st.health - 1); st.log.unshift('⚠️ 場上累積 ≥3 個危機，生態健康 -1！'); }
+      }
+      const target = st.rules.E07 === 'clear_all_crises' ? 6 : (st.rules.E07 === 'restore_eco_health' ? 3 : 4);
+      if (st.health <= 0) { st.outcome = 'lose'; st.log.unshift('💔 生態健康歸零，本次救援失敗！試著調整分工再挑戰！'); return; }
+      if (st.rules.E07 === 'restore_eco_health' && st.health >= 8 && st.resolvedCount >= 3) {
+        st.outcome = 'win'; st.log.unshift('🎉 生態健康恢復滿分且達成任務，全隊共同獲勝！'); return;
+      }
+      if (st.round >= st.maxRounds) {
+        st.outcome = (st.resolvedCount >= target && st.health > 0) ? 'win' : 'lose';
+        st.log.unshift(st.outcome === 'win' ? `🎉 第 6 回合結束，成功化解 ${st.resolvedCount} 個危機，全隊共同勝利！` : `💔 第 6 回合結束只化解 ${st.resolvedCount}/${target} 個危機，差一點就成功了！`);
+        return;
+      }
+      st.round++;
+      st.actionsLeft = st.actionsPerRound;
+      const nextC = st.crisisDeck.shift();
+      if (nextC) {
+        st.activeCrises.push(nextC);
+        let pen = Number(nextC.healthPenalty || 0);
+        if (pen > 0 && st.shield > 0) { pen--; st.shield--; }
+        st.health = Math.max(0, st.health - pen);
+        st.resources = Math.max(0, st.resources - Number(nextC.resourcePenalty || 0));
+        st.log.unshift(`第 ${st.round} 回合危機：「${nextC.name}」→ ${nextC.immediateEffect}`);
+        if (st.health <= 0) { st.outcome = 'lose'; st.log.unshift('💔 生態健康歸零，全隊失敗！'); }
+      }
+    }
+
+    // Immediate win if all 6 crises cleared
+    if (!st.outcome && st.rules.E07 === 'clear_all_crises' && st.resolvedCount >= 6 && st.health > 0) {
+      st.outcome = 'win';
+      st.log.unshift('🎉 全部 6 大生態危機已化解，全隊大勝利！');
+    }
+  }
+
+  function createSession(project) {
+    if (project.templateId === 'A') return startA(project);
+    if (project.templateId === 'B') return startB(project);
+    if (project.templateId === 'C') return startC(project);
+    if (project.templateId === 'D') return startD(project);
+    return startE(project);
+  }
+
+  function renderHtml(st) {
+    const unsupHtml = (st.unsupported || []).length
+      ? `<div class="alert alert-warn"><strong>📝 試玩範圍提示：</strong><br>${st.unsupported.map(esc).join('<br>')}</div>`
+      : '';
+    const logHtml = `<div style="max-height:140px;overflow:auto;background:#f4f8f5;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:0.86rem;margin-top:0.7rem;">
+      <strong>📜 試玩紀錄：</strong>
+      ${st.log.slice(0, 8).map(l => `<div>• ${esc(l)}</div>`).join('')}
+    </div>`;
+
+    if (st.tpl === 'A') {
+      const legals = st.selected ? getLegalMovesA(st, st.selected[0], st.selected[1]) : [];
+      let cells = '';
+      for (let r = 0; r < st.rows; r++) {
+        for (let c = 0; c < st.cols; c++) {
+          const p = st.board[r][c];
+          const tType = st.terrains[`${r},${c}`] || '';
+          const isSel = st.selected && st.selected[0] === r && st.selected[1] === c;
+          const isLeg = legals.some(([lr, lc]) => lr === r && lc === c);
+          const cls = `play-cell ${p ? 'p' + p.owner : ''} ${isSel ? 'selected' : ''} ${isLeg ? 'legal' : ''} ${tType ? 'terrain-' + tType : ''}`;
+          cells += `<button type="button" class="${cls}" data-pt-act="A" data-r="${r}" data-c="${c}">
+            ${tType ? `<span style="font-size:0.68rem;color:#475569;">${esc(tType)}</span>` : ''}
+            ${p ? `<strong>${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:0.7rem;">${p.owner === 0 ? '藍方' : '橘方'}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
+          </button>`;
+        }
+      }
+      return `${unsupHtml}
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
+          <strong>${st.winner !== null ? (st.winner === -1 ? '🤝 和局！' : `🎉 ${st.winner === 0 ? '藍方' : '橘方'}獲勝！`) : `第 ${st.turnCount} 步｜輪到：${st.turn === 0 ? '🔵 藍方（下方）' : '🟠 橘方（上方）'}`}</strong>
+          <span>已捕捉：藍方 ${st.captured[0]} ｜ 橘方 ${st.captured[1]}</span>
+        </div>
+        <div class="play-grid" style="grid-template-columns:repeat(${st.cols},1fr);">${cells}</div>
+        ${logHtml}`;
+    }
+
+    if (st.tpl === 'B') {
+      const tilesHtml = st.tiles.map((t, i) => {
+        const who = st.players.filter(p => p.pos === i).map(p => p.name.includes('1') ? '🔵' : '🟠').join('');
+        return `<div class="map-tile-btn t-${esc(t.type)}" style="border:1.5px solid #9db6a8;cursor:default;">
+          <div style="display:flex;justify-content:space-between;width:100%;"><strong>#${t.index}</strong><span>${who}</span></div>
+          <div>${esc(t.label)}</div>
+        </div>`;
+      }).join('');
+      return `${unsupHtml}
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.6rem;">
+          <div>
+            <strong>第 ${st.round} 回合</strong> ｜
+            🔵 ${esc(st.players[0].name)}：第 ${st.players[0].pos + 1} 格・資源 ${st.players[0].res} ｜
+            🟠 ${esc(st.players[1].name)}：第 ${st.players[1].pos + 1} 格・資源 ${st.players[1].res}
+          </div>
+          <button type="button" class="btn-primary" data-pt-act="B" ${st.winner !== null ? 'disabled' : ''}>🎲 ${esc(st.players[st.turn].name)} 行動</button>
+        </div>
+        ${st.lastEvent ? `<div class="alert alert-info"><strong>🎴 翻開事件卡「${esc(st.lastEvent.name)}」：</strong>${esc(st.lastEvent.story)} → <strong>${esc(st.lastEvent.effectText)}</strong></div>` : ''}
+        <div class="map-editor-grid">${tilesHtml}</div>
+        ${logHtml}`;
+    }
+
+    if (st.tpl === 'C') {
+      const handHtml = st.hands[0].map((c, i) => `
+        <button type="button" class="opt-choice" data-pt-act="C" data-idx="${i}" ${st.winner !== null ? 'disabled' : ''}>
+          <span class="opt-title">${esc(c.name)} ${c.attr ? `[${esc(c.attr)}]` : ''}</span>
+          <span class="opt-eff">⚔️攻 ${c.atk} ｜ 🛡️防 ${c.def} ｜ ⚡速 ${c.spd}</span>
+          <span class="opt-eff" style="font-size:0.78rem;">${esc(c.skillName || '')}</span>
+        </button>`).join('');
+      return `${unsupHtml}
+        <div class="alert alert-info">
+          <strong>對戰計分：</strong>玩家 A 勝 ${st.wins[0]} 場 vs 玩家 B 勝 ${st.wins[1]} 場
+          ${st.rules.C03 === 'with_hp' ? ` ｜ ❤️ 生命值 A:${st.hp[0]} / B:${st.hp[1]}` : ''}
+          ｜ 剩餘牌庫：${st.decks[0].length} 張
+          ${st.winner !== null ? ` ｜ <strong>${st.winner === -1 ? '🤝 平手' : (st.winner === 0 ? '🎉 玩家 A 獲勝！' : '🎉 玩家 B 獲勝！')}</strong>` : ''}
+        </div>
+        <p><strong>點選一張手牌出戰：</strong></p>
+        <div class="opt-cards">${handHtml || '<p>手牌已用完。</p>'}</div>
+        ${logHtml}`;
+    }
+
+    if (st.tpl === 'D') {
+      const p = st.players[st.turn];
+      const canScore = !!findValidSetD(p.hand, st.rules.D05 || 'diff_eco_role');
+      return `${unsupHtml}
+        <div class="alert alert-info">
+          <strong>第 ${st.round}/8 回合｜輪到 ${esc(p.name)}</strong> ｜
+          收藏家1：${st.players[0].score}分(${st.players[0].sets}組) ｜ 收藏家2：${st.players[1].score}分(${st.players[1].sets}組) ｜ 牌庫剩 ${st.deck.length} 張
+        </div>
+        <div style="margin-bottom:0.6rem;"><strong>🛒 公開生態市場（${st.pickedThisTurn ? '本回合已拿牌' : '請選 1 張或盲抽'}）：</strong></div>
+        <div class="grid-3" style="margin-bottom:0.7rem;">
+          ${st.market.map((c, i) => `<button type="button" class="opt-choice" data-pt-act="D" data-sub="take_market" data-idx="${i}" ${st.pickedThisTurn || st.winner !== null ? 'disabled' : ''}>
+            <span class="badge badge-info">${esc(c.category)}</span>
+            <span class="opt-title">${esc(c.name)}</span>
+          </button>`).join('')}
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.7rem;">
+          <button type="button" data-pt-act="D" data-sub="draw_deck" ${st.pickedThisTurn || st.winner !== null || st.deck.length === 0 ? 'disabled' : ''}>🎴 從牌庫盲抽 1 張</button>
+          <button type="button" class="btn-gold" data-pt-act="D" data-sub="score_set" ${!canScore || st.winner !== null ? 'disabled' : ''}>✨ 組合 3 張得分！</button>
+          <button type="button" class="btn-primary" data-pt-act="D" data-sub="end_turn" ${!st.pickedThisTurn || st.winner !== null ? 'disabled' : ''}>結束回合 →</button>
+        </div>
+        <div><strong>✋ ${esc(p.name)} 目前手牌（${p.hand.length} 張）：</strong> ${p.hand.map(c => `<span class="badge badge-ok" style="margin:2px;">${esc(c.name)} (${esc(c.category)})</span>`).join('')}</div>
+        ${logHtml}`;
+    }
+
+    // Template E
+    return `${unsupHtml}
+      <div class="alert ${st.outcome === 'win' ? 'alert-ok' : (st.outcome === 'lose' ? 'alert-err' : 'alert-info')}">
+        <strong>第 ${st.round}/${st.maxRounds} 回合</strong> ｜
+        🌿 生態健康：<strong>${st.health}/${st.maxHealth}</strong> ｜
+        📦 共用資源：<strong>${st.resources}</strong> ｜
+        🛡️ 護盾：${st.shield} ｜
+        ✅ 已化解危機：<strong>${st.resolvedCount}</strong> ｜
+        ⚡ 本回合剩餘行動：<strong>${st.actionsLeft}</strong>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.8rem;">
+        <button type="button" data-pt-act="E" data-sub="collect" ${st.actionsLeft <= 0 || st.outcome ? 'disabled' : ''}>📦 收集資源 (+2)</button>
+        <button type="button" data-pt-act="E" data-sub="protect" ${st.actionsLeft <= 0 || st.outcome ? 'disabled' : ''}>💚 保護生態 (+1健康)</button>
+        <button type="button" data-pt-act="E" data-sub="shield" ${st.actionsLeft <= 0 || st.outcome ? 'disabled' : ''}>🛡️ 修復棲地 (花3資源)</button>
+        <button type="button" class="btn-primary" data-pt-act="E" data-sub="next_round" ${st.outcome ? 'disabled' : ''}>進入下一回合 →</button>
+      </div>
+      <div><strong>⚠️ 場上待解決危機（點選即可支付資源解除）：</strong></div>
+      <div class="opt-cards" style="margin-top:0.4rem;">
+        ${st.activeCrises.map((cr, i) => `<button type="button" class="opt-choice" data-pt-act="E" data-sub="resolve" data-idx="${i}" ${st.actionsLeft <= 0 || st.outcome ? 'disabled' : ''}>
+          <span class="opt-title">⚠️ ${esc(cr.name)}</span>
+          <span class="opt-eff">登場影響：${esc(cr.immediateEffect)}</span>
+          <span class="badge badge-warn">解除需 ${cr.resolveCost} 資源</span>
+        </button>`).join('') || '<p style="color:var(--ok);">目前場上無未解危機！太棒了！</p>'}
+      </div>
+      ${logHtml}`;
+  }
+
+  function handleAction(st, ds) {
+    if (ds.ptAct === 'A') actA(st, Number(ds.r), Number(ds.c));
+    else if (ds.ptAct === 'B') actB(st);
+    else if (ds.ptAct === 'C') actC(st, Number(ds.idx));
+    else if (ds.ptAct === 'D') actD(st, ds.sub, Number(ds.idx));
+    else if (ds.ptAct === 'E') actE(st, ds.sub, Number(ds.idx));
+  }
+
+  window.PlaytestEngine = {
+    createSession,
+    renderHtml,
+    handleAction,
+    detectUnsupported
+  };
+})();

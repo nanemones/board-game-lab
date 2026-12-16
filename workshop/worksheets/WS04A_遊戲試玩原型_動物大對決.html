@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>WS04-A 學習單 04-A：可直接剪裁試玩的遊戲原型（動物大對決）｜115冬紅心皇后生態好好玩</title>
+<style>
+@page { size: A4 portrait; margin: 11mm 12mm; }
+* { box-sizing: border-box; }
+body {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  color: #162a24;
+  font-size: 10.5pt;
+  line-height: 1.48;
+  margin: 0;
+  background: #fff;
+}
+.page-break { page-break-before: always; break-before: page; }
+.no-break { page-break-inside: avoid; break-inside: avoid; }
+.ws-header {
+  border: 2px solid #1b4d3e;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: #f5faf7;
+}
+.ws-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9pt;
+  color: #1b4d3e;
+  font-weight: 700;
+  border-bottom: 1px dashed #9cb8ac;
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+.ws-badge {
+  display: inline-block;
+  border: 1.5px solid #1b4d3e;
+  border-radius: 99px;
+  padding: 1px 9px;
+  font-size: 8.5pt;
+  background: #fff;
+  color: #1b4d3e;
+}
+.ws-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.ws-title { font-size: 16pt; font-weight: 800; margin: 0; color: #12362c; }
+.ws-subtitle { font-size: 9.5pt; color: #3d5a50; margin: 2px 0 0; }
+.student-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid #c7dad0;
+  font-size: 9.5pt;
+}
+.student-bar span { display: inline-flex; align-items: center; gap: 4px; }
+.fill-line { display: inline-block; border-bottom: 1.2px solid #334; min-width: 95px; height: 14px; }
+.fill-line.wide { min-width: 190px; }
+.fill-line.short { min-width: 55px; }
+h2.sec-title {
+  font-size: 11.5pt;
+  margin: 10px 0 6px;
+  padding: 3px 9px;
+  border-left: 4px solid #1b6654;
+  background: #f2f7f4;
+  color: #12362c;
+}
+.tip-box {
+  border: 1px dashed #4a7c6b;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 9.2pt;
+  background: #fbfdfb;
+  margin: 6px 0;
+}
+table.ws-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0 9px;
+  font-size: 9.5pt;
+}
+table.ws-table th, table.ws-table td {
+  border: 1px solid #4c6b60;
+  padding: 5px 7px;
+  vertical-align: top;
+}
+table.ws-table th {
+  background: #eaf3ee;
+  color: #12362c;
+  font-weight: 700;
+  text-align: left;
+}
+.q-card {
+  border: 1.2px solid #79998c;
+  border-radius: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.q-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.q-id {
+  font-weight: 800;
+  color: #1b6654;
+  border: 1px solid #1b6654;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 9pt;
+  margin-right: 6px;
+}
+.q-hint { font-size: 8.8pt; color: #476258; margin: 2px 0 5px; }
+.opt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.opt-list { display: flex; flex-direction: column; gap: 3px; }
+.opt-item { font-size: 9.4pt; line-height: 1.38; }
+.cb {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.4px solid #162a24;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1.5px;
+}
+.write-box {
+  border: 1px solid #79998c;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 6px 8px;
+  margin: 4px 0 7px;
+  background: #fff;
+}
+.write-box.tall { min-height: 76px; }
+.write-lines {
+  background: repeating-linear-gradient(to bottom, transparent, transparent 21px, #d3dfd9 22px);
+  min-height: 66px;
+}
+.draw-frame {
+  border: 2px solid #162a24;
+  border-radius: 8px;
+  padding: 7px;
+  position: relative;
+  background: #fff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.draw-safe {
+  border: 1.2px dashed #7f9c91;
+  border-radius: 4px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 4px;
+  color: #7f9c91;
+  font-size: 8pt;
+}
+.draw-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.8pt;
+  border-bottom: 1px solid #c7dad0;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+}
+.dir-3x3 {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  grid-template-rows: repeat(3, 18px);
+  gap: 2px;
+}
+.dir-3x3 span {
+  border: 1px solid #4c6b60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8pt;
+}
+.dir-3x3 span.center { background: #eaf3ee; font-weight: 800; }
+.cut-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4mm;
+  margin-top: 6px;
+}
+.proto-card {
+  border: 1.4px dashed #222;
+  border-radius: 6px;
+  padding: 6px 7px;
+  min-height: 68mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.proto-card-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  border-bottom: 1px solid #888;
+  padding-bottom: 3px;
+  font-weight: 700;
+}
+.proto-card-art {
+  border: 1px dotted #888;
+  height: 22mm;
+  margin: 4px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: 8pt;
+}
+.proto-board {
+  display: grid;
+  gap: 2px;
+  margin: 6px auto;
+  border: 2px solid #162a24;
+  padding: 3px;
+}
+.proto-cell {
+  border: 1px solid #4c6b60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 8.2pt;
+  padding: 2px;
+}
+.footer-note {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid #c7dad0;
+  font-size: 8pt;
+  color: #556b63;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-row { display: flex; gap: 10px; align-items: center; font-size: 9.2pt; }
+.corner-mark { font-size: 7.5pt; color: #567; }
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+
+    <div class="ws-header">
+      <div class="ws-header-top">
+        <span>🌿 115冬紅心皇后生態好好玩 ｜ 我的第一款桌遊：小小桌遊設計師出版計畫</span>
+        <span class="ws-badge">WS04-A・STEP 05・試玩原型</span>
+      </div>
+      <div class="ws-title-row">
+        <h1 class="ws-title">學習單 04-A：可直接剪裁試玩的遊戲原型（動物大對決）</h1>
+      </div>
+      <p class="ws-subtitle">包含 3×4 預設試玩棋盤、4×4 與 5×5 擴充棋盤，以及雙陣營剪裁棋片（附方向點）與空白棋片！</p>
+      
+    </div>
+    <h2 class="sec-title">一、基礎 3×4 預設試玩棋盤（可直接把剪下的棋片放上去玩！）</h2>
+    <div class="proto-board" style="grid-template-columns:repeat(3,1fr);max-width:130mm;">
+      <div class="proto-cell" style="height:28mm;background:#fff6ee;">橘方直行<br>(石虎)</div>
+      <div class="proto-cell" style="height:28mm;background:#fff6ee;font-weight:800;">橘方首領<br>(臺灣黑熊)</div>
+      <div class="proto-cell" style="height:28mm;background:#fff6ee;">橘方斜行<br>(大冠鷲)</div>
+      <div class="proto-cell" style="height:28mm;"></div>
+      <div class="proto-cell" style="height:28mm;background:#fff6ee;">橘方前進<br>(穿山甲)</div>
+      <div class="proto-cell" style="height:28mm;"></div>
+      <div class="proto-cell" style="height:28mm;"></div>
+      <div class="proto-cell" style="height:28mm;background:#eef6ff;">藍方前進<br>(穿山甲)</div>
+      <div class="proto-cell" style="height:28mm;"></div>
+      <div class="proto-cell" style="height:28mm;background:#eef6ff;">藍方斜行<br>(大冠鷲)</div>
+      <div class="proto-cell" style="height:28mm;background:#eef6ff;font-weight:800;">藍方首領<br>(臺灣黑熊)</div>
+      <div class="proto-cell" style="height:28mm;background:#eef6ff;">藍方直行<br>(石虎)</div>
+    </div>
+    <h2 class="sec-title">二、沿虛線剪下雙陣營預設棋片 ＋ 空白自訂棋片</h2>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;">
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#e8f3ff;">
+              <div style="font-size:7.5pt;color:#444;">藍方・首領</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">臺灣黑熊</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span class="center" style="font-size:6.5pt;">●</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#e8f3ff;">
+              <div style="font-size:7.5pt;color:#444;">藍方・直行角色</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">石虎</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span class="center" style="font-size:6.5pt;">●</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#e8f3ff;">
+              <div style="font-size:7.5pt;color:#444;">藍方・斜行角色</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">大冠鷲</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span class="center" style="font-size:6.5pt;">●</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#e8f3ff;">
+              <div style="font-size:7.5pt;color:#444;">藍方・前進角色</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">穿山甲</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span></span><span class="center" style="font-size:6.5pt;">●</span><span></span><span></span><span></span><span></span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#fff1e6;">
+              <div style="font-size:7.5pt;color:#444;">橘方・首領</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">臺灣黑熊</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span class="center" style="font-size:6.5pt;">●</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#fff1e6;">
+              <div style="font-size:7.5pt;color:#444;">橘方・直行角色</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">石虎</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span class="center" style="font-size:6.5pt;">●</span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#fff1e6;">
+              <div style="font-size:7.5pt;color:#444;">橘方・斜行角色</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">大冠鷲</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span class="center" style="font-size:6.5pt;">●</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span></div>
+            </div>
+            <div style="border:1.5px dashed #333;border-radius:6px;padding:4px;text-align:center;background:#fff1e6;">
+              <div style="font-size:7.5pt;color:#444;">橘方・前進角色</div>
+              <div style="font-weight:800;font-size:10pt;margin:2px 0;">穿山甲</div>
+              <div class="dir-3x3" style="grid-template-columns:repeat(3,13px);grid-template-rows:repeat(3,13px);"><span></span><span style="background:#1b6654;color:#fff;font-size:6.5pt;">•</span><span></span><span></span><span class="center" style="font-size:6.5pt;">●</span><span></span><span></span><span></span><span></span></div>
+            </div>
+        <div style="border:1.5px dashed #777;border-radius:6px;padding:4px;text-align:center;">
+          <div style="font-size:7.5pt;color:#777;">空白自訂棋片</div>
+          <div style="font-size:9pt;margin:4px 0;">名稱：______</div>
+          <div style="font-size:7.5pt;color:#777;">↖ ↑ ↗ / ← ★ → / ↙ ↓ ↘</div>
+        </div>
+        <div style="border:1.5px dashed #777;border-radius:6px;padding:4px;text-align:center;">
+          <div style="font-size:7.5pt;color:#777;">空白自訂棋片</div>
+          <div style="font-size:9pt;margin:4px 0;">名稱：______</div>
+          <div style="font-size:7.5pt;color:#777;">↖ ↑ ↗ / ← ★ → / ↙ ↓ ↘</div>
+        </div>
+        <div style="border:1.5px dashed #777;border-radius:6px;padding:4px;text-align:center;">
+          <div style="font-size:7.5pt;color:#777;">空白自訂棋片</div>
+          <div style="font-size:9pt;margin:4px 0;">名稱：______</div>
+          <div style="font-size:7.5pt;color:#777;">↖ ↑ ↗ / ← ★ → / ↙ ↓ ↘</div>
+        </div>
+        <div style="border:1.5px dashed #777;border-radius:6px;padding:4px;text-align:center;">
+          <div style="font-size:7.5pt;color:#777;">空白自訂棋片</div>
+          <div style="font-size:9pt;margin:4px 0;">名稱：______</div>
+          <div style="font-size:7.5pt;color:#777;">↖ ↑ ↗ / ← ★ → / ↙ ↓ ↘</div>
+        </div></div>
+
+    <div class="page-break"></div>
+    <h2 class="sec-title">三、4×4 擴充試玩棋盤（空白，可手繪特殊地形與起始位置）</h2>
+    <div class="proto-board" style="grid-template-columns:repeat(4,1fr);max-width:140mm;">
+      <div class="proto-cell" style="height:24mm;color:#aaa;">1</div><div class="proto-cell" style="height:24mm;color:#aaa;">2</div><div class="proto-cell" style="height:24mm;color:#aaa;">3</div><div class="proto-cell" style="height:24mm;color:#aaa;">4</div><div class="proto-cell" style="height:24mm;color:#aaa;">5</div><div class="proto-cell" style="height:24mm;color:#aaa;">6</div><div class="proto-cell" style="height:24mm;color:#aaa;">7</div><div class="proto-cell" style="height:24mm;color:#aaa;">8</div><div class="proto-cell" style="height:24mm;color:#aaa;">9</div><div class="proto-cell" style="height:24mm;color:#aaa;">10</div><div class="proto-cell" style="height:24mm;color:#aaa;">11</div><div class="proto-cell" style="height:24mm;color:#aaa;">12</div><div class="proto-cell" style="height:24mm;color:#aaa;">13</div><div class="proto-cell" style="height:24mm;color:#aaa;">14</div><div class="proto-cell" style="height:24mm;color:#aaa;">15</div><div class="proto-cell" style="height:24mm;color:#aaa;">16</div>
+    </div>
+    <h2 class="sec-title">四、5×5 大型試玩棋盤（空白，適用 4～6 枚棋子）</h2>
+    <div class="proto-board" style="grid-template-columns:repeat(5,1fr);max-width:155mm;">
+      <div class="proto-cell" style="height:22mm;color:#aaa;">1</div><div class="proto-cell" style="height:22mm;color:#aaa;">2</div><div class="proto-cell" style="height:22mm;color:#aaa;">3</div><div class="proto-cell" style="height:22mm;color:#aaa;">4</div><div class="proto-cell" style="height:22mm;color:#aaa;">5</div><div class="proto-cell" style="height:22mm;color:#aaa;">6</div><div class="proto-cell" style="height:22mm;color:#aaa;">7</div><div class="proto-cell" style="height:22mm;color:#aaa;">8</div><div class="proto-cell" style="height:22mm;color:#aaa;">9</div><div class="proto-cell" style="height:22mm;color:#aaa;">10</div><div class="proto-cell" style="height:22mm;color:#aaa;">11</div><div class="proto-cell" style="height:22mm;color:#aaa;">12</div><div class="proto-cell" style="height:22mm;color:#aaa;">13</div><div class="proto-cell" style="height:22mm;color:#aaa;">14</div><div class="proto-cell" style="height:22mm;color:#aaa;">15</div><div class="proto-cell" style="height:22mm;color:#aaa;">16</div><div class="proto-cell" style="height:22mm;color:#aaa;">17</div><div class="proto-cell" style="height:22mm;color:#aaa;">18</div><div class="proto-cell" style="height:22mm;color:#aaa;">19</div><div class="proto-cell" style="height:22mm;color:#aaa;">20</div><div class="proto-cell" style="height:22mm;color:#aaa;">21</div><div class="proto-cell" style="height:22mm;color:#aaa;">22</div><div class="proto-cell" style="height:22mm;color:#aaa;">23</div><div class="proto-cell" style="height:22mm;color:#aaa;">24</div><div class="proto-cell" style="height:22mm;color:#aaa;">25</div>
+    </div>
+<div class="footer-note">
+  <span>115冬紅心皇后生態好好玩｜WS04-A 學習單 04-A：可直接剪裁試玩的遊戲原型（動物大對決）</span>
+  <span>本教材與「桌遊創作工坊」網頁完全同步・A4 黑白列印友善版</span>
+</div>
+</body>
+</html>

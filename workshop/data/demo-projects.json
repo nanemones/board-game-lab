@@ -1,0 +1,490 @@
+{
+  "schemaVersion": "1.0.0",
+  "note": "此處為五份教學示範作品（模板 A 至 E 各一份）。所有正式插畫區皆為空白／中性示意框，不含任何 AI 生成圖片，供教師示範與系統測試使用。",
+  "demos": [
+    {
+      "id": "demo-A-yushan",
+      "isDemo": true,
+      "studentCode": "S01",
+      "designerName": "示範學生 A（小柏）",
+      "templateId": "A",
+      "version": "V3",
+      "status": "approved",
+      "currentStep": 8,
+      "updatedAt": "2026-12-15T10:30:00+08:00",
+      "world": {
+        "gameName": "玉山黑熊守衛戰",
+        "theme": "臺灣生態",
+        "themeCustom": "",
+        "ecoTopic": "棲地保護",
+        "ecoTopicCustom": "",
+        "ecoConnection": "把棋盤中央加入溪流地形，模擬野生動物穿越山谷河流的困難，只有熟習林間與溪谷路线的動物能靈活調度。",
+        "story": {
+          "place": "玉山國家公園的高山溪谷",
+          "event": "兩支動物巡守隊為了守護珍貴的青剛櫟果實林而展開友好切磋",
+          "role": "臺灣高山動物巡守隊隊長",
+          "action": "運用不同動物的移動特性與溪流地形，率先護送首領抵達對岸或捕捉對方首領"
+        },
+        "playerGoal": "率先捕捉對方的臺灣黑熊首領，或者讓自己的黑熊首領安全抵達對方底線並守住一回合就獲勝！",
+        "tagline": "跨越高山溪谷，守護臺灣黑熊的家！",
+        "features": {
+          "diffFromTemplate": "我把 3×4 棋盤加大成 4×4，增加第 5 位角色「臺灣藍鵲」，並加入河流地形與進化規則。",
+          "rulesChanged": "1. 開啟「到達對岸後進化」讓穿山甲能翻身；2. 加入 2 格中央河流地形；3. 新增首領抵達對岸也能獲勝。",
+          "whyChanged": "V1 試玩時 3×4 棋盤太快結束，加大成 4×4 加上河流後更有繞路思考的樂趣！",
+          "playerFeeling": "希望能感受到每一步都要保護首領、又要找機會讓小角色進化的緊張感。",
+          "ecoConcept": "認識臺灣黑熊、石虎、大冠鷲、穿山甲、藍鵲的不同棲地移動方式。"
+        }
+      },
+      "answers": {
+        "A01": "4x4",
+        "A02": "5",
+        "A03": "basic_1step",
+        "A04": "evolve_far_row",
+        "A05": "move_onto",
+        "A06": "leader_reach_end",
+        "A07": "river"
+      },
+      "components": {
+        "pieces": [
+          { "id": "A-CHAR-01", "roleType": "首領", "name": "玉山黑熊", "species": "臺灣黑熊", "isLeader": true, "dirs": ["NW","N","NE","W","E","SW","S","SE"], "ability": "首領核心，抵達對岸撐一回合亦可勝", "reason": "黑熊是高山森林的象徵，胸前有白色 V 字領。" },
+          { "id": "A-CHAR-02", "roleType": "直行角色", "name": "山林石虎", "species": "石虎", "isLeader": false, "dirs": ["N","W","E","S"], "ability": "直線巡守林道", "reason": "石虎擅長沿著山徑快速直線巡邏。" },
+          { "id": "A-CHAR-03", "roleType": "斜行角色", "name": "高空大冠鷲", "species": "大冠鷲", "isLeader": false, "dirs": ["NW","NE","SW","SE"], "ability": "不受河流減速限制（空中飛越）", "reason": "大冠鷲在山谷上空盤旋，溪水擋不住牠。" },
+          { "id": "A-CHAR-04", "roleType": "前進角色", "name": "探路穿山甲", "species": "臺灣穿山甲", "isLeader": false, "dirs": ["N"], "ability": "抵達對方底線後進化為 6 方向移動", "reason": "穿山甲雖然一步一步走，但堅持到底就會變強！" },
+          { "id": "A-CHAR-05", "roleType": "機動角色", "name": "長尾藍鵲", "species": "臺灣藍鵲", "isLeader": false, "dirs": ["NW","N","NE","S"], "ability": "可前衝也能後退護衛黑熊", "reason": "藍鵲有群體護巢習性，擅長支援隊友。" }
+        ],
+        "terrainCells": [{ "r": 1, "c": 1, "type": "river" }, { "r": 2, "c": 2, "type": "river" }]
+      },
+      "printOptions": {
+        "boardSize": "A4",
+        "cardDoubleSided": true,
+        "cornerRounding": false,
+        "usePaperTokens": true
+      },
+      "playtests": [
+        {
+          "date": "2026-12-10",
+          "tester": "設計師 02 號（小晴）",
+          "version": "V1",
+          "minutes": 7,
+          "understood": true,
+          "funPart": "用穿山甲偷溜到對岸進化超有成就感！",
+          "unclearPart": "一開始忘記大冠鷲可不可以飛過河流，規則書寫得不夠清楚。",
+          "tooStrong": "沒有",
+          "useless": "沒有",
+          "finishedNormally": true,
+          "suggestions": "把河流只放 2 格斜對角，不要放成一整排，並把大冠鷲飛越規則寫進角色卡。",
+          "scores": { "clarity": 4, "fun": 5, "fairness": 4, "replay": 5 },
+          "reflection": "我把河流從 3 格改成斜對角 2 格，並在規則書加註「非飛行角色進河流下一回合限前進或左右 1 格」，試玩 V2 後大家都看得懂了！"
+        }
+      ],
+      "versions": [
+        { "version": "V1", "date": "2026-12-10", "summary": "初版 4×4 棋盤，放了 3 格河流，規則尚未寫清楚飛行角色效果。" },
+        { "version": "V2", "date": "2026-12-12", "summary": "依試玩回饋改為 2 格斜對角河流，明確標註穿山甲進化後方向點。" },
+        { "version": "V3", "date": "2026-12-15", "summary": "完成規則檢查、手繪插畫學習單排版與 300 元預算確認，核准出版。" }
+      ],
+      "artAssets": {},
+      "teacherReview": {
+        "status": "approved",
+        "feedback": "修改很有想法！河流地形與大冠鷲特性連結得很好，預算也控制在 200 元以內。待手繪原稿掃描上傳後即可送印。",
+        "history": [
+          { "date": "2026-12-14", "action": "核准出版規格（待補實拍手繪原稿）", "note": "已確認無 AI 圖片，配件與規則完全一致。" }
+        ]
+      }
+    },
+    {
+      "id": "demo-B-mangrove",
+      "isDemo": true,
+      "studentCode": "S02",
+      "designerName": "示範學生 B（小晴）",
+      "templateId": "B",
+      "version": "V3",
+      "status": "approved",
+      "currentStep": 8,
+      "updatedAt": "2026-12-15T10:35:00+08:00",
+      "world": {
+        "gameName": "紅樹林潮汐大冒險",
+        "theme": "濕地",
+        "themeCustom": "",
+        "ecoTopic": "環境污染",
+        "ecoTopicCustom": "",
+        "ecoConnection": "地圖從河口紅樹林一路走到乾淨的潮間帶，玩家會遇到漲潮順流、海漂垃圾危機與保育志工補給站。",
+        "story": {
+          "place": "淡水河口的紅樹林濕地",
+          "event": "颱風過後帶來了許多海洋廢棄物，潮間帶小生物急需幫忙",
+          "role": "小小濕地生態探險員",
+          "action": "沿著潮汐步道收集保育工具、化解污染事件並搶先抵達守護燈塔"
+        },
+        "playerGoal": "抵達第 24 格「濕地守護燈塔」且身上帶著至少 5 個淨灘資源就獲勝！",
+        "tagline": "跟著招潮蟹與彈塗魚，一起守護河口濕地！",
+        "features": {
+          "diffFromTemplate": "我把純競速改成「抵達終點＋收集 5 個淨灘資源」，並加入「互相幫助」規則和 8 張原創紅樹林事件卡。",
+          "rulesChanged": "1. B06 改為同格相遇互相幫助各得 1 資源；2. B07 改為抵達終點且有 5 個資源才贏；3. 把危機與獎勵事件調整成 4 好 4 壞。",
+          "whyChanged": "原本只靠骰子運氣太快衝到終點，加上收集 5 個淨灘資源後，停在獎勵格和幫同學都很有意義！",
+          "playerFeeling": "既想搶先到達終點，又會很開心遇到同學一起加資源！",
+          "ecoConcept": "認識水筆仔胎生苗、招潮蟹翻土與海洋塑膠垃圾對濕地的影響。"
+        }
+      },
+      "answers": {
+        "B01": "s_path",
+        "B02": "24",
+        "B03": "d6",
+        "B04": ["forward", "backward", "event", "reward", "crisis", "resource"],
+        "B05": ["move_forward", "move_backward", "gain_resource", "lose_resource", "roll_again", "help_player"],
+        "B06": "mutual_help",
+        "B07": "finish_and_quest"
+      },
+      "components": {
+        "mapTiles": [
+          { "index": 1, "type": "start", "label": "紅樹林入口", "desc": "領取 2 個淨灘資源出發" },
+          { "index": 2, "type": "normal", "label": "木棧步道", "desc": "欣賞水筆仔" },
+          { "index": 3, "type": "resource", "label": "水筆仔林", "desc": "獲得 1 個資源" },
+          { "index": 4, "type": "event", "label": "潮汐事件", "desc": "抽 1 張事件卡" },
+          { "index": 5, "type": "forward", "label": "順流退潮", "desc": "前進 2 格" },
+          { "index": 6, "type": "normal", "label": "招潮蟹泥灘", "desc": "觀察揮螯" },
+          { "index": 7, "type": "crisis", "label": "寶特瓶堆積", "desc": "失 1 資源或退 1 格" },
+          { "index": 8, "type": "event", "label": "潮汐事件", "desc": "抽 1 張事件卡" },
+          { "index": 9, "type": "reward", "label": "志工補給站", "desc": "獲得 2 個資源" },
+          { "index": 10, "type": "normal", "label": "彈塗魚池", "desc": "平安經過" },
+          { "index": 11, "type": "backward", "label": "軟泥陷腳", "desc": "後退 2 格" },
+          { "index": 12, "type": "event", "label": "潮汐事件", "desc": "抽 1 張事件卡" },
+          { "index": 13, "type": "resource", "label": "貝類棲地", "desc": "獲得 1 個資源" },
+          { "index": 14, "type": "normal", "label": "白鷺鷥沙洲", "desc": "平安經過" },
+          { "index": 15, "type": "reward", "label": "胎生苗發芽", "desc": "獲得 2 個資源" },
+          { "index": 16, "type": "event", "label": "潮汐事件", "desc": "抽 1 張事件卡" },
+          { "index": 17, "type": "forward", "label": "河口微風", "desc": "前進 2 格" },
+          { "index": 18, "type": "crisis", "label": "廢棄漁網", "desc": "失 1 資源或退 1 格" },
+          { "index": 19, "type": "resource", "label": "賞鳥平台", "desc": "獲得 1 個資源" },
+          { "index": 20, "type": "event", "label": "潮汐事件", "desc": "抽 1 張事件卡" },
+          { "index": 21, "type": "normal", "label": "出海口堤防", "desc": "快到了！" },
+          { "index": 22, "type": "backward", "label": "突發漲潮", "desc": "退後 2 格" },
+          { "index": 23, "type": "event", "label": "潮汐事件", "desc": "抽 1 張事件卡" },
+          { "index": 24, "type": "finish", "label": "濕地守護燈塔", "desc": "帶滿 5 資源即勝利！" }
+        ],
+        "events": [
+          { "id": "B-EVENT-01", "name": "水筆仔落苗成功", "story": "筆狀胎生苗穩穩插進泥灘長出新樹！", "effectType": "gain_resource", "effectValue": 2, "effectText": "獲得 2 個資源", "ecoMeaning": "紅樹林以胎生方式適應河口鹽分與潮水環境。" },
+          { "id": "B-EVENT-02", "name": "黑面琵鷺領航", "story": "候鳥群飛過頭頂，指引一條乾淨捷徑。", "effectType": "move_forward", "effectValue": 2, "effectText": "前進 2 格", "ecoMeaning": "濕地是國際候鳥重要的度冬中繼站。" },
+          { "id": "B-EVENT-03", "name": "塑膠微粒警報", "story": "浪潮沖上大量破碎保麗龍，趕緊協助清理。", "effectType": "lose_resource", "effectValue": 1, "effectText": "失去 1 個資源（無資源則退 1 格）", "ecoMeaning": "保麗龍碎裂後難以清除，容易進入食物鏈。" },
+          { "id": "B-EVENT-04", "name": "突然起大浪", "story": "安全第一，先退回高處等待退潮。", "effectType": "move_backward", "effectValue": 2, "effectText": "後退 2 格", "ecoMeaning": "潮間帶活動須隨時留意漲退潮變化。" },
+          { "id": "B-EVENT-05", "name": "招潮蟹幫你鬆土", "story": "濕地變得好走又充滿生機！", "effectType": "roll_again", "effectValue": 1, "effectText": "再擲一次骰子", "ecoMeaning": "招潮蟹挖洞能讓氧氣進入泥灘底層。" },
+          { "id": "B-EVENT-06", "name": "淨灘小隊會合", "story": "和夥伴分享夾子與手套，一起效率加倍！", "effectType": "help_player", "effectValue": 1, "effectText": "你與目前落後者各獲得 1 個資源", "ecoMeaning": "團隊合作能更快守護海岸環境。" },
+          { "id": "B-EVENT-07", "name": "發現乾淨貝殼砂", "story": "水質清澈，記錄到滿滿生態資料。", "effectType": "gain_resource", "effectValue": 1, "effectText": "獲得 1 個資源", "ecoMeaning": "潔淨的底棲環境是貝類與蟹類的家。" },
+          { "id": "B-EVENT-08", "name": "纏繞的廢漁線", "story": "花時間幫水鳥解開纏住腳的釣魚線。", "effectType": "move_backward", "effectValue": 1, "effectText": "後退 1 格（但獲得 1 資源）", "ecoMeaning": "廢棄釣線對水鳥非常危險，應妥善回收。" }
+        ]
+      },
+      "printOptions": {
+        "boardSize": "A3",
+        "cardDoubleSided": true,
+        "cornerRounding": true,
+        "usePaperTokens": false
+      },
+      "playtests": [
+        {
+          "date": "2026-12-11",
+          "tester": "設計師 03 號（阿豪）與 04 號（小芸）",
+          "version": "V1",
+          "minutes": 14,
+          "understood": true,
+          "funPart": "大家踩到同一格可以一起拿資源，整場都很歡樂！",
+          "unclearPart": "有人走到第 24 格時只有 3 個資源，不知道下一回合要怎麼補資源。",
+          "tooStrong": "沒有",
+          "useless": "原本有 2 個休息格讓同學等太久，有點無聊。",
+          "finishedNormally": true,
+          "suggestions": "把休息格改成資源格，並寫清楚到終點資源不足時擲出 4–6 可補 1 個資源。",
+          "scores": { "clarity": 4, "fun": 5, "fairness": 5, "replay": 4 },
+          "reflection": "移除了 2 個休息格，並補上終點補資源規則，V2 試玩時間從 18 分鐘順暢降到 14 分鐘！"
+        }
+      ],
+      "versions": [
+        { "version": "V1", "date": "2026-12-11", "summary": "初版 24 格地圖，含 2 個休息格，未寫明終點資源不足處理方式。" },
+        { "version": "V2", "date": "2026-12-13", "summary": "將休息格替換為資源／獎勵格，補齊終點資源不足規則。" },
+        { "version": "V3", "date": "2026-12-15", "summary": "完成 8 張事件卡與 A3 地圖出版版型確認。" }
+      ],
+      "artAssets": {},
+      "teacherReview": {
+        "status": "approved",
+        "feedback": "紅樹林事件卡寫得很生動，生態意義與遊戲效果高度吻合！",
+        "history": [
+          { "date": "2026-12-14", "action": "核准規則與版型", "note": "確認 8 張事件卡 + A3 棋盤總預算 205 元，符合預算目標。" }
+        ]
+      }
+    },
+    {
+      "id": "demo-C-ocean",
+      "isDemo": true,
+      "studentCode": "S03",
+      "designerName": "示範學生 C（阿豪）",
+      "templateId": "C",
+      "version": "V3",
+      "status": "approved",
+      "currentStep": 8,
+      "updatedAt": "2026-12-15T10:40:00+08:00",
+      "world": {
+        "gameName": "臺灣三棲守護獸對決",
+        "theme": "臺灣生態",
+        "themeCustom": "",
+        "ecoTopic": "生物多樣性",
+        "ecoTopicCustom": "",
+        "ecoConnection": "設計水、陸、空三種棲地屬性的臺灣動物，每種動物依真實特徵分配攻防速，呈現生態多樣性與相生相剋。",
+        "story": {
+          "place": "臺灣從高山到珊瑚礁的多樣棲地",
+          "event": "一場展現水、陸、空原生動物本領的生態錦標賽開幕了",
+          "role": "臺灣野生動物生態訓練師",
+          "action": "判讀對手屬性與數值弱點，派出最合適的動物應戰"
+        },
+        "playerGoal": "善用「水剋陸、陸剋空、空剋水」的循環相剋與攻防速配點，率先贏得 4 回合（或 3 回合快攻）即獲勝！",
+        "tagline": "水陸空大集結，用生態智慧贏得對決！",
+        "features": {
+          "diffFromTemplate": "我擴充成 4 種動物共 24 張卡，開啟「水／陸／空」屬性相剋（+1 攻）與兩項條件式技能。",
+          "rulesChanged": "1. C01 改為 4 種角色每人 12 張；2. 開啟 C02 水陸空屬性與 C06 屬性相剋；3. 加入額外攻擊與額外防禦技能。",
+          "whyChanged": "只有 3 種動物玩幾場就猜透了，加入 4 種並結合水陸空相剋，每回合都要猜對方要出哪一棲地！",
+          "playerFeeling": "猜中對手屬性用弱點反殺的暢快感！",
+          "ecoConcept": "認識石虎、穿山甲、大冠鷲、櫻花鉤吻鮭的身體特徵與棲地分布。"
+        }
+      },
+      "answers": {
+        "C01": "4",
+        "C02": "water_land_air",
+        "C03": "basic_3",
+        "C04": "10",
+        "C05": ["bonus_atk", "bonus_def"],
+        "C06": "element_rps",
+        "C07": "win_3_rounds"
+      },
+      "components": {
+        "cards": [
+          { "id": "C-CHAR-01", "name": "淺山石虎", "species": "石虎", "attr": "陸", "atk": 5, "def": 2, "spd": 3, "skillName": "夜行伏擊", "skillEffect": "額外攻擊：速度高於對手時本回合攻擊 +1", "ecoNote": "敏銳的夜行性貓科動物，擅長突襲但防禦較低。" },
+          { "id": "C-CHAR-02", "name": "盔甲穿山甲", "species": "臺灣穿山甲", "attr": "陸", "atk": 2, "def": 6, "spd": 2, "skillName": "堅盾捲球", "skillEffect": "額外防禦：若上一回合落敗，本回合防禦 +2", "ecoNote": "堅硬角質鱗片讓牠成為森林裡最可靠的防禦專家。" },
+          { "id": "C-CHAR-03", "name": "山谷大冠鷲", "species": "大冠鷲", "attr": "空", "atk": 3, "def": 2, "spd": 5, "skillName": "順風俯衝", "skillEffect": "額外攻擊：速度高於對手時本回合攻擊 +1", "ecoNote": "高空飛行速度極快，容易觸發高速攻擊加成。" },
+          { "id": "C-CHAR-04", "name": "溪流櫻花鉤吻鮭", "species": "櫻花鉤吻鮭", "attr": "水", "atk": 3, "def": 3, "spd": 4, "skillName": "急流閃避", "skillEffect": "額外防禦：若上一回合落敗，本回合防禦 +2", "ecoNote": "國寶魚能在冰冷清澈的七家灣溪靈活游動，剋制陸地強敵。" }
+        ]
+      },
+      "printOptions": {
+        "boardSize": "NONE",
+        "cardDoubleSided": true,
+        "cornerRounding": true,
+        "usePaperTokens": true
+      },
+      "playtests": [
+        {
+          "date": "2026-12-11",
+          "tester": "設計師 01 號（小柏）",
+          "version": "V1",
+          "minutes": 9,
+          "understood": true,
+          "funPart": "用櫻花鉤吻鮭（水）剋制石虎（陸），剛好破防逆轉超刺激！",
+          "unclearPart": "原本把大冠鷲設成攻 4 防 1 速 5，加上技能幾乎無敵。",
+          "tooStrong": "大冠鷲原本攻 4 速 5 加技能變成攻 5，太容易贏。",
+          "useless": "沒有",
+          "finishedNormally": true,
+          "suggestions": "把大冠鷲降為攻 3 防 2 速 5，讓穿山甲擋得住牠！",
+          "scores": { "clarity": 5, "fun": 5, "fairness": 4, "replay": 5 },
+          "reflection": "把大冠鷲改成 3/2/5 後，四張卡各有天敵，形成超好玩的多角平衡！"
+        }
+      ],
+      "versions": [
+        { "version": "V1", "date": "2026-12-11", "summary": "4 種角色初版，大冠鷲數值 4/1/5 搭配速度加攻略強。" },
+        { "version": "V2", "date": "2026-12-13", "summary": "大冠鷲調整為 3/2/5，補上屬性相剋小圖示於卡面左上角。" },
+        { "version": "V3", "date": "2026-12-15", "summary": "24 張雙面卡＋共用卡背，不含棋盤預估總價 195 元，通過審核。" }
+      ],
+      "artAssets": {},
+      "teacherReview": {
+        "status": "approved",
+        "feedback": "從試玩中抓出大冠鷲過強並主動下修攻擊力，是非常標準的桌遊數值平衡修正！",
+        "history": [
+          { "date": "2026-12-14", "action": "核准數值平衡", "note": "4 張角色卡總和皆為 10 點，無必勝角色。" }
+        ]
+      }
+    },
+    {
+      "id": "demo-D-foodchain",
+      "isDemo": true,
+      "studentCode": "S04",
+      "designerName": "示範學生 D（小芸）",
+      "templateId": "D",
+      "version": "V3",
+      "status": "approved",
+      "currentStep": 8,
+      "updatedAt": "2026-12-15T10:45:00+08:00",
+      "world": {
+        "gameName": "森林食物鏈圖鑑館",
+        "theme": "森林",
+        "themeCustom": "",
+        "ecoTopic": "食物鏈",
+        "ecoTopicCustom": "",
+        "ecoConnection": "玩家必須依照真實自然界的能量流動，湊齊「生產者＋初級消費者＋次級消費者／分解者」才能得分，加深食物鏈概念。",
+        "story": {
+          "place": "生機盎然的臺灣低海拔闊葉林",
+          "event": "自然博物館邀請小小生態學家整理完整的森林食物鏈圖鑑",
+          "role": "森林圖鑑收藏家",
+          "action": "在生態市場挑選生物並和夥伴交換卡牌，拼出一條條完整的食物鏈"
+        },
+        "playerGoal": "在 8 回合內收集並打出最多的「完整食物鏈」組合（每組 4 分），結束時分數最高者成為首席生態收藏家！",
+        "tagline": "從一棵樹到一隻貓頭鷹，拼出大自然的生命之網！",
+        "features": {
+          "diffFromTemplate": "我把棲地分類改成「生產者／消費者／分解者」，把計分規則升級為「完整食物鏈（4分）」，並加入玩家交換與 2 張萬用陽光卡。",
+          "rulesChanged": "1. D02 改為生態系角色；2. D04 加入每回合可交換 1 張牌；3. D05 改為完整食物鏈每組 4 分；4. 加入 2 張萬用卡與 1 張田野調查卡（總數剛好 27 張）。",
+          "whyChanged": "我們自然課剛教過食物鏈，把生產者、草食動物和肉食／分解者配成一組超有意義！",
+          "playerFeeling": "一邊觀察市場要缺哪一環、一邊和同學喊交換的熱鬧氣氛！",
+          "ecoConcept": "理解食物鏈一定要從植物（生產者）開始，每一層生物都缺一不可。"
+        }
+      },
+      "answers": {
+        "D01": "taiwan_native",
+        "D02": "eco_role",
+        "D03": "6",
+        "D04": "player_trade",
+        "D05": "food_chain",
+        "D06": ["wild", "extra_draw"],
+        "D07": "fixed_rounds_high_score"
+      },
+      "components": {
+        "cards": [
+          { "id": "D-CARD-01", "name": "青剛櫟", "category": "生產者", "habitat": "中低海拔森林", "ecoNote": "行光合作用製造養分，結出的堅果是許多森林動物的主食。", "points": 1, "comboHint": "食物鏈第 1 環（生產者）" },
+          { "id": "D-CARD-02", "name": "山蘇花", "category": "生產者", "habitat": "陰濕樹幹與林底", "ecoNote": "著生蕨類植物，能涵養水分並提供昆蟲棲息。", "points": 1, "comboHint": "食物鏈第 1 環（生產者）" },
+          { "id": "D-CARD-03", "name": "赤腹松鼠", "category": "初級消費者", "habitat": "闊葉林樹冠層", "ecoNote": "以堅果、嫩芽與果實為食，還會不小心幫樹木藏種子。", "points": 1, "comboHint": "食物鏈第 2 環（草食／初級消費者）" },
+          { "id": "D-CARD-04", "name": "樺斑蝶幼蟲", "category": "初級消費者", "habitat": "林緣草叢", "ecoNote": "啃食植物葉片長大，羽化後是重要授粉昆蟲。", "points": 1, "comboHint": "食物鏈第 2 環（草食／初級消費者）" },
+          { "id": "D-CARD-05", "name": "領角鴞", "category": "次級消費者／分解者", "habitat": "森林樹洞", "ecoNote": "夜行性小型貓頭鷹，捕食昆蟲與小型鼠類，控制族群平衡。", "points": 1, "comboHint": "食物鏈第 3 環（肉食掠食者）" },
+          { "id": "D-CARD-06", "name": "森林蕈菇", "category": "次級消費者／分解者", "habitat": "枯木與落葉層", "ecoNote": "分解枯枝落葉與動植物遺體，讓養分回到土壤重新循環。", "points": 1, "comboHint": "食物鏈第 3 環（分解者循環）" }
+        ]
+      },
+      "printOptions": {
+        "boardSize": "NONE",
+        "cardDoubleSided": true,
+        "cornerRounding": true,
+        "usePaperTokens": true
+      },
+      "playtests": [
+        {
+          "date": "2026-12-12",
+          "tester": "設計師 05 號（小宇）與 02 號（小晴）",
+          "version": "V1",
+          "minutes": 15,
+          "understood": true,
+          "funPart": "大家為了湊到最後一張領角鴞一直在談判交換，笑得很開心！",
+          "unclearPart": "一開始有人問「森林蕈菇不是肉食動物，可以當第 3 環嗎？」",
+          "tooStrong": "萬用卡原本放了 4 張，大家太容易湊組，總卡數還超過 27 張。",
+          "useless": "沒有",
+          "finishedNormally": true,
+          "suggestions": "萬用卡減為 2 張，並在卡片上明確寫「第 3 環：次級消費者或分解者」，剛好 24+2+1=27 張！",
+          "scores": { "clarity": 4, "fun": 5, "fairness": 5, "replay": 5 },
+          "reflection": "修正了萬用卡數量使整副牌剛好 27 張符合印刷上限，也在卡片下緣標明「第1／2／3環」，同學一看就會組！"
+        }
+      ],
+      "versions": [
+        { "version": "V1", "date": "2026-12-12", "summary": "初版誤放 4 張萬用卡導致總數 29 張超標。" },
+        { "version": "V2", "date": "2026-12-13", "summary": "依檢查器提示縮減為 24 生物 + 2 萬用 + 1 調查卡 = 27 張，標明三環色帶。" },
+        { "version": "V3", "date": "2026-12-15", "summary": "全套 27 張雙面卡＋規則書＋公版盒，預估成本 201 元。" }
+      ],
+      "artAssets": {},
+      "teacherReview": {
+        "status": "approved",
+        "feedback": "科學概念非常正確！把分解者納入能量循環並加上三環標記，是很棒的教學設計。",
+        "history": [
+          { "date": "2026-12-14", "action": "審核通過", "note": "27 張卡牌剛好在上限內，無科學錯誤。" }
+        ]
+      }
+    },
+    {
+      "id": "demo-E-ocean-rescue",
+      "isDemo": true,
+      "studentCode": "S05",
+      "designerName": "示範學生 E（小宇）",
+      "templateId": "E",
+      "version": "V3",
+      "status": "approved",
+      "currentStep": 8,
+      "updatedAt": "2026-12-15T10:50:00+08:00",
+      "world": {
+        "gameName": "珊瑚礁急救特攻隊",
+        "theme": "海洋",
+        "themeCustom": "",
+        "ecoTopic": "氣候變遷",
+        "ecoTopicCustom": "",
+        "ecoConnection": "透過合作管理海洋救援資源，讓玩家體驗珊瑚白化、海洋垃圾與廢水污染如何同時威脅海洋，需要不同專長的人攜手合作。",
+        "story": {
+          "place": "臺灣南部的美麗珊瑚礁海域",
+          "event": "海水升溫白化、海漂垃圾與廢棄漁網接連襲來",
+          "role": "海洋生態急救特攻隊隊員",
+          "action": "分工收集資源、守護海洋健康值並聯手化解 4 大海洋危機"
+        },
+        "playerGoal": "全隊合作撐過 6 個回合、化解至少 4 張海洋危機卡，且讓「珊瑚健康值」維持在 1 以上，大家一起獲勝！",
+        "tagline": "團結守護藍色海洋，讓珊瑚礁重新綻放色彩！",
+        "features": {
+          "diffFromTemplate": "我把危機全部改成臺灣真實海洋議題，加入「棲地修復護盾」行動，並把危機出場改為「由輕到重依序發生」。",
+          "rulesChanged": "1. E05 改為依序發生（前 2 回合較溫和、後 2 回合大考驗）；2. E04 加入「修復棲地」行動可放護盾擋一次扣血；3. 調整 4 位海洋專屬角色能力。",
+          "whyChanged": "V1 隨機抽牌時，第一回合抽到最難的熱浪白化直接快輸掉；改成依序發生後，前面能暖身、後面超刺激！",
+          "playerFeeling": "大家圍在一起熱烈討論「這回合要先收集資源還是先救珊瑚？」的團隊感！",
+          "ecoConcept": "認識珊瑚白化與暖化的關係、減塑重要性以及海洋保護區的意義。"
+        }
+      },
+      "answers": {
+        "E01": ["ocean_trash", "water_pollution", "habitat_loss", "climate_change", "invasive_species", "population_drop"],
+        "E02": ["ranger", "researcher", "volunteer", "env_engineer"],
+        "E03": "unified_eco_supply",
+        "E04": ["collect", "protect_animal", "clean_pollution", "special_ability", "restore_habitat"],
+        "E05": "scheduled_round",
+        "E06": "eco_health_zero",
+        "E07": "complete_missions"
+      },
+      "components": {
+        "roles": [
+          { "id": "E-CHAR-01", "name": "珊瑚復育員", "ability": "執行「保護生態」時只需 1 個資源（每回合限 1 次）", "cost": 0, "timing": "每回合限 1 次", "effect": "快速拉回珊瑚健康值" },
+          { "id": "E-CHAR-02", "name": "海洋研究員", "ability": "每回合額外免費幫全隊收集 +1 資源（需輪到你主導行動時）", "cost": 0, "timing": "主導行動時", "effect": "穩定提供額外研究經費與補給" },
+          { "id": "E-CHAR-03", "name": "潛水淨海志工", "ability": "解決「塑膠垃圾／廢水」危機時所需資源 -1", "cost": 0, "timing": "解決污染危機時", "effect": "清海效率超高" },
+          { "id": "E-CHAR-04", "name": "綠能工程師", "ability": "解決「海水暖化／棲地」危機時所需資源 -1", "cost": 0, "timing": "解決氣候棲地危機時", "effect": "推進減碳與棲地防護" }
+        ],
+        "crises": [
+          { "id": "E-CRISIS-01", "name": "沙灘一次性垃圾", "cause": "觀光人潮留下未帶走的塑膠瓶與吸管", "ecoImpact": "隨漲潮捲入海底覆蓋幼小珊瑚", "immediateEffect": "共用資源 -1（最低為 0）", "healthPenalty": 0, "resourcePenalty": 1, "resolveCost": 2, "tag": "pollution" },
+          { "id": "E-CRISIS-02", "name": "幽靈廢棄漁網", "cause": "斷裂沉海的尼龍漁網持續漂流", "ecoImpact": "纏繞綠蠵龜與礁岩魚群", "immediateEffect": "珊瑚健康 -1", "healthPenalty": 1, "resolveCost": 2, "tag": "pollution" },
+          { "id": "E-CRISIS-03", "name": "沿海泥沙與廢水", "cause": "豪雨沖刷裸露山坡與未處理廢水入海", "ecoImpact": "海水混濁遮蔽陽光，珊瑚共生藻無法行光合作用", "immediateEffect": "珊瑚健康 -1", "healthPenalty": 1, "resolveCost": 2, "tag": "pollution" },
+          { "id": "E-CRISIS-04", "name": "棘冠海星大爆發", "cause": "天敵減少與水質優養化", "ecoImpact": "大量啃食造礁珊瑚群體", "immediateEffect": "珊瑚健康 -1", "healthPenalty": 1, "resolveCost": 3, "tag": "habitat" },
+          { "id": "E-CRISIS-05", "name": "非法錨泊破壞礁體", "cause": "船隻直接在珊瑚區下錨拖行", "ecoImpact": "百年珊瑚礁斷裂碎毀", "immediateEffect": "珊瑚健康 -1", "healthPenalty": 1, "resolveCost": 3, "tag": "habitat" },
+          { "id": "E-CRISIS-06", "name": "夏季熱浪珊瑚白化", "cause": "全球暖化導致海表水溫持續過高", "ecoImpact": "共生藻離開珊瑚，整片海域面臨白化危機", "immediateEffect": "珊瑚健康 -2（可用棲地護盾抵擋 1 點）", "healthPenalty": 2, "resolveCost": 3, "tag": "fire" }
+        ],
+        "actions": [
+          { "id": "E-ACTION-01", "name": "收集海洋補給", "cost": 0, "timing": "團隊行動", "effect": "共用資源 +2" },
+          { "id": "E-ACTION-02", "name": "移植珊瑚護育", "cost": 2, "timing": "團隊行動", "effect": "支付 2 資源，珊瑚健康 +1（最高 8）" },
+          { "id": "E-ACTION-03", "name": "化解海洋危機", "cost": 2, "timing": "團隊行動", "effect": "支付危機標示資源，移除該危機卡" },
+          { "id": "E-ACTION-04", "name": "建立保護區護盾", "cost": 3, "timing": "團隊行動", "effect": "支付 3 資源，健康 +1 並抵擋下一次扣血 1 點" },
+          { "id": "E-ACTION-05", "name": "發動隊員專長", "cost": 0, "timing": "依角色說明", "effect": "搭配角色減費或額外補給" }
+        ]
+      },
+      "printOptions": {
+        "boardSize": "A4",
+        "cardDoubleSided": true,
+        "cornerRounding": true,
+        "usePaperTokens": false
+      },
+      "playtests": [
+        {
+          "date": "2026-12-12",
+          "tester": "設計師 01、02、03 號（4人合作試玩）",
+          "version": "V1",
+          "minutes": 16,
+          "understood": true,
+          "funPart": "最後一回合剩 1 點健康值，靠保護區護盾撐過熱浪白化，全桌歡呼！",
+          "unclearPart": "第 1 回合就隨機抽到熱浪 -2 血太恐怖，開局壓力太大。",
+          "tooStrong": "沒有",
+          "useless": "原本海洋研究員在依序出場模式時「偷看下一張」變得沒用！",
+          "finishedNormally": true,
+          "suggestions": "把海洋研究員的能力改成「主導行動時免費幫全隊 +1 資源」，這樣 4 個人都超有用！",
+          "scores": { "clarity": 5, "fun": 5, "fairness": 5, "replay": 5 },
+          "reflection": "太關鍵的發現！改成依序出場後發現研究員的偷看能力沒用途，馬上改成額外補給 +1，V2 試玩四位隊員都缺一不可！"
+        }
+      ],
+      "versions": [
+        { "version": "V1", "date": "2026-12-12", "summary": "初版隨機危機，開局波動大；改依序危機後發現研究員能力失效。" },
+        { "version": "V2", "date": "2026-12-13", "summary": "將研究員改為提供 +1 補給，微調前 3 危機成本為 2，第 4–6 危機為 3。" },
+        { "version": "V3", "date": "2026-12-15", "summary": "共 15 張卡牌 + A4 生態任務板 + 公版指示物，預估成本 210 元，核准出版。" }
+      ],
+      "artAssets": {},
+      "teacherReview": {
+        "status": "approved",
+        "feedback": "發現規則修改導致「研究員能力失效」並立刻重設計，是最棒的系統性思考示範！",
+        "history": [
+          { "date": "2026-12-14", "action": "核准出版", "note": "6 回合資源總供給與危機總成本平衡良好（可通關且具緊張感）。" }
+        ]
+      }
+    }
+  ]
+}
