@@ -1,16 +1,19 @@
 'use strict';
 /**
  * teacher-panel.js — 獨立教師管理後台
- * 1. 全班學生進度總覽
- * 2. 作品審核（檢視規則、試玩、美術原稿、回饋、退回、核可自訂規則、改錯字留紀錄、核准出版）
- * 3. 模板與設計自由度設定
- * 4. 出版預算與廠商單價設定
- * 5. 全班統計、CSV 匯出與批次／合併送印 PDF
+ * 1. 全班學生進度總覽（支援班別篩選）
+ * 2. 班別與學生名單管理（新增班別、新增學生、線上編輯代號/姓名/密碼/班別、CSV/Excel 批次匯入與匯出）
+ * 3. 作品審核（檢視規則、試玩、美術原稿、回饋、退回、核可自訂規則、改錯字留紀錄、核准出版）
+ * 4. 模板與設計自由度設定
+ * 5. 出版預算與廠商單價設定
+ * 6. 全班統計、CSV 匯出與批次／合併送印 PDF
  */
 (function () {
   const DATA = window.WORKSHOP_DATA;
   let activeTab = 'overview';
   let reviewingId = null;
+  let filterClass = 'ALL';
+  let rosterClassFilter = 'ALL';
   let batchSheet = 'A3';
   let batchBleed = 3;
   let selectedForPrint = new Set();
@@ -35,6 +38,7 @@
 
     const tabBtns = [
       ['overview', '📋 學生進度總覽'],
+      ['roster', '👥 班別與學生名單'],
       ['review', '🔍 作品審核區'],
       ['templates', '🎛️ 模板與權限設定'],
       ['pricing', '💰 預算與單價設定'],
@@ -43,6 +47,7 @@
 
     let body = '';
     if (activeTab === 'overview') body = renderOverview(allProjects, settings);
+    else if (activeTab === 'roster') body = renderRosterManager(settings);
     else if (activeTab === 'review') body = renderReview(allProjects, settings);
     else if (activeTab === 'templates') body = renderTemplatesConfig(settings);
     else if (activeTab === 'pricing') body = renderPricingConfig(settings);
@@ -61,7 +66,7 @@
           </div>
         </div>
         <div class="alert alert-info" style="font-size:0.88rem;">
-          <strong>🔒 隱私與部署提醒：</strong>目前為純前端本機離線模式（資料存於此裝置瀏覽器），不會上傳學生姓名或圖片至公開網路。若需跨平板即時同步，請依 <code>docs/05-backend-and-backup-guide.md</code> 串接 Google Apps Script 或 Supabase。
+          <strong>🔒 隱私與名單儲存提醒：</strong>您匯入或編輯的學生真實姓名、班別與密碼皆僅儲存在「這台裝置的瀏覽器本機空間」，<strong>不會公開上傳至 GitHub 網路</strong>。若需在其他電腦／平板使用同一份名單，請按「匯出名單 CSV」或「匯出全班備份 JSON」移轉。
         </div>
         <div class="tabs">${tabBtns}</div>
         <div id="teacher-tab-body">${body}</div>
@@ -71,14 +76,23 @@
   }
 
   function renderOverview(projects, settings) {
-    const rows = projects.map(p => {
+    const classes = settings.classes || ['生態選修A班'];
+    const filtered = projects.filter(p => {
+      if (filterClass === 'ALL') return true;
+      if (filterClass === 'DEMO') return !!p.isDemo;
+      return !p.isDemo && (p.className || '生態選修A班') === filterClass;
+    });
+
+    const rows = filtered.map(p => {
       const check = window.RulesEngine.checkRules(p, settings);
       const artList = window.RulesEngine.getRequiredArtAssets(p);
       const artDone = artList.filter(a => p.artAssets && p.artAssets[a.id]).length;
       const budget = window.BudgetEngine.calculate(p, settings);
       const st = p.teacherReview?.status || p.status || 'draft';
+      const clsLabel = p.isDemo ? '<span class="badge badge-adv">示範</span>' : `<span class="badge badge-info">${esc(p.className || '未分班')}</span>`;
       return `<tr>
-        <td><strong>${esc(p.studentCode)}</strong>${p.isDemo ? ' <span class="badge badge-adv">示範</span>' : ''}<br><span style="font-size:0.82rem;color:var(--muted);">${esc(p.designerName)}</span></td>
+        <td>${clsLabel}</td>
+        <td><strong>${esc(p.studentCode)}</strong><br><span style="font-size:0.84rem;color:var(--muted);">${esc(p.designerName)}</span></td>
         <td><strong>${esc(p.world?.gameName || '未命名')}</strong><br><span style="font-size:0.8rem;">版本 ${esc(p.version || 'V1')}</span></td>
         <td>模板 ${esc(p.templateId)}</td>
         <td>STEP 0${p.currentStep || 1}</td>
@@ -93,13 +107,136 @@
     }).join('');
 
     return `
+      <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.8rem;">
+        <label style="font-weight:700;">篩選班別：</label>
+        <select id="t-overview-class-filter" style="width:auto;min-width:180px;">
+          <option value="ALL" ${filterClass === 'ALL' ? 'selected' : ''}>全部班別＋示範（${projects.length} 件）</option>
+          ${classes.map(c => `<option value="${esc(c)}" ${filterClass === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          <option value="DEMO" ${filterClass === 'DEMO' ? 'selected' : ''}>僅顯示 5 份示範作品</option>
+        </select>
+      </div>
       <div class="table-scroll">
         <table class="data-table">
           <thead>
-            <tr><th>學生代號</th><th>桌遊名稱</th><th>模板</th><th>進度</th><th>規則檢查</th><th>試玩</th><th>美術進度</th><th>預估成本</th><th>審核狀態</th><th>最後更新</th><th>操作</th></tr>
+            <tr><th>班別</th><th>學生代號／姓名</th><th>桌遊名稱</th><th>模板</th><th>進度</th><th>規則檢查</th><th>試玩</th><th>美術進度</th><th>預估成本</th><th>審核狀態</th><th>最後更新</th><th>操作</th></tr>
           </thead>
-          <tbody>${rows}</tbody>
+          <tbody>${rows || '<tr><td colspan="12" style="text-align:center;color:var(--muted);">此班別目前尚無學生建立作品。</td></tr>'}</tbody>
         </table>
+      </div>`;
+  }
+
+  // ========================================================
+  // 班別與學生名單管理（新增班別、編輯代號/姓名/密碼、新增學生、CSV/Excel 批次匯入）
+  // ========================================================
+  function renderRosterManager(settings) {
+    const classes = settings.classes || ['生態選修A班'];
+    const roster = settings.roster || [];
+    const filteredIdx = roster
+      .map((r, idx) => ({ r, idx }))
+      .filter(({ r }) => rosterClassFilter === 'ALL' || (r.className || classes[0]) === rosterClassFilter);
+
+    const classChips = classes.map(c => {
+      const cnt = roster.filter(r => r.className === c).length;
+      return `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hint);border:1.5px solid var(--line);border-radius:99px;padding:4px 10px;font-size:0.88rem;">
+        <strong>${esc(c)}</strong>（${cnt} 人）
+        ${classes.length > 1 ? `<button type="button" class="btn-sm btn-danger" style="min-height:24px;padding:0 7px;font-size:0.78rem;border-radius:99px;" data-del-class="${esc(c)}" title="刪除此班別">✕</button>` : ''}
+      </span>`;
+    }).join('');
+
+    const rowsHtml = filteredIdx.map(({ r, idx }) => `
+      <tr data-roster-row="${idx}">
+        <td style="min-width:130px;">
+          <select class="r-in-class" style="min-height:36px;padding:4px 6px;">
+            ${classes.map(c => `<option value="${esc(c)}" ${r.className === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </td>
+        <td style="min-width:105px;"><input type="text" class="r-in-code" value="${esc(r.code)}" style="min-height:36px;padding:4px 8px;"></td>
+        <td style="min-width:135px;"><input type="text" class="r-in-name" value="${esc(r.displayName)}" style="min-height:36px;padding:4px 8px;"></td>
+        <td style="min-width:110px;"><input type="text" class="r-in-pin" value="${esc(r.pin)}" style="min-height:36px;padding:4px 8px;"></td>
+        <td style="width:72px;text-align:center;"><button type="button" class="btn-sm btn-danger" data-del-student="${idx}">刪除</button></td>
+      </tr>`).join('');
+
+    return `
+      <div class="panel panel-tint">
+        <h3>🏷️ 一、班別管理（目前共 ${classes.length} 個班別）</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">${classChips}</div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="t-new-class-name" placeholder="輸入新班別名稱（例如：601班、602班、週三生態社）" style="max-width:340px;">
+          <button type="button" class="btn-primary btn-sm" id="t-add-class-btn">➕ 新增班別</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>➕ 二、新增單筆學生</h3>
+        <div class="grid-4" style="align-items:end;">
+          <div>
+            <label style="font-size:0.86rem;"><strong>所屬班別</strong></label>
+            <select id="t-add-st-class">
+              ${classes.map(c => `<option value="${esc(c)}" ${rosterClassFilter === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.86rem;"><strong>學生代號（如 60101 或 S15）</strong></label>
+            <input type="text" id="t-add-st-code" placeholder="例：S15 或 01">
+          </div>
+          <div>
+            <label style="font-size:0.86rem;"><strong>學生姓名（輸入代號時顯示）</strong></label>
+            <input type="text" id="t-add-st-name" placeholder="例：王小明">
+          </div>
+          <div>
+            <label style="font-size:0.86rem;"><strong>登入密碼</strong></label>
+            <input type="text" id="t-add-st-pin" placeholder="例：1115 或生日4碼">
+          </div>
+        </div>
+        <button type="button" class="btn-primary btn-sm" id="t-add-st-btn" style="margin-top:0.65rem;">➕ 加入這位學生</button>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.7rem;">
+          <div>
+            <h3 style="margin:0;">✏️ 三、編輯現有學生名單（共 ${roster.length} 人）</h3>
+            <p style="font-size:0.84rem;color:var(--muted);margin:2px 0 0;">可直接修改任一學生的班別、代號、姓名或密碼，改完按右側「儲存名單變更」即立刻生效並同步既有作品。</p>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+            <select id="t-roster-class-filter" style="width:auto;min-height:36px;">
+              <option value="ALL" ${rosterClassFilter === 'ALL' ? 'selected' : ''}>顯示全部班別（${roster.length}人）</option>
+              ${classes.map(c => `<option value="${esc(c)}" ${rosterClassFilter === c ? 'selected' : ''}>僅顯示：${esc(c)}</option>`).join('')}
+            </select>
+            <button type="button" class="btn-primary btn-sm" id="t-save-roster-btn">💾 儲存名單變更</button>
+            <button type="button" class="btn-sm" id="t-export-roster-csv">📤 匯出名單 CSV</button>
+          </div>
+        </div>
+        <div class="table-scroll" style="max-height:380px;overflow:auto;">
+          <table class="data-table">
+            <thead><tr><th>班別</th><th>學生代號</th><th>學生姓名（登入時顯示）</th><th>登入密碼</th><th>操作</th></tr></thead>
+            <tbody>${rowsHtml || '<tr><td colspan="5" style="text-align:center;color:var(--muted);">目前此班別沒有學生。</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel panel-tint">
+        <h3>📥 四、批次匯入正確學生名單（CSV 上傳 或 Excel 直接複製貼上）</h3>
+        <p style="font-size:0.88rem;color:var(--muted);">
+          欄位順序為 <strong>「班別, 學生代號, 學生姓名, 登入密碼」</strong>（也支援 3 欄「代號, 姓名, 密碼」會自動套用上方所選班別）。匯入名單中若有新班別名稱，系統會自動建立班別！
+        </p>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.7rem;">
+          <button type="button" class="btn-sm" id="t-dl-roster-template">📄 下載匯入用 CSV 範本</button>
+          <label class="btn btn-sm btn-gold" style="margin:0;">📂 選擇 CSV 檔案匯入<input type="file" id="t-import-roster-file" accept=".csv,.txt" style="display:none;"></label>
+        </div>
+        <label style="font-size:0.88rem;"><strong>或直接從 Excel / Google 試算表複製 4 欄貼到下方框框：</strong></label>
+        <textarea id="t-import-roster-text" placeholder="範例（可直接貼上 Excel 表格或逗號分隔）：
+601班,01,王小明,1101
+601班,02,林小美,1102
+602班,01,陳大文,2101" style="min-height:110px;font-family:monospace;font-size:0.88rem;"></textarea>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.6rem;">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.88rem;cursor:pointer;">
+            <input type="radio" name="import-mode" value="merge" checked style="width:16px;min-height:16px;"> 合併新增／更新同班同代號學生
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.88rem;cursor:pointer;">
+            <input type="radio" name="import-mode" value="replace" style="width:16px;min-height:16px;"> 取代全部舊名單（匯入正式名單推薦）
+          </label>
+          <button type="button" class="btn-primary btn-sm" id="t-run-roster-import">🚀 立即匯入名單</button>
+        </div>
       </div>`;
   }
 
@@ -117,7 +254,7 @@
       <div style="margin-bottom:0.8rem;">
         <label><strong>選擇要審核的學生作品：</strong></label>
         <select id="t-review-select">
-          ${projects.map(p => `<option value="${esc(p.id)}" ${p.id === target.id ? 'selected' : ''}>[${esc(p.studentCode)}] ${esc(p.world?.gameName || '未命名')}（模板${esc(p.templateId)}・${p.isDemo ? '示範' : '學生'}）</option>`).join('')}
+          ${projects.map(p => `<option value="${esc(p.id)}" ${p.id === target.id ? 'selected' : ''}>[${esc(p.isDemo ? '示範' : (p.className || '未分班'))}・${esc(p.studentCode)} ${esc(p.designerName)}] ${esc(p.world?.gameName || '未命名')}（模板${esc(p.templateId)}）</option>`).join('')}
         </select>
       </div>
 
@@ -220,16 +357,10 @@
         </div>
 
         <div class="panel">
-          <h3>🪪 學生代號登入名單（共 ${settings.roster.length} 人）</h3>
-          <p style="font-size:0.86rem;color:var(--muted);">使用「代號＋4碼登入碼」保護國小學生個資，不蒐集真實姓名與信箱。</p>
-          <div style="max-height:300px;overflow:auto;">
-            <table class="data-table">
-              <thead><tr><th>代號</th><th>登入碼</th><th>顯示稱呼</th></tr></thead>
-              <tbody>
-                ${settings.roster.map(r => `<tr><td><strong>${esc(r.code)}</strong></td><td><code>${esc(r.pin)}</code></td><td>${esc(r.displayName)}</td></tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
+          <h3>👥 班別與學生名單摘要</h3>
+          <p style="font-size:0.9rem;color:var(--muted);">目前共設定 <strong>${(settings.classes || []).length} 個班別</strong>、<strong>${(settings.roster || []).length} 位學生</strong>。</p>
+          <p style="font-size:0.88rem;">若要新增班別、新增學生、編輯代號與登入密碼，或批次匯入正式學生名單，請點擊下方按鈕前往管理頁：</p>
+          <button type="button" class="btn-gold" id="t-goto-roster-btn">👥 前往「班別與學生名單」管理 →</button>
         </div>
       </div>`;
   }
@@ -322,7 +453,7 @@
           <strong>勾選要納入本次批次送印的作品：</strong>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.35rem;">
             ${projects.map(p => `<label style="border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:0.86rem;cursor:pointer;">
-              <input type="checkbox" class="t-print-pick" value="${esc(p.id)}" ${selectedForPrint.has(p.id) ? 'checked' : ''} style="width:16px;min-height:16px;"> [${esc(p.studentCode)}] ${esc(p.world?.gameName || '未命名')}
+              <input type="checkbox" class="t-print-pick" value="${esc(p.id)}" ${selectedForPrint.has(p.id) ? 'checked' : ''} style="width:16px;min-height:16px;"> [${esc(p.isDemo ? '示範' : (p.className || '未分班'))}・${esc(p.studentCode)}] ${esc(p.world?.gameName || '未命名')}
             </label>`).join('')}
           </div>
         </div>
@@ -339,9 +470,10 @@
   }
 
   function bindEvents(container, session, settings, allProjects, onExit) {
+    const Store = window.WorkshopStore;
     container.querySelector('#t-exit-btn').onclick = onExit;
     container.querySelector('#t-export-all-json').onclick = () => {
-      const payload = { exportedAt: window.WorkshopStore.nowIso(), settings, projects: allProjects };
+      const payload = { exportedAt: Store.nowIso(), settings, projects: allProjects };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       window.PrintExporter.triggerDownload(blob, `全班桌遊工坊備份_${new Date().toISOString().slice(0, 10)}.json`);
     };
@@ -350,6 +482,173 @@
       btn.onclick = () => { activeTab = btn.dataset.tTab; render(container, session, onExit); };
     });
 
+    const ovFilter = container.querySelector('#t-overview-class-filter');
+    if (ovFilter) ovFilter.onchange = () => { filterClass = ovFilter.value; render(container, session, onExit); };
+
+    const gotoRoster = container.querySelector('#t-goto-roster-btn');
+    if (gotoRoster) gotoRoster.onclick = () => { activeTab = 'roster'; render(container, session, onExit); };
+
+    // --- Roster & Class Manager events ---
+    const addClassBtn = container.querySelector('#t-add-class-btn');
+    if (addClassBtn) {
+      addClassBtn.onclick = () => {
+        const inp = container.querySelector('#t-new-class-name');
+        const name = (inp.value || '').trim();
+        if (!name) { alert('請輸入要新增的班別名稱！'); return; }
+        if (settings.classes.includes(name)) { alert(`班別「${name}」已經存在囉！`); return; }
+        settings.classes.push(name);
+        Store.saveTeacherSettings(settings);
+        rosterClassFilter = name;
+        render(container, session, onExit);
+      };
+    }
+
+    container.querySelectorAll('[data-del-class]').forEach(btn => {
+      btn.onclick = () => {
+        const cls = btn.dataset.delClass;
+        const countInClass = settings.roster.filter(r => r.className === cls).length;
+        if (countInClass > 0) {
+          alert(`「${cls}」目前還有 ${countInClass} 位學生，請先將學生移至其他班別或刪除學生後再刪除班別。`);
+          return;
+        }
+        if (!confirm(`確定要刪除空白班別「${cls}」嗎？`)) return;
+        settings.classes = settings.classes.filter(c => c !== cls);
+        if (rosterClassFilter === cls) rosterClassFilter = 'ALL';
+        Store.saveTeacherSettings(settings);
+        render(container, session, onExit);
+      };
+    });
+
+    const rClassFilter = container.querySelector('#t-roster-class-filter');
+    if (rClassFilter) rClassFilter.onchange = () => { rosterClassFilter = rClassFilter.value; render(container, session, onExit); };
+
+    const addStBtn = container.querySelector('#t-add-st-btn');
+    if (addStBtn) {
+      addStBtn.onclick = () => {
+        const cls = container.querySelector('#t-add-st-class').value.trim();
+        const code = container.querySelector('#t-add-st-code').value.trim();
+        const name = container.querySelector('#t-add-st-name').value.trim();
+        const pin = container.querySelector('#t-add-st-pin').value.trim();
+        if (!code || !name || !pin) { alert('請完整填寫「學生代號」、「學生姓名」與「登入密碼」！'); return; }
+        const dup = settings.roster.find(r => r.className === cls && r.code.toUpperCase() === code.toUpperCase());
+        if (dup) { alert(`「${cls}」已經有相同代號「${code}」的學生（${dup.displayName}），請使用不同代號！`); return; }
+        settings.roster.push({ className: cls, code, displayName: name, pin });
+        settings.classSize = settings.roster.length;
+        Store.saveTeacherSettings(settings);
+        render(container, session, onExit);
+      };
+    }
+
+    const saveRosterBtn = container.querySelector('#t-save-roster-btn');
+    if (saveRosterBtn) {
+      saveRosterBtn.onclick = () => {
+        const oldRoster = Store.deepClone(settings.roster);
+        const newRoster = Store.deepClone(settings.roster);
+        const seen = new Set();
+        let errMsg = '';
+        container.querySelectorAll('[data-roster-row]').forEach(tr => {
+          const idx = Number(tr.dataset.rosterRow);
+          const cls = tr.querySelector('.r-in-class').value.trim();
+          const code = tr.querySelector('.r-in-code').value.trim();
+          const name = tr.querySelector('.r-in-name').value.trim();
+          const pin = tr.querySelector('.r-in-pin').value.trim();
+          if (!code || !name || !pin) errMsg = '每位學生的代號、姓名與密碼皆不可空白！';
+          newRoster[idx] = { className: cls, code, displayName: name, pin };
+        });
+        if (!errMsg) {
+          for (const r of newRoster) {
+            const k = `${r.className}::${r.code.toUpperCase()}`;
+            if (seen.has(k)) { errMsg = `班別「${r.className}」中出現重複代號「${r.code}」，請修正後再儲存！`; break; }
+            seen.add(k);
+          }
+        }
+        if (errMsg) { alert(errMsg); return; }
+        settings.roster = newRoster;
+        settings.classSize = newRoster.length;
+        Store.saveTeacherSettings(settings);
+        Store.syncProjectsWithRoster(oldRoster, newRoster);
+        alert(`✅ 已儲存全部 ${newRoster.length} 位學生名單，並同步更新既有作品！`);
+        render(container, session, onExit);
+      };
+    }
+
+    container.querySelectorAll('[data-del-student]').forEach(btn => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.delStudent);
+        const st = settings.roster[idx];
+        if (!st) return;
+        if (!confirm(`確定要從名單移除「${st.className}・${st.code} ${st.displayName}」嗎？（已建立的作品檔案不會被刪除）`)) return;
+        settings.roster.splice(idx, 1);
+        settings.classSize = Math.max(1, settings.roster.length);
+        Store.saveTeacherSettings(settings);
+        render(container, session, onExit);
+      };
+    });
+
+    const expRosterBtn = container.querySelector('#t-export-roster-csv');
+    if (expRosterBtn) {
+      expRosterBtn.onclick = () => {
+        const csv = Store.exportRosterCsv(settings.roster);
+        window.PrintExporter.triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `學生登入名單_${new Date().toISOString().slice(0, 10)}.csv`);
+      };
+    }
+
+    const dlTplBtn = container.querySelector('#t-dl-roster-template');
+    if (dlTplBtn) {
+      dlTplBtn.onclick = () => {
+        const sample = '\uFEFF班別,學生代號,學生姓名,登入密碼\n601班,60101,王小明,1101\n601班,60102,林小美,1102\n602班,60201,陳大文,2101\n';
+        window.PrintExporter.triggerDownload(new Blob([sample], { type: 'text/csv;charset=utf-8' }), '學生名單匯入範本.csv');
+      };
+    }
+
+    const runImportText = (rawText) => {
+      const defClass = rosterClassFilter !== 'ALL' ? rosterClassFilter : (settings.classes[0] || '生態選修A班');
+      const { rows, errors } = Store.parseRosterText(rawText, defClass);
+      if (errors.length) {
+        alert('匯入格式有誤，請檢查以下行數：\n' + errors.slice(0, 8).join('\n'));
+        return;
+      }
+      if (!rows.length) { alert('沒有解析到任何學生資料！'); return; }
+      const modeEl = container.querySelector('input[name="import-mode"]:checked');
+      const mode = modeEl ? modeEl.value : 'merge';
+      if (mode === 'replace') {
+        if (!confirm(`確定要以新匯入的 ${rows.length} 位學生「取代」原本的 ${settings.roster.length} 位名單嗎？`)) return;
+        settings.roster = rows;
+        settings.classes = Array.from(new Set(rows.map(r => r.className)));
+      } else {
+        rows.forEach(r => {
+          if (!settings.classes.includes(r.className)) settings.classes.push(r.className);
+          const hit = settings.roster.find(x => x.className === r.className && x.code.toUpperCase() === r.code.toUpperCase());
+          if (hit) {
+            hit.displayName = r.displayName;
+            hit.pin = r.pin;
+          } else {
+            settings.roster.push(r);
+          }
+        });
+      }
+      settings.classSize = settings.roster.length;
+      Store.saveTeacherSettings(settings);
+      alert(`🎉 匯入成功！目前共 ${settings.classes.length} 個班別、${settings.roster.length} 位學生。`);
+      rosterClassFilter = 'ALL';
+      render(container, session, onExit);
+    };
+
+    const runImpBtn = container.querySelector('#t-run-roster-import');
+    if (runImpBtn) runImpBtn.onclick = () => runImportText(container.querySelector('#t-import-roster-text').value);
+
+    const impFile = container.querySelector('#t-import-roster-file');
+    if (impFile) {
+      impFile.onchange = async () => {
+        const f = impFile.files[0];
+        if (!f) return;
+        const text = await f.text();
+        container.querySelector('#t-import-roster-text').value = text;
+        runImportText(text);
+      };
+    }
+
+    // --- Review, Template, Pricing, Export events ---
     container.querySelectorAll('[data-review-id]').forEach(btn => {
       btn.onclick = () => { reviewingId = btn.dataset.reviewId; activeTab = 'review'; render(container, session, onExit); };
     });
@@ -386,7 +685,7 @@
         action: actionLabel,
         note: [changes.join('、'), fb || '無補充'].filter(Boolean).join('｜')
       });
-      window.WorkshopStore.upsertProject(target, session);
+      Store.upsertProject(target, session);
       alert(`已儲存：${actionLabel}！`);
       render(container, session, onExit);
     };
@@ -406,7 +705,7 @@
         settings.allowCustomRules = container.querySelector('#t-allow-custom').checked;
         settings.deadline = container.querySelector('#t-deadline').value;
         settings.teacherPin = container.querySelector('#t-pin').value.trim() || '2026';
-        window.WorkshopStore.saveTeacherSettings(settings);
+        Store.saveTeacherSettings(settings);
         alert('模板與權限設定已儲存！');
         render(container, session, onExit);
       };
@@ -421,7 +720,7 @@
         container.querySelectorAll('.p-unit-input').forEach(inp => {
           settings.unitPrices[inp.dataset.pk] = Number(inp.value || 0);
         });
-        window.WorkshopStore.saveTeacherSettings(settings);
+        Store.saveTeacherSettings(settings);
         alert('印刷單價與預算參數已更新！');
         render(container, session, onExit);
       };

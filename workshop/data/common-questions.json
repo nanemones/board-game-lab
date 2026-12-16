@@ -206,20 +206,21 @@
       "COVER": "遊戲封面"
     }
   },
+  "defaultClasses": ["生態選修A班"],
   "studentRoster": [
-    { "code": "S01", "pin": "1101", "displayName": "設計師 01 號" },
-    { "code": "S02", "pin": "1102", "displayName": "設計師 02 號" },
-    { "code": "S03", "pin": "1103", "displayName": "設計師 03 號" },
-    { "code": "S04", "pin": "1104", "displayName": "設計師 04 號" },
-    { "code": "S05", "pin": "1105", "displayName": "設計師 05 號" },
-    { "code": "S06", "pin": "1106", "displayName": "設計師 06 號" },
-    { "code": "S07", "pin": "1107", "displayName": "設計師 07 號" },
-    { "code": "S08", "pin": "1108", "displayName": "設計師 08 號" },
-    { "code": "S09", "pin": "1109", "displayName": "設計師 09 號" },
-    { "code": "S10", "pin": "1110", "displayName": "設計師 10 號" },
-    { "code": "S11", "pin": "1111", "displayName": "設計師 11 號" },
-    { "code": "S12", "pin": "1112", "displayName": "設計師 12 號" },
-    { "code": "S13", "pin": "1113", "displayName": "設計師 13 號" },
-    { "code": "S14", "pin": "1114", "displayName": "設計師 14 號" }
+    { "className": "生態選修A班", "code": "S01", "pin": "1101", "displayName": "設計師 01 號" },
+    { "className": "生態選修A班", "code": "S02", "pin": "1102", "displayName": "設計師 02 號" },
+    { "className": "生態選修A班", "code": "S03", "pin": "1103", "displayName": "設計師 03 號" },
+    { "className": "生態選修A班", "code": "S04", "pin": "1104", "displayName": "設計師 04 號" },
+    { "className": "生態選修A班", "code": "S05", "pin": "1105", "displayName": "設計師 05 號" },
+    { "className": "生態選修A班", "code": "S06", "pin": "1106", "displayName": "設計師 06 號" },
+    { "className": "生態選修A班", "code": "S07", "pin": "1107", "displayName": "設計師 07 號" },
+    { "className": "生態選修A班", "code": "S08", "pin": "1108", "displayName": "設計師 08 號" },
+    { "className": "生態選修A班", "code": "S09", "pin": "1109", "displayName": "設計師 09 號" },
+    { "className": "生態選修A班", "code": "S10", "pin": "1110", "displayName": "設計師 10 號" },
+    { "className": "生態選修A班", "code": "S11", "pin": "1111", "displayName": "設計師 11 號" },
+    { "className": "生態選修A班", "code": "S12", "pin": "1112", "displayName": "設計師 12 號" },
+    { "className": "生態選修A班", "code": "S13", "pin": "1113", "displayName": "設計師 13 號" },
+    { "className": "生態選修A班", "code": "S14", "pin": "1114", "displayName": "設計師 14 號" }
   ]
 }

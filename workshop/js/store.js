@@ -110,6 +110,13 @@
   }
 
   function getDefaultTeacherSettings() {
+    const defaultClasses = deepClone(DATA.common.defaultClasses || ['生態選修A班']);
+    const roster = deepClone(DATA.common.studentRoster).map(r => ({
+      className: r.className || defaultClasses[0],
+      code: r.code,
+      pin: r.pin,
+      displayName: r.displayName
+    }));
     return {
       teacherPin: '2026', // 僅供本機離線教學模式切換後台，正式上線應串接 Firebase/Supabase/GAS 登入
       enabledTemplates: { A: true, B: true, C: true, D: true, E: true },
@@ -120,25 +127,41 @@
       deadline: '2027-01-15',
       unitPrices: deepClone(DATA.pricing.unitPrices),
       printSpecs: deepClone(DATA.pricing.printSpecs),
-      roster: deepClone(DATA.common.studentRoster),
+      classes: defaultClasses,
+      roster,
       cloudSyncEndpoint: ''
     };
   }
 
   function loadTeacherSettings() {
+    const def = getDefaultTeacherSettings();
     try {
       const raw = localStorage.getItem(LS_SETTINGS);
-      if (!raw) return getDefaultTeacherSettings();
+      if (!raw) return def;
       const parsed = JSON.parse(raw);
+      const classes = Array.isArray(parsed.classes) && parsed.classes.length ? parsed.classes.slice() : def.classes.slice();
+      const rawRoster = Array.isArray(parsed.roster) ? parsed.roster : def.roster;
+      const roster = rawRoster.map(r => {
+        const cls = (r.className || classes[0] || '生態選修A班').trim();
+        if (cls && !classes.includes(cls)) classes.push(cls);
+        return {
+          className: cls,
+          code: String(r.code || '').trim(),
+          pin: String(r.pin || '').trim(),
+          displayName: String(r.displayName || r.code || '').trim()
+        };
+      });
       return {
-        ...getDefaultTeacherSettings(),
+        ...def,
         ...parsed,
-        enabledTemplates: { ...getDefaultTeacherSettings().enabledTemplates, ...(parsed.enabledTemplates || {}) },
+        classes,
+        roster,
+        enabledTemplates: { ...def.enabledTemplates, ...(parsed.enabledTemplates || {}) },
         unitPrices: { ...DATA.pricing.unitPrices, ...(parsed.unitPrices || {}) },
         printSpecs: { ...DATA.pricing.printSpecs, ...(parsed.printSpecs || {}) }
       };
     } catch (_) {
-      return getDefaultTeacherSettings();
+      return def;
     }
   }
 
@@ -146,7 +169,7 @@
     localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
   }
 
-  function buildBlankProject(studentCode, designerName, templateId) {
+  function buildBlankProject(studentCode, designerName, templateId, className) {
     const tpl = DATA.templates.find(t => t.id === templateId) || DATA.templates[0];
     const answers = {};
     tpl.questions.forEach(q => {
@@ -157,6 +180,7 @@
     return {
       id,
       isDemo: false,
+      className: className || '生態選修A班',
       studentCode,
       designerName: designerName || studentCode,
       templateId: tpl.id,
@@ -294,12 +318,46 @@
     }
   }
 
-  function loginStudent(studentCode, pin) {
+  function findStudentByCode(studentCode, className) {
     const settings = loadTeacherSettings();
     const code = String(studentCode || '').trim().toUpperCase();
-    const found = settings.roster.find(r => r.code.toUpperCase() === code && String(r.pin) === String(pin || '').trim());
+    if (!code) return null;
+    const cls = String(className || '').trim();
+    const matches = settings.roster.filter(r => {
+      const sameCode = String(r.code || '').trim().toUpperCase() === code;
+      if (!sameCode) return false;
+      if (cls && cls !== 'ALL') return (r.className || '') === cls;
+      return true;
+    });
+    if (matches.length === 1) {
+      return { className: matches[0].className, code: matches[0].code, displayName: matches[0].displayName };
+    }
+    if (matches.length > 1) {
+      return { ambiguous: true, matches: matches.map(m => ({ className: m.className, code: m.code, displayName: m.displayName })) };
+    }
+    return null;
+  }
+
+  function loginStudent(studentCode, pin, className) {
+    const settings = loadTeacherSettings();
+    const code = String(studentCode || '').trim().toUpperCase();
+    const pwd = String(pin || '').trim();
+    const cls = String(className || '').trim();
+    if (!code || !pwd) return null;
+    const found = settings.roster.find(r => {
+      const codeOk = String(r.code || '').trim().toUpperCase() === code;
+      const pinOk = String(r.pin || '').trim() === pwd;
+      const clsOk = (!cls || cls === 'ALL') ? true : (r.className || '') === cls;
+      return codeOk && pinOk && clsOk;
+    });
     if (!found) return null;
-    const sess = { role: 'student', studentCode: found.code, displayName: found.displayName, loginAt: nowIso() };
+    const sess = {
+      role: 'student',
+      className: found.className || '生態選修A班',
+      studentCode: found.code,
+      displayName: found.displayName,
+      loginAt: nowIso()
+    };
     setSession(sess);
     return sess;
   }
@@ -307,9 +365,80 @@
   function loginTeacher(pin) {
     const settings = loadTeacherSettings();
     if (String(pin || '').trim() !== String(settings.teacherPin)) return null;
-    const sess = { role: 'teacher', studentCode: 'TEACHER', displayName: '課程指導教師', loginAt: nowIso() };
+    const sess = { role: 'teacher', className: '教師', studentCode: 'TEACHER', displayName: '課程指導教師', loginAt: nowIso() };
     setSession(sess);
     return sess;
+  }
+
+  function syncProjectsWithRoster(oldRoster, newRoster) {
+    const projects = loadAllProjects();
+    let changed = false;
+    const byOldKey = new Map();
+    oldRoster.forEach((r, idx) => {
+      const nxt = newRoster[idx];
+      if (nxt && (r.code !== nxt.code || r.displayName !== nxt.displayName || r.className !== nxt.className)) {
+        byOldKey.set(`${r.className || ''}::${String(r.code || '').toUpperCase()}`, nxt);
+        byOldKey.set(`::${String(r.code || '').toUpperCase()}`, nxt);
+      }
+    });
+    projects.forEach(p => {
+      if (p.isDemo) return;
+      const hit = byOldKey.get(`${p.className || ''}::${String(p.studentCode || '').toUpperCase()}`)
+        || byOldKey.get(`::${String(p.studentCode || '').toUpperCase()}`);
+      if (hit) {
+        p.studentCode = hit.code;
+        p.designerName = hit.displayName;
+        p.className = hit.className;
+        changed = true;
+      }
+    });
+    if (changed) saveAllProjects(projects);
+  }
+
+  function parseRosterText(rawText, defaultClass) {
+    const clean = String(rawText || '').replace(/^\uFEFF/, '').trim();
+    if (!clean) return { rows: [], errors: ['匯入內容為空'] };
+    const lines = clean.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const rows = [];
+    const errors = [];
+    lines.forEach((line, idx) => {
+      // Support Tab (Excel/Google Sheets copy-paste) or CSV comma
+      const sep = line.includes('\t') ? '\t' : ',';
+      const cols = line.split(sep).map(c => c.trim().replace(/^"(.*)"$/, '$1').replace(/""/g, '"').trim());
+      // Skip header line
+      if (idx === 0 && (cols.some(c => /班別|班級|代號|姓名|密碼|class|code|name|pin/i.test(c)))) return;
+      if (cols.length < 3) {
+        errors.push(`第 ${idx + 1} 行欄位不足（至少需 3 欄：代號,姓名,密碼 或 4 欄：班別,代號,姓名,密碼）：${line}`);
+        return;
+      }
+      let className, code, displayName, pin;
+      if (cols.length >= 4) {
+        [className, code, displayName, pin] = cols;
+      } else {
+        className = defaultClass || '生態選修A班';
+        [code, displayName, pin] = cols;
+      }
+      className = (className || defaultClass || '生態選修A班').trim();
+      code = (code || '').trim();
+      displayName = (displayName || '').trim();
+      pin = (pin || '').trim();
+      if (!code || !displayName || !pin) {
+        errors.push(`第 ${idx + 1} 行缺少代號、姓名或密碼：${line}`);
+        return;
+      }
+      rows.push({ className, code, displayName, pin });
+    });
+    return { rows, errors };
+  }
+
+  function exportRosterCsv(roster) {
+    const header = ['班別', '學生代號', '學生姓名', '登入密碼'];
+    const lines = [header.join(',')];
+    (roster || []).forEach(r => {
+      lines.push([r.className || '', r.code || '', r.displayName || '', r.pin || '']
+        .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    });
+    return '\uFEFF' + lines.join('\n');
   }
 
   function recordVersionSnapshot(project, nextVersion, summary) {
@@ -386,8 +515,12 @@
     listDemoProjects,
     getSession,
     setSession,
+    findStudentByCode,
     loginStudent,
     loginTeacher,
+    syncProjectsWithRoster,
+    parseRosterText,
+    exportRosterCsv,
     recordVersionSnapshot,
     saveArtBlob,
     getArtBlob,

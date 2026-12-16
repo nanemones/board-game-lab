@@ -120,6 +120,7 @@
       stats.totalCost += b.total;
       if (p.status === 'approved' || p.teacherReview?.status === 'approved') stats.approvedCount++;
       stats.rows.push({
+        className: p.className || (p.isDemo ? '示範作品' : '未分班'),
         studentCode: p.studentCode,
         designerName: p.designerName || p.studentCode,
         gameName: p.world?.gameName || '未命名',
@@ -139,15 +140,15 @@
 
   function exportClassCsv(projects, settings) {
     const stats = summarizeClass(projects, settings);
-    const header = ['學生代號', '設計師', '桌遊名稱', '模板', '版本', '審核狀態', '卡牌張數', '棋盤尺寸', '六面骰', '米寶', '資源方塊', '預估單套費用(TWD)'];
+    const header = ['班別', '學生代號', '設計師姓名', '桌遊名稱', '模板', '版本', '審核狀態', '卡牌張數', '棋盤尺寸', '六面骰', '米寶', '資源方塊', '預估單套費用(TWD)'];
     const lines = [header.join(',')];
     stats.rows.forEach(r => {
       lines.push([
-        r.studentCode, r.designerName, r.gameName, `模板${r.templateId}`, r.version, r.status,
+        r.className, r.studentCode, r.designerName, r.gameName, `模板${r.templateId}`, r.version, r.status,
         r.cards, r.board, r.dice, r.meeples, r.cubes, r.cost
       ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
     });
-    lines.push(['合計', `${stats.count}套`, '', '', '', `已核准${stats.approvedCount}`, stats.totalCards, `A3:${stats.boardsA3}/A4:${stats.boardsA4}`, stats.totalDice, stats.totalMeeples, stats.totalCubes, stats.totalCost].join(','));
+    lines.push(['合計', '', `${stats.count}套`, '', '', '', `已核准${stats.approvedCount}`, stats.totalCards, `A3:${stats.boardsA3}/A4:${stats.boardsA4}`, stats.totalDice, stats.totalMeeples, stats.totalCubes, stats.totalCost].join(','));
     return '\uFEFF' + lines.join('\n');
   }
 

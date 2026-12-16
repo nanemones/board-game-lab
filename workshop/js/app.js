@@ -62,7 +62,7 @@
       <button type="button" class="btn-sm" id="nav-home">🏠 首頁</button>
       <button type="button" class="btn-sm" id="nav-templates">🎲 五種模板</button>
       ${sess ? `
-        <span class="user-pill">🪪 ${esc(sess.displayName)} (${esc(sess.studentCode)})</span>
+        <span class="user-pill">🪪 ${sess.role === 'student' && sess.className ? esc(sess.className) + '・' : ''}${esc(sess.displayName)} (${esc(sess.studentCode)})</span>
         ${sess.role === 'teacher' ? `<button type="button" class="btn-sm btn-gold" id="nav-teacher">🏫 教師後台</button>` : `<button type="button" class="btn-sm btn-gold" id="nav-my">📁 我的作品</button>`}
         <button type="button" class="btn-sm" id="nav-logout">登出</button>
       ` : `<button type="button" class="btn-sm btn-gold" id="nav-login">🔑 登入</button>`}`;
@@ -183,25 +183,39 @@
   }
 
   // ========================================================
-  // 2. 學生與教師登入頁
+  // 2. 學生與教師登入頁（選班別 → 輸入代號即時顯示姓名 → 輸入密碼）
   // ========================================================
   function renderLogin(root) {
     const settings = Store.loadTeacherSettings();
+    const classes = settings.classes || ['生態選修A班'];
     root.innerHTML = `
       <div class="grid-2">
         <div class="panel">
-          <span class="badge badge-ok">學生專用・免填個資</span>
+          <span class="badge badge-ok">學生專用・依班別與代號登入</span>
           <h2>🪪 小小設計師登入</h2>
-          <p style="color:var(--muted);font-size:0.92rem;">請選擇老師發放給你的「學生代號」並輸入 4 碼登入碼，即可進入自己專屬的作品空間（其他同學無法修改你的作品）。</p>
+          <p style="color:var(--muted);font-size:0.92rem;">先選擇你的<strong>班別</strong>，再輸入老師發給你的<strong>學生代號</strong>，畫面上會立刻顯示你的名字讓你確認！</p>
+
           <div style="margin-bottom:0.7rem;">
-            <label><strong>我的學生代號：</strong></label>
-            <select id="login-code">
-              ${settings.roster.map(r => `<option value="${esc(r.code)}">${esc(r.code)} — ${esc(r.displayName)}</option>`).join('')}
+            <label><strong>1. 我的班別：</strong></label>
+            <select id="login-class">
+              ${classes.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+              ${classes.length > 1 ? '<option value="ALL">全部班別（不限）</option>' : ''}
             </select>
           </div>
-          <div style="margin-bottom:0.8rem;">
-            <label><strong>4 碼登入碼（預設示範：S01 為 1101，S02 為 1102…）：</strong></label>
-            <input type="password" id="login-pin" placeholder="請輸入 4 位數字" value="1101">
+
+          <div style="margin-bottom:0.65rem;">
+            <label><strong>2. 輸入我的學生代號：</strong></label>
+            <input type="text" id="login-code" list="login-code-list" placeholder="請輸入代號（例如 S01 或座號）" autocomplete="off">
+            <datalist id="login-code-list"></datalist>
+          </div>
+
+          <div id="login-name-preview" class="alert alert-info" style="margin-bottom:0.75rem;font-size:0.94rem;">
+            💡 請在上方輸入你的學生代號，輸入正確後這裡會顯示你的名字喔！
+          </div>
+
+          <div style="margin-bottom:0.85rem;">
+            <label><strong>3. 輸入登入密碼：</strong></label>
+            <input type="password" id="login-pin" placeholder="請輸入老師發給你的登入密碼" autocomplete="off">
           </div>
           <button type="button" class="btn-primary" id="btn-student-login" style="width:100%;">🚀 登入我的設計空間</button>
         </div>
@@ -209,7 +223,7 @@
         <div class="panel panel-tint">
           <span class="badge badge-adv">教師專用</span>
           <h2>🏫 教師管理後台登入</h2>
-          <p style="color:var(--muted);font-size:0.92rem;">檢視全班設計進度、審核學生作品、調整單價與合併送印。（本機離線預設切換碼為 <code>2026</code>，可在後台修改）</p>
+          <p style="color:var(--muted);font-size:0.92rem;">可新增／管理班別、編輯學生代號與密碼、批次匯入學生名單、審核作品及合併送印。（本機預設切換碼為 <code>2026</code>，可在後台修改）</p>
           <div style="margin-bottom:0.8rem;">
             <label><strong>教師切換碼：</strong></label>
             <input type="password" id="teacher-pin" placeholder="請輸入教師密碼">
@@ -218,23 +232,64 @@
         </div>
       </div>`;
 
-    document.getElementById('login-code').onchange = e => {
-      const code = e.target.value;
-      const num = code.replace(/\D/g, '');
-      if (num) document.getElementById('login-pin').value = '11' + num.padStart(2, '0');
-    };
-    document.getElementById('btn-student-login').onclick = () => {
-      const sess = Store.loginStudent(document.getElementById('login-code').value, document.getElementById('login-pin').value);
-      if (!sess) { alert('代號或登入碼不正確，請向老師確認！'); return; }
+    const clsSel = document.getElementById('login-class');
+    const codeInp = document.getElementById('login-code');
+    const pinInp = document.getElementById('login-pin');
+    const previewEl = document.getElementById('login-name-preview');
+    const dl = document.getElementById('login-code-list');
+
+    function refreshCodeSuggestions() {
+      const cls = clsSel.value;
+      const list = settings.roster.filter(r => cls === 'ALL' || r.className === cls);
+      dl.innerHTML = list.map(r => `<option value="${esc(r.code)}">${esc(r.code)} — ${esc(r.displayName)}</option>`).join('');
+    }
+
+    function updateNamePreview() {
+      const code = codeInp.value.trim();
+      const cls = clsSel.value;
+      if (!code) {
+        previewEl.className = 'alert alert-info';
+        previewEl.innerHTML = '💡 請在上方輸入你的學生代號，輸入正確後這裡會顯示你的名字喔！';
+        return;
+      }
+      const match = Store.findStudentByCode(code, cls);
+      if (!match) {
+        previewEl.className = 'alert alert-warn';
+        previewEl.innerHTML = `🔎 在「${esc(cls === 'ALL' ? '全部班別' : cls)}」找不到代號 <strong>${esc(code)}</strong>，請檢查班別或代號有沒有打錯！`;
+      } else if (match.ambiguous) {
+        previewEl.className = 'alert alert-warn';
+        previewEl.innerHTML = `⚠️ 有多位同學使用代號 <strong>${esc(code)}</strong>（${match.matches.map(m => `${esc(m.className)} ${esc(m.displayName)}`).join('、')}），請先在上方選取你的班別！`;
+      } else {
+        previewEl.className = 'alert alert-ok';
+        previewEl.innerHTML = `👋 你好，<strong>${esc(match.displayName)}</strong>（${esc(match.className)}・代號 ${esc(match.code)}）！確認是你的名字後，請在下方輸入密碼登入。`;
+      }
+    }
+
+    refreshCodeSuggestions();
+    clsSel.onchange = () => { refreshCodeSuggestions(); updateNamePreview(); };
+    codeInp.oninput = updateNamePreview;
+
+    const doStudentLogin = () => {
+      const cls = clsSel.value;
+      const code = codeInp.value.trim();
+      const pin = pinInp.value.trim();
+      if (!code || !pin) { alert('請先輸入學生代號與登入密碼！'); return; }
+      const sess = Store.loginStudent(code, pin, cls);
+      if (!sess) { alert('班別、代號或登入密碼不正確，請確認後再試一次！'); return; }
       state.session = sess;
       go('my_projects');
     };
-    document.getElementById('btn-teacher-login').onclick = () => {
+    document.getElementById('btn-student-login').onclick = doStudentLogin;
+    pinInp.onkeydown = e => { if (e.key === 'Enter') doStudentLogin(); };
+
+    const doTeacherLogin = () => {
       const sess = Store.loginTeacher(document.getElementById('teacher-pin').value);
       if (!sess) { alert('教師切換碼不正確！'); return; }
       state.session = sess;
       go('teacher');
     };
+    document.getElementById('btn-teacher-login').onclick = doTeacherLogin;
+    document.getElementById('teacher-pin').onkeydown = e => { if (e.key === 'Enter') doTeacherLogin(); };
   }
 
   // ========================================================
@@ -290,7 +345,7 @@
 
     const startNew = () => {
       const enabledTpl = DATA.templates.find(t => settings.enabledTemplates[t.id] !== false) || DATA.templates[0];
-      const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, enabledTpl.id);
+      const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, enabledTpl.id, state.session.className);
       Store.upsertProject(proj, state.session);
       go('wizard', { projectId: proj.id, step: 1 });
     };
@@ -373,7 +428,7 @@
     root.querySelectorAll('[data-create-tpl]').forEach(btn => {
       btn.onclick = () => {
         if (!state.session) { go('login'); return; }
-        const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, btn.dataset.createTpl);
+        const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, btn.dataset.createTpl, state.session.className);
         Store.upsertProject(proj, state.session);
         go('wizard', { projectId: proj.id, step: 2 });
       };
