@@ -223,7 +223,7 @@
         <div class="panel panel-tint">
           <span class="badge badge-adv">教師專用</span>
           <h2>🏫 教師管理後台登入</h2>
-          <p style="color:var(--muted);font-size:0.92rem;">可新增／管理班別、編輯學生代號與密碼、批次匯入學生名單、審核作品及合併送印。（本機預設切換碼為 <code>2026</code>，可在後台修改）</p>
+          <p style="color:var(--muted);font-size:0.92rem;">可新增／管理班別、編輯學生代號與密碼、批次匯入學生名單、審核作品及合併送印。</p>
           <div style="margin-bottom:0.8rem;">
             <label><strong>教師切換碼：</strong></label>
             <input type="password" id="teacher-pin" placeholder="請輸入教師密碼">

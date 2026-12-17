@@ -351,7 +351,7 @@
           </div>
           <div style="margin-top:0.7rem;">
             <label><strong>教師後台本機切換密碼（PIN）：</strong></label>
-            <input type="text" id="t-pin" value="${esc(settings.teacherPin || '2026')}">
+            <input type="text" id="t-pin" value="${esc(settings.teacherPin || 'admin')}">
           </div>
           <button type="button" class="btn-primary" id="t-save-tpl-cfg" style="margin-top:0.8rem;">💾 儲存模板與自由度設定</button>
         </div>
@@ -704,7 +704,7 @@
         settings.allowAdvancedOptions = container.querySelector('#t-allow-adv').checked;
         settings.allowCustomRules = container.querySelector('#t-allow-custom').checked;
         settings.deadline = container.querySelector('#t-deadline').value;
-        settings.teacherPin = container.querySelector('#t-pin').value.trim() || '2026';
+        settings.teacherPin = container.querySelector('#t-pin').value.trim() || 'admin';
         Store.saveTeacherSettings(settings);
         alert('模板與權限設定已儲存！');
         render(container, session, onExit);

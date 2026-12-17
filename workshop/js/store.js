@@ -118,7 +118,7 @@
       displayName: r.displayName
     }));
     return {
-      teacherPin: '2026', // 僅供本機離線教學模式切換後台，正式上線應串接 Firebase/Supabase/GAS 登入
+      teacherPin: 'admin', // 僅供本機離線教學模式切換後台，正式上線應串接 Firebase/Supabase/GAS 登入
       enabledTemplates: { A: true, B: true, C: true, D: true, E: true },
       allowAdvancedOptions: true,
       allowCustomRules: true,
@@ -154,6 +154,7 @@
       return {
         ...def,
         ...parsed,
+        teacherPin: (!parsed.teacherPin || parsed.teacherPin === '2026') ? 'admin' : parsed.teacherPin,
         classes,
         roster,
         enabledTemplates: { ...def.enabledTemplates, ...(parsed.enabledTemplates || {}) },
