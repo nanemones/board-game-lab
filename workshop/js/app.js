@@ -19,6 +19,7 @@
     projectId: null,
     step: 1,
     playSession: null,
+    tplPreview: { tid: null, tab: 'rules', playSession: null },
     impactAlert: [],
     editingArtId: null,
     editingArtParams: null,
@@ -26,6 +27,160 @@
     printBleed: 3,
     saveStatus: '已就緒'
   };
+
+  function buildBaseTemplateProject(tid) {
+    const tpl = Rules.getTemplate(tid);
+    const answers = {};
+    tpl.questions.forEach(q => { answers[q.id] = Store.deepClone(q.defaultValue); });
+    return {
+      id: `base-preview-${tpl.id}`,
+      isDemo: true,
+      templateId: tpl.id,
+      world: { gameName: `${tpl.name}（基礎試玩版）` },
+      answers,
+      components: Store.deepClone(tpl.defaultComponents)
+    };
+  }
+
+  function openTemplatePreview(tid, tab) {
+    const needResetPlay = state.tplPreview.tid !== tid || !state.tplPreview.playSession;
+    state.tplPreview.tid = tid;
+    state.tplPreview.tab = tab || 'rules';
+    if (needResetPlay || tab === 'play') {
+      state.tplPreview.playSession = Play.createSession(buildBaseTemplateProject(tid));
+    }
+  }
+
+  function renderTemplatePreviewPanel(opts) {
+    const tid = state.tplPreview.tid;
+    if (!tid) return '';
+    const tpl = Rules.getTemplate(tid);
+    const tab = state.tplPreview.tab || 'rules';
+    const bg = tpl.baseGame;
+    const isCurrent = opts.currentTemplateId === tid;
+
+    let defaultItemsHtml = '';
+    if (tpl.id === 'A') {
+      defaultItemsHtml = (tpl.defaultComponents.pieces || []).slice(0, 4).map(p =>
+        `<span class="badge badge-info" style="margin:3px;">${p.isLeader ? '👑' : '♟️'} ${esc(p.name)}（${esc(p.roleType)}：${(p.dirs || []).join('/')}）</span>`
+      ).join('');
+    } else if (tpl.id === 'B') {
+      defaultItemsHtml = (tpl.defaultComponents.events || []).slice(0, 6).map(ev =>
+        `<span class="badge badge-info" style="margin:3px;">🎴 ${esc(ev.name)}（${esc(ev.effectText)}）</span>`
+      ).join('');
+    } else if (tpl.id === 'C') {
+      defaultItemsHtml = (tpl.defaultComponents.cards || []).slice(0, 3).map(c =>
+        `<span class="badge badge-info" style="margin:3px;">⚔️ ${esc(c.name)}（攻${c.atk}/防${c.def}/速${c.spd}）</span>`
+      ).join('');
+    } else if (tpl.id === 'D') {
+      defaultItemsHtml = (tpl.defaultComponents.cards || []).slice(0, 6).map(c =>
+        `<span class="badge badge-info" style="margin:3px;">🌿 ${esc(c.name)}（${esc(c.category)}）</span>`
+      ).join('');
+    } else if (tpl.id === 'E') {
+      defaultItemsHtml = (tpl.defaultComponents.roles || []).map(r =>
+        `<span class="badge badge-info" style="margin:3px;">🛡️ ${esc(r.name)}：${esc(r.ability)}</span>`
+      ).join('');
+    }
+
+    let bodyHtml = '';
+    if (tab === 'rules') {
+      bodyHtml = `
+        <div class="alert alert-info" style="margin-bottom:0.8rem;">
+          <strong>🎯 基本玩法一句話：</strong>${esc(bg.summary)}<br>
+          <span>👥 人數：${esc(tpl.players)} ｜ ⏱️ 時間：${esc(tpl.duration)} ｜ 🧩 核心機制：${esc(tpl.coreMechanics.join('・'))}</span>
+        </div>
+        <div class="grid-2">
+          <div class="q-block" style="margin-bottom:0;">
+            <h4>📦 一、遊戲準備方式</h4>
+            <ol style="margin:0.3rem 0 0;padding-left:1.3rem;font-size:0.92rem;">
+              ${bg.setupSteps.map(s => `<li style="margin-bottom:4px;">${esc(s)}</li>`).join('')}
+            </ol>
+          </div>
+          <div class="q-block" style="margin-bottom:0;">
+            <h4>🔄 二、輪到你時怎麼玩？</h4>
+            <ol style="margin:0.3rem 0 0;padding-left:1.3rem;font-size:0.92rem;">
+              ${bg.turnFlow.map(s => `<li style="margin-bottom:4px;white-space:pre-line;">${esc(s)}</li>`).join('')}
+            </ol>
+          </div>
+        </div>
+        <div class="q-block" style="margin-top:0.75rem;margin-bottom:0.75rem;">
+          <h4>🏁 三、勝負與特殊狀況</h4>
+          <p style="font-size:0.9rem;margin:0.2rem 0;">• <strong>結束條件：</strong>${esc(bg.specialEndRules.roundLimit)}</p>
+          <p style="font-size:0.9rem;margin:0.2rem 0;">• <strong>卡住處理：</strong>${esc(bg.specialEndRules.noLegalMove)}</p>
+          <div style="margin-top:0.5rem;"><strong>🃏 預設基本角色／卡片預覽：</strong><div style="margin-top:4px;">${defaultItemsHtml}</div></div>
+        </div>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <button type="button" class="btn-gold" data-preview-tab="play">🎮 規則看懂了！點我立刻試玩基本版 →</button>
+          ${opts.selectBtnHtml || ''}
+        </div>`;
+    } else {
+      if (!state.tplPreview.playSession) {
+        state.tplPreview.playSession = Play.createSession(buildBaseTemplateProject(tid));
+      }
+      bodyHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.6rem;">
+          <span style="font-size:0.9rem;color:var(--muted);">🎮 直接點選下方操作，搶先體驗「<strong>${esc(tpl.name)}</strong>」的基本玩法（不會影響你已儲存的作品）！</span>
+          <div style="display:flex;gap:0.4rem;">
+            <button type="button" class="btn-sm" id="tpl-preview-reset">🔄 重新開局</button>
+            <button type="button" class="btn-sm" data-preview-tab="rules">📖 回去看基本規則</button>
+          </div>
+        </div>
+        <div id="tpl-preview-play-stage">${Play.renderHtml(state.tplPreview.playSession)}</div>
+        <div style="margin-top:0.8rem;display:flex;gap:0.6rem;flex-wrap:wrap;">
+          ${opts.selectBtnHtml || ''}
+        </div>`;
+    }
+
+    return `
+      <div class="panel panel-tint" id="tpl-preview-panel" style="border:2.5px solid var(--teal);margin-top:1rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+          <div>
+            <span class="badge badge-ok">基本模板搶先看</span>
+            <h3 style="margin:0.2rem 0 0;">${tpl.icon} 模板 ${tpl.id}：${esc(tpl.name)} ${isCurrent ? '<span class="badge badge-ok">目前選中</span>' : ''}</h3>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <button type="button" class="btn-sm ${tab === 'rules' ? 'btn-primary' : ''}" data-preview-tab="rules">📖 看基本規則</button>
+            <button type="button" class="btn-sm ${tab === 'play' ? 'btn-primary' : ''}" data-preview-tab="play">🎮 試玩基本版</button>
+            <button type="button" class="btn-sm" id="tpl-preview-close">✕ 收合預覽</button>
+          </div>
+        </div>
+        ${bodyHtml}
+      </div>`;
+  }
+
+  function bindTemplatePreviewEvents(root, onConfirmSelect) {
+    root.querySelectorAll('[data-preview-tab]').forEach(btn => {
+      btn.onclick = () => {
+        openTemplatePreview(state.tplPreview.tid, btn.dataset.previewTab);
+        render();
+        setTimeout(() => document.getElementById('tpl-preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 30);
+      };
+    });
+    const closeBtn = root.querySelector('#tpl-preview-close');
+    if (closeBtn) {
+      closeBtn.onclick = () => { state.tplPreview.tid = null; state.tplPreview.playSession = null; render(); };
+    }
+    const resetBtn = root.querySelector('#tpl-preview-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        state.tplPreview.playSession = Play.createSession(buildBaseTemplateProject(state.tplPreview.tid));
+        render();
+      };
+    }
+    const stage = root.querySelector('#tpl-preview-play-stage');
+    if (stage) {
+      stage.onclick = e => {
+        const b = e.target.closest('[data-pt-act]');
+        if (!b || b.disabled) return;
+        Play.handleAction(state.tplPreview.playSession, b.dataset);
+        stage.innerHTML = Play.renderHtml(state.tplPreview.playSession);
+      };
+    }
+    const pickConfirm = root.querySelector('#tpl-preview-confirm-select');
+    if (pickConfirm && onConfirmSelect) {
+      pickConfirm.onclick = () => onConfirmSelect(state.tplPreview.tid);
+    }
+  }
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -391,12 +546,13 @@
     const demos = Store.listDemoProjects();
     root.innerHTML = `
       <div class="panel">
-        <h2>🎲 五種基礎桌遊模板 ＋ 完整示範作品體驗</h2>
-        <p style="color:var(--muted);">每一款模板都有可以直接遊玩的完整基礎規則！你可以先點「檢視與試玩示範作品」體驗成品長什麼樣子，再決定自己要設計哪一種。</p>
+        <h2>🎲 五種基礎桌遊模板 ＋ 規則與試玩體驗</h2>
+        <p style="color:var(--muted);">點任一款模板的<strong>「📖 看基本規則」</strong>或<strong>「🎮 試玩基本版」</strong>就能立刻體驗，也可以點示範作品看看完整成品長什麼樣子！</p>
         <div class="grid-3">
           ${DATA.templates.map(t => {
             const demo = demos.find(d => d.templateId === t.id);
-            return `<div class="panel panel-tint" style="display:flex;flex-direction:column;justify-content:space-between;">
+            const activePrev = state.tplPreview.tid === t.id;
+            return `<div class="panel panel-tint" style="display:flex;flex-direction:column;justify-content:space-between;${activePrev ? 'border:2px solid var(--teal);' : ''}">
               <div>
                 <div style="font-size:2rem;">${t.icon}</div>
                 <h3>模板 ${t.id}：${esc(t.name)}</h3>
@@ -411,14 +567,43 @@
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.8rem;">
-                ${demo ? `<button type="button" class="btn-gold btn-sm" data-try-demo="${esc(demo.id)}">▶️ 體驗示範《${esc(demo.world.gameName)}》</button>` : ''}
+                <div style="display:flex;gap:0.4rem;">
+                  <button type="button" class="btn-sm" style="flex:1;" data-gallery-rules="${t.id}">📖 看基本規則</button>
+                  <button type="button" class="btn-gold btn-sm" style="flex:1;" data-gallery-play="${t.id}">🎮 試玩基本版</button>
+                </div>
+                ${demo ? `<button type="button" class="btn-sm" data-try-demo="${esc(demo.id)}">🌟 看成品示範《${esc(demo.world.gameName)}》</button>` : ''}
                 <button type="button" class="btn-primary btn-sm" data-create-tpl="${t.id}">🚀 用模板 ${t.id} 開始設計</button>
               </div>
             </div>`;
           }).join('')}
         </div>
+        ${renderTemplatePreviewPanel({
+          currentTemplateId: null,
+          selectBtnHtml: state.tplPreview.tid ? `<button type="button" class="btn-primary" id="tpl-preview-confirm-select">🚀 我喜歡這款！用模板 ${esc(state.tplPreview.tid)} 開始設計 →</button>` : ''
+        })}
       </div>`;
 
+    const createWithTpl = (tid) => {
+      if (!state.session) { go('login'); return; }
+      const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, tid, state.session.className);
+      Store.upsertProject(proj, state.session);
+      go('wizard', { projectId: proj.id, step: 2 });
+    };
+
+    root.querySelectorAll('[data-gallery-rules]').forEach(btn => {
+      btn.onclick = () => {
+        openTemplatePreview(btn.dataset.galleryRules, 'rules');
+        render();
+        setTimeout(() => document.getElementById('tpl-preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+      };
+    });
+    root.querySelectorAll('[data-gallery-play]').forEach(btn => {
+      btn.onclick = () => {
+        openTemplatePreview(btn.dataset.galleryPlay, 'play');
+        render();
+        setTimeout(() => document.getElementById('tpl-preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+      };
+    });
     root.querySelectorAll('[data-try-demo]').forEach(btn => {
       btn.onclick = () => {
         state.playSession = null;
@@ -426,13 +611,9 @@
       };
     });
     root.querySelectorAll('[data-create-tpl]').forEach(btn => {
-      btn.onclick = () => {
-        if (!state.session) { go('login'); return; }
-        const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, btn.dataset.createTpl, state.session.className);
-        Store.upsertProject(proj, state.session);
-        go('wizard', { projectId: proj.id, step: 2 });
-      };
+      btn.onclick = () => createWithTpl(btn.dataset.createTpl);
     });
+    bindTemplatePreviewEvents(root, createWithTpl);
   }
 
   // ========================================================
@@ -516,25 +697,50 @@
     bindStepEvents(root, proj, settings, readOnly);
   }
 
-  // --- STEP 01: 選擇遊戲模式 ---
+  // --- STEP 01: 選擇遊戲模式（可先點看基本規則與試玩，再決定要選哪一款！）---
   function renderStep1(proj, settings, readOnly) {
-    return `<div class="grid-3">
-      ${DATA.templates.map(t => {
-        const enabled = settings.enabledTemplates[t.id] !== false;
-        const sel = proj.templateId === t.id;
-        return `<div class="tpl-card ${sel ? 'selected' : ''} ${!enabled ? 'disabled' : ''}" data-pick-tpl="${t.id}">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-size:1.8rem;">${t.icon}</span>
-            ${sel ? '<span class="badge badge-ok">✔ 目前選擇</span>' : (!enabled ? '<span class="badge badge-err">老師暫關閉</span>' : '')}
-          </div>
-          <h3>模板 ${t.id}：${esc(t.name)}</h3>
-          <div style="font-size:0.84rem;color:var(--teal);font-weight:700;">${esc(t.players)} ｜ ${esc(t.duration)}</div>
-          <p style="font-size:0.88rem;color:var(--muted);margin:0;">${esc(t.studentPitch)}</p>
-          <div style="font-size:0.82rem;background:var(--hint);padding:5px 7px;border-radius:7px;">核心機制：${esc(t.coreMechanics.join('・'))}</div>
-        </div>`;
-      }).join('')}
-    </div>
-    ${!readOnly ? '<p style="font-size:0.86rem;color:var(--muted);margin-top:0.7rem;">提示：如果切換成不同的遊戲模板，系統會先提醒你並備份目前內容，避免不小心遺失！</p>' : ''}`;
+    if (!state.tplPreview.tid) {
+      state.tplPreview.tid = proj.templateId;
+      state.tplPreview.tab = 'rules';
+    }
+    const selectBtnHtml = !readOnly && state.tplPreview.tid
+      ? `<button type="button" class="btn-primary" id="tpl-preview-confirm-select">✅ 決定用「模板 ${esc(state.tplPreview.tid)}」設計，前往下一關 →</button>`
+      : '';
+
+    return `
+      <div class="alert alert-info" style="margin-bottom:0.85rem;">
+        👇 不知道要選哪一款嗎？每張卡片都可以先點<strong>「📖 看基本規則」</strong>或<strong>「🎮 試玩基本版」</strong>親自玩玩看，喜歡再按<strong>「選擇此模板」</strong>！
+      </div>
+      <div class="grid-3">
+        ${DATA.templates.map(t => {
+          const enabled = settings.enabledTemplates[t.id] !== false;
+          const sel = proj.templateId === t.id;
+          const isPreviewing = state.tplPreview.tid === t.id;
+          return `<div class="tpl-card ${sel ? 'selected' : ''} ${!enabled ? 'disabled' : ''}" style="cursor:default;justify-content:space-between;${isPreviewing && !sel ? 'border-color:var(--amber);' : ''}">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:1.8rem;">${t.icon}</span>
+                ${sel ? '<span class="badge badge-ok">✔ 目前選擇</span>' : (!enabled ? '<span class="badge badge-err">老師暫關閉</span>' : (isPreviewing ? '<span class="badge badge-warn">👀 檢視中</span>' : ''))}
+              </div>
+              <h3>模板 ${t.id}：${esc(t.name)}</h3>
+              <div style="font-size:0.84rem;color:var(--teal);font-weight:700;">${esc(t.players)} ｜ ${esc(t.duration)}</div>
+              <p style="font-size:0.88rem;color:var(--muted);margin:0.3rem 0;">${esc(t.studentPitch)}</p>
+              <div style="font-size:0.82rem;background:var(--hint);padding:5px 7px;border-radius:7px;">核心機制：${esc(t.coreMechanics.join('・'))}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.75rem;">
+              <div style="display:flex;gap:0.4rem;">
+                <button type="button" class="btn-sm" style="flex:1;" data-s1-rules="${t.id}">📖 看基本規則</button>
+                <button type="button" class="btn-gold btn-sm" style="flex:1;" data-s1-play="${t.id}">🎮 試玩基本版</button>
+              </div>
+              <button type="button" class="btn-sm ${sel ? 'btn-primary' : ''}" data-pick-tpl="${t.id}" ${(readOnly || !enabled) ? 'disabled' : ''}>
+                ${sel ? '✔ 已選擇這個模板' : `✅ 選擇模板 ${t.id}`}
+              </button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      ${renderTemplatePreviewPanel({ currentTemplateId: proj.templateId, selectBtnHtml })}
+      ${!readOnly ? '<p style="font-size:0.86rem;color:var(--muted);margin-top:0.7rem;">提示：如果切換成不同的遊戲模板，系統會先提醒你並備份目前內容，避免不小心遺失！</p>' : ''}`;
   }
 
   // --- STEP 02: 建立我的遊戲世界 ---
@@ -1144,12 +1350,10 @@
   // Bind interactive events per Wizard step
   // ========================================================
   function bindStepEvents(root, proj, settings, readOnly) {
-    // STEP 1
-    root.querySelectorAll('[data-pick-tpl]').forEach(card => {
-      card.onclick = () => {
-        if (readOnly) return;
-        const nextTid = card.dataset.pickTpl;
-        if (nextTid === proj.templateId) return;
+    // STEP 1: preview rules, playtest base template, or select template
+    const applyTemplateChoice = (nextTid, advanceToStep2) => {
+      if (readOnly) return;
+      if (nextTid !== proj.templateId) {
         if (!confirm(`確定要切換為「模板 ${nextTid}」嗎？系統會把你目前的設計備份起來，再載入新模板的預設規則。`)) return;
         proj.componentBackups = proj.componentBackups || {};
         proj.componentBackups[proj.templateId] = { answers: Store.deepClone(proj.answers), components: Store.deepClone(proj.components) };
@@ -1164,10 +1368,35 @@
           proj.components = Store.deepClone(tpl.defaultComponents);
         }
         state.impactAlert = [`已切換至模板 ${nextTid}（原本模板內容已安全備份，隨時可切回）。`];
-        autoSave(proj);
+      }
+      if (advanceToStep2) {
+        state.step = 2;
+        if ((proj.currentStep || 1) < 2) proj.currentStep = 2;
+      }
+      autoSave(proj);
+      render();
+    };
+
+    root.querySelectorAll('[data-s1-rules]').forEach(btn => {
+      btn.onclick = () => {
+        openTemplatePreview(btn.dataset.s1Rules, 'rules');
         render();
+        setTimeout(() => document.getElementById('tpl-preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
       };
     });
+    root.querySelectorAll('[data-s1-play]').forEach(btn => {
+      btn.onclick = () => {
+        openTemplatePreview(btn.dataset.s1Play, 'play');
+        render();
+        setTimeout(() => document.getElementById('tpl-preview-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+      };
+    });
+    root.querySelectorAll('[data-pick-tpl]').forEach(btn => {
+      btn.onclick = () => applyTemplateChoice(btn.dataset.pickTpl, false);
+    });
+    if (state.step === 1) {
+      bindTemplatePreviewEvents(root, tid => applyTemplateChoice(tid, true));
+    }
 
     // STEP 2
     root.querySelectorAll('[data-w-field]').forEach(el => {
