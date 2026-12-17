@@ -365,7 +365,7 @@
 
   function loginTeacher(pin) {
     const settings = loadTeacherSettings();
-    if (String(pin || '').trim() !== String(settings.teacherPin)) return null;
+    if (String(pin || '').trim().toLowerCase() !== String(settings.teacherPin || 'admin').trim().toLowerCase()) return null;
     const sess = { role: 'teacher', className: '教師', studentCode: 'TEACHER', displayName: '課程指導教師', loginAt: nowIso() };
     setSession(sess);
     return sess;
