@@ -10,6 +10,7 @@
  */
 (function () {
   const DATA = window.WORKSHOP_DATA;
+  const PRECREATED_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1gw3rCUpdA0BdY21e_X0wivOJsRALqvdfpbP5GEidUWI/edit';
   let activeTab = 'overview';
   let reviewingId = null;
   let filterClass = 'ALL';
@@ -40,6 +41,7 @@
     const tabBtns = [
       ['overview', '📋 學生進度總覽'],
       ['roster', '👥 班別與學生名單'],
+      ['cloud', '☁️ 雲端同步設定'],
       ['review', '🔍 作品審核區'],
       ['templates', '🎛️ 模板與權限設定'],
       ['pricing', '💰 預算與單價設定'],
@@ -49,26 +51,35 @@
     let body = '';
     if (activeTab === 'overview') body = renderOverview(allProjects, settings);
     else if (activeTab === 'roster') body = renderRosterManager(settings);
+    else if (activeTab === 'cloud') body = renderCloudConfig(settings);
     else if (activeTab === 'review') body = renderReview(allProjects, settings);
     else if (activeTab === 'templates') body = renderTemplatesConfig(settings);
     else if (activeTab === 'pricing') body = renderPricingConfig(settings);
     else body = renderBatchExport(allProjects, settings);
 
+    const Cloud = window.CloudSync;
+    const cloudOn = Cloud && Cloud.isConfigured();
+
     container.innerHTML = `
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.8rem;">
           <div>
-            <span class="badge badge-ok">教師管理模式</span>
+            <span class="badge ${cloudOn ? 'badge-ok' : 'badge-warn'}">${cloudOn ? '☁️ Google 試算表雲端已連線' : '💾 本機離線模式（尚未跨裝置同步）'}</span>
             <h2 style="margin:0.2rem 0 0;">🏫 教師管理後台（${esc(DATA.common.course.courseName)}）</h2>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            ${cloudOn ? '<button type="button" class="btn-primary btn-sm" id="t-cloud-refresh-btn">🔄 同步全班最新進度</button>' : '<button type="button" class="btn-gold btn-sm" id="t-goto-cloud-btn">☁️ 立即設定雲端同步（讓全班 iPad 看得到班別）</button>'}
             <button type="button" class="btn-sm" id="t-export-all-json">💾 匯出全班資料備份 JSON</button>
             <button type="button" class="btn-sm" id="t-exit-btn">← 返回首頁</button>
           </div>
         </div>
-        <div class="alert alert-info" style="font-size:0.88rem;">
-          <strong>🔒 隱私與名單儲存提醒：</strong>您匯入或編輯的學生真實姓名、班別與密碼皆僅儲存在「這台裝置的瀏覽器本機空間」，<strong>不會公開上傳至 GitHub 網路</strong>。若需在其他電腦／平板使用同一份名單，請按「匯出名單 CSV」或「匯出全班備份 JSON」移轉。
-        </div>
+        ${cloudOn
+          ? `<div class="alert alert-ok" style="font-size:0.88rem;">
+              <strong>☁️ 雲端即時同步已啟用：</strong>您在此新增或編輯的班別、學生名單、審核結果會<strong>自動寫入您的私人 Google 試算表</strong>（不公開在 GitHub），全班 14 台 iPad 與其他瀏覽器皆可即時登入與同步作品！
+            </div>`
+          : `<div class="alert alert-warn" style="font-size:0.88rem;">
+              <strong>⚠️ 目前僅儲存在這台瀏覽器本機空間：</strong>如果您要讓<strong>其他瀏覽器或全班 14 台學校 iPad</strong> 都看得到您新增的班別與學生帳號，請點上方「☁️ 雲端同步設定」完成 2 分鐘 Google 試算表串接！
+            </div>`}
         <div class="tabs">${tabBtns}</div>
         <div id="teacher-tab-body">${body}</div>
       </div>`;
@@ -238,6 +249,68 @@
           </label>
           <button type="button" class="btn-primary btn-sm" id="t-run-roster-import">🚀 立即匯入名單</button>
         </div>
+      </div>`;
+  }
+
+  // ========================================================
+  // 雲端同步設定（Google 試算表 ＋ Google 雲端硬碟 Apps Script）
+  // ========================================================
+  function renderCloudConfig(settings) {
+    const Cloud = window.CloudSync;
+    const ep = Cloud ? Cloud.getEndpoint() : '';
+    const shareUrl = Cloud ? Cloud.getShareableLink() : '';
+    const st = Cloud ? Cloud.getStatus() : { configured: false, message: '未啟用' };
+
+    return `
+      <div class="panel panel-tint">
+        <h3>☁️ 一、連線您的 Google 試算表雲端資料庫</h3>
+        <p style="font-size:0.9rem;color:var(--muted);">
+          貼上 Google Apps Script 部署後的「網頁應用程式網址」（結尾 <code>/exec</code>），本機已新增的 <strong>${(settings.classes || []).length} 個班別／${(settings.roster || []).length} 位學生</strong> 會自動保留並同步上傳至您的 Google 試算表！
+        </p>
+        <div style="margin-bottom:0.65rem;">
+          <label><strong>Google Apps Script 網頁應用程式網址：</strong></label>
+          <input type="url" id="t-cloud-url" value="${esc(ep)}" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+          <button type="button" class="btn-primary btn-sm" id="t-cloud-save-test">🧪 測試並啟用雲端同步</button>
+          ${ep ? `
+            <button type="button" class="btn-gold btn-sm" id="t-cloud-push-local">⬆️ 將目前本機班別與名單上傳覆蓋至雲端</button>
+            <button type="button" class="btn-sm" id="t-cloud-pull-now">🔄 從雲端重新下載全班資料</button>
+            <button type="button" class="btn-danger btn-sm" id="t-cloud-disconnect">🔌 停用雲端（改回本機模式）</button>
+          ` : ''}
+        </div>
+        <div id="t-cloud-test-msg" class="alert ${st.configured ? 'alert-ok' : 'alert-info'}" style="font-size:0.88rem;margin:0;">
+          目前狀態：<strong>${esc(st.message)}</strong>
+        </div>
+      </div>
+
+      ${shareUrl ? `
+        <div class="panel" style="border:2px solid var(--teal);">
+          <h3>🔗 二、全班 iPad／其他瀏覽器專用連線網址（開一次就永久記住！）</h3>
+          <p style="font-size:0.88rem;color:var(--muted);">
+            把下方網址傳給學生（或做成教室 QR Code），<strong>其他瀏覽器或學校 iPad 只要點開一次</strong>就會自動連上您的 Google 試算表並看到最新班別，以後開原本網址也能直接同步！（您也可以把上方 <code>/exec</code> 網址交給系統管理員寫入預設值，連這個參數都不需要）
+          </p>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
+            <input type="text" id="t-cloud-share-url" value="${esc(shareUrl)}" readonly style="flex:1;min-width:240px;font-family:monospace;font-size:0.84rem;background:#f4faf6;">
+            <button type="button" class="btn-primary btn-sm" id="t-copy-share-url">📋 複製學生連線網址</button>
+          </div>
+        </div>` : ''}
+
+      <div class="panel">
+        <h3>📖 Google 試算表 3 步驟快速設定（試算表已為您建好！）</h3>
+        <ol style="font-size:0.92rem;line-height:1.75;padding-left:1.3rem;">
+          <li>
+            <strong>打開已經幫您建好 4 個工作表的 Google 試算表：</strong><br>
+            <a class="btn btn-sm btn-gold" href="${PRECREATED_SHEET_URL}" target="_blank" rel="noopener" style="margin:6px 0;">📊 開啟「115冬生態好好玩_桌遊出版計劃_雲端資料庫」↗</a>
+          </li>
+          <li>
+            <strong>貼上同步程式碼：</strong>在試算表上方選單點 <strong>「擴充功能」→「Apps Script」</strong>，清空編輯器內原有文字，點下方按鈕複製完整程式碼貼上後按「儲存（💾）」。<br>
+            <button type="button" class="btn-primary btn-sm" id="t-copy-gas-code" style="margin:6px 0;">📋 一鍵複製 Google Apps Script 程式碼</button>
+          </li>
+          <li>
+            <strong>按下部署並取得網址：</strong>點右上角藍色 <strong>「部署」→「新增部署作業」</strong> → 左側齒輪選 <strong>「網頁應用程式」</strong> → 執行身分選 <strong>「我」</strong>、誰可以存取選 <strong>「所有人」</strong> → 按「部署」完成 Google 授權 → 複製產生的 <strong>網頁應用程式網址（<code>/exec</code>）</strong> 貼到本頁最上方即可！
+          </li>
+        </ol>
       </div>`;
   }
 
@@ -551,12 +624,148 @@
 
   function bindEvents(container, session, settings, allProjects, onExit) {
     const Store = window.WorkshopStore;
+    const Cloud = window.CloudSync;
+    const syncSettingsToCloud = async (prevPin) => {
+      if (Cloud && Cloud.isConfigured()) {
+        await Cloud.teacherSaveSettings(settings, prevPin);
+      }
+    };
+
     container.querySelector('#t-exit-btn').onclick = onExit;
     container.querySelector('#t-export-all-json').onclick = () => {
       const payload = { exportedAt: Store.nowIso(), settings, projects: allProjects };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       window.PrintExporter.triggerDownload(blob, `全班桌遊工坊備份_${new Date().toISOString().slice(0, 10)}.json`);
     };
+
+    const gotoCloudBtn = container.querySelector('#t-goto-cloud-btn');
+    if (gotoCloudBtn) gotoCloudBtn.onclick = () => { activeTab = 'cloud'; render(container, session, onExit); };
+
+    const cloudRefreshBtn = container.querySelector('#t-cloud-refresh-btn');
+    if (cloudRefreshBtn && Cloud) {
+      cloudRefreshBtn.onclick = async () => {
+        cloudRefreshBtn.disabled = true;
+        cloudRefreshBtn.textContent = '⏳ 正在同步...';
+        const res = await Cloud.teacherLoadAll();
+        if (!res.ok) alert('雲端同步失敗：' + (res.error || '請檢查網路連線'));
+        render(container, session, onExit);
+      };
+    }
+
+    // --- Cloud Sync Config events ---
+    const cloudSaveTest = container.querySelector('#t-cloud-save-test');
+    if (cloudSaveTest && Cloud) {
+      cloudSaveTest.onclick = async () => {
+        const urlVal = (container.querySelector('#t-cloud-url').value || '').trim();
+        const msgEl = container.querySelector('#t-cloud-test-msg');
+        if (!urlVal) { alert('請先貼上 Google Apps Script 部署後的 /exec 網址！'); return; }
+        cloudSaveTest.disabled = true;
+        cloudSaveTest.textContent = '⏳ 正在連線測試...';
+        try {
+          const clean = Cloud.setEndpoint(urlVal);
+          const pingRes = await Cloud.ping(clean);
+          if (!pingRes.ok) {
+            msgEl.className = 'alert alert-err';
+            msgEl.innerHTML = `❌ 連線失敗：${esc(pingRes.error || '請確認部署權限已設為「所有人」')}`;
+            return;
+          }
+          const auth = Cloud.getAuthSecret();
+          const tpin = (auth && auth.role === 'teacher' ? auth.teacherPin : '') || settings.teacherPin || 'admin';
+          if (pingRes.isEmptyCloud) {
+            // Brand-new sheet: immediately push teacher's current local classes & roster so nothing is lost!
+            const pushRes = await Cloud.teacherSaveSettings(settings, tpin);
+            if (pushRes && pushRes.ok) {
+              alert(`🎉 連線成功！偵測到這是全新試算表，已自動將您本機的 ${settings.classes.length} 個班別與 ${settings.roster.length} 位學生上傳至「${pingRes.spreadsheetName}」！`);
+            }
+          } else {
+            const loadRes = await Cloud.teacherLoadAll(tpin);
+            if (loadRes.ok) {
+              alert(`🎉 連線成功！已同步「${pingRes.spreadsheetName}」（${pingRes.classesCount} 個班別、${pingRes.rosterCount} 位學生、${pingRes.projectsCount} 件作品）。`);
+            } else {
+              alert(`⚠️ 已連線到試算表，但密碼驗證提示：${loadRes.error}（若本機要覆蓋雲端，可按「將目前本機班別與名單上傳覆蓋至雲端」）。`);
+            }
+          }
+          render(container, session, onExit);
+        } catch (err) {
+          msgEl.className = 'alert alert-err';
+          msgEl.textContent = '❌ ' + (err.message || String(err));
+        } finally {
+          cloudSaveTest.disabled = false;
+          cloudSaveTest.textContent = '🧪 測試並啟用雲端同步';
+        }
+      };
+    }
+
+    const cloudPushLocal = container.querySelector('#t-cloud-push-local');
+    if (cloudPushLocal && Cloud) {
+      cloudPushLocal.onclick = async () => {
+        if (!confirm(`確定要將本機目前的 ${settings.classes.length} 個班別與 ${settings.roster.length} 位學生名單上傳覆蓋到 Google 試算表嗎？`)) return;
+        cloudPushLocal.disabled = true;
+        cloudPushLocal.textContent = '⏳ 上傳中...';
+        const res = await Cloud.teacherSaveSettings(settings);
+        if (res && res.ok) alert(`✅ 已成功上傳 ${res.classesCount} 個班別、${res.rosterCount} 位學生至 Google 試算表！`);
+        else alert('❌ 上傳失敗：' + (res?.error || '請確認教師密碼與網路連線'));
+        render(container, session, onExit);
+      };
+    }
+
+    const cloudPullNow = container.querySelector('#t-cloud-pull-now');
+    if (cloudPullNow && Cloud) {
+      cloudPullNow.onclick = async () => {
+        cloudPullNow.disabled = true;
+        cloudPullNow.textContent = '⏳ 下載中...';
+        const res = await Cloud.teacherLoadAll();
+        if (res && res.ok) alert('✅ 已從 Google 試算表載入最新班別、名單與全班作品！');
+        else alert('❌ 下載失敗：' + (res?.error || '請確認網路連線'));
+        render(container, session, onExit);
+      };
+    }
+
+    const cloudDisconnect = container.querySelector('#t-cloud-disconnect');
+    if (cloudDisconnect && Cloud) {
+      cloudDisconnect.onclick = () => {
+        if (!confirm('確定要停用這台裝置的雲端同步並切回單機本機模式嗎？（Google 試算表裡的資料不會被刪除）')) return;
+        Cloud.setEndpoint('');
+        render(container, session, onExit);
+      };
+    }
+
+    const copyShareBtn = container.querySelector('#t-copy-share-url');
+    if (copyShareBtn) {
+      copyShareBtn.onclick = async () => {
+        const inp = container.querySelector('#t-cloud-share-url');
+        try {
+          await navigator.clipboard.writeText(inp.value);
+          copyShareBtn.textContent = '✅ 已複製連線網址！';
+          setTimeout(() => { copyShareBtn.textContent = '📋 複製學生連線網址'; }, 2200);
+        } catch (_) {
+          inp.select();
+          document.execCommand('copy');
+          alert('已選取並複製學生連線網址！');
+        }
+      };
+    }
+
+    const copyGasBtn = container.querySelector('#t-copy-gas-code');
+    if (copyGasBtn) {
+      copyGasBtn.onclick = async () => {
+        copyGasBtn.disabled = true;
+        copyGasBtn.textContent = '⏳ 讀取程式碼中...';
+        try {
+          const resp = await fetch('./gas-code.txt?v=20261217e');
+          if (!resp.ok) throw new Error('無法讀取 gas-code.txt');
+          const code = await resp.text();
+          await navigator.clipboard.writeText(code);
+          copyGasBtn.textContent = '✅ 已複製完整 Apps Script 程式碼！請去試算表貼上';
+          setTimeout(() => { copyGasBtn.textContent = '📋 一鍵複製 Google Apps Script 程式碼'; }, 3500);
+        } catch (err) {
+          alert('無法自動複製，請直接開啟 ./gas-code.txt 複製程式碼。（' + err.message + '）');
+          copyGasBtn.textContent = '📋 一鍵複製 Google Apps Script 程式碼';
+        } finally {
+          copyGasBtn.disabled = false;
+        }
+      };
+    }
 
     container.querySelectorAll('[data-t-tab]').forEach(btn => {
       btn.onclick = () => { activeTab = btn.dataset.tTab; render(container, session, onExit); };
@@ -578,6 +787,7 @@
         if (settings.classes.includes(name)) { alert(`班別「${name}」已經存在囉！`); return; }
         settings.classes.push(name);
         Store.saveTeacherSettings(settings);
+        syncSettingsToCloud();
         rosterClassFilter = name;
         render(container, session, onExit);
       };
@@ -595,6 +805,7 @@
         settings.classes = settings.classes.filter(c => c !== cls);
         if (rosterClassFilter === cls) rosterClassFilter = 'ALL';
         Store.saveTeacherSettings(settings);
+        syncSettingsToCloud();
         render(container, session, onExit);
       };
     });
@@ -615,6 +826,7 @@
         settings.roster.push({ className: cls, code, displayName: name, pin });
         settings.classSize = settings.roster.length;
         Store.saveTeacherSettings(settings);
+        syncSettingsToCloud();
         render(container, session, onExit);
       };
     }
@@ -647,6 +859,7 @@
         settings.classSize = newRoster.length;
         Store.saveTeacherSettings(settings);
         Store.syncProjectsWithRoster(oldRoster, newRoster);
+        syncSettingsToCloud();
         alert(`✅ 已儲存全部 ${newRoster.length} 位學生名單，並同步更新既有作品！`);
         render(container, session, onExit);
       };
@@ -661,6 +874,7 @@
         settings.roster.splice(idx, 1);
         settings.classSize = Math.max(1, settings.roster.length);
         Store.saveTeacherSettings(settings);
+        syncSettingsToCloud();
         render(container, session, onExit);
       };
     });
@@ -709,6 +923,7 @@
       }
       settings.classSize = settings.roster.length;
       Store.saveTeacherSettings(settings);
+      syncSettingsToCloud();
       alert(`🎉 匯入成功！目前共 ${settings.classes.length} 個班別、${settings.roster.length} 位學生。`);
       rosterClassFilter = 'ALL';
       render(container, session, onExit);
@@ -766,6 +981,7 @@
         note: [changes.join('、'), fb || '無補充'].filter(Boolean).join('｜')
       });
       Store.upsertProject(target, session);
+      if (Cloud && Cloud.isConfigured()) Cloud.teacherSaveProject(target);
       alert(`已儲存：${actionLabel}！`);
       render(container, session, onExit);
     };
@@ -780,12 +996,14 @@
     const saveTplBtn = container.querySelector('#t-save-tpl-cfg');
     if (saveTplBtn) {
       saveTplBtn.onclick = () => {
+        const prevPin = settings.teacherPin || 'admin';
         container.querySelectorAll('.t-tpl-toggle').forEach(cb => { settings.enabledTemplates[cb.dataset.tid] = cb.checked; });
         settings.allowAdvancedOptions = container.querySelector('#t-allow-adv').checked;
         settings.allowCustomRules = container.querySelector('#t-allow-custom').checked;
         settings.deadline = container.querySelector('#t-deadline').value;
         settings.teacherPin = container.querySelector('#t-pin').value.trim() || 'admin';
         Store.saveTeacherSettings(settings);
+        syncSettingsToCloud(prevPin);
         alert('模板與權限設定已儲存！');
         render(container, session, onExit);
       };
@@ -801,6 +1019,7 @@
           settings.unitPrices[inp.dataset.pk] = Number(inp.value || 0);
         });
         Store.saveTeacherSettings(settings);
+        syncSettingsToCloud();
         alert('印刷單價與預算參數已更新！');
         render(container, session, onExit);
       };

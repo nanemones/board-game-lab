@@ -71,13 +71,26 @@
   async function getArtBlob(projectId, assetId) {
     const key = `${projectId}::${assetId}`;
     const db = await openArtDb();
-    if (!db) return null;
-    return new Promise(resolve => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(key);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => resolve(null);
-    });
+    let local = null;
+    if (db) {
+      local = await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    }
+    if (local && (local.originalDataUrl || local.editedDataUrl)) return local;
+    // Cross-device cloud fallback: fetch full-res artwork from teacher's Google Drive when missing locally
+    if (window.CloudSync && window.CloudSync.isConfigured()) {
+      const proj = getProjectById(projectId);
+      const meta = proj && proj.artAssets && proj.artAssets[assetId];
+      if (meta && (meta.driveOriginalId || meta.driveEditedId || meta.status === 'uploaded' || meta.status === 'approved')) {
+        const remote = await window.CloudSync.fetchArt(getSession(), projectId, assetId);
+        if (remote) return remote;
+      }
+    }
+    return local;
   }
 
   async function deleteArtBlob(projectId, assetId) {

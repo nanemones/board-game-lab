@@ -268,6 +268,22 @@
       updatedAt: window.WorkshopStore.nowIso()
     };
     window.WorkshopStore.upsertProject(project, actorSession);
+    if (window.CloudSync && window.CloudSync.isConfigured()) {
+      const up = await window.CloudSync.uploadArt(actorSession, project.id, assetId, {
+        originalDataUrl,
+        editedDataUrl,
+        editParams: defaultEdit,
+        fileName: file.name,
+        naturalWidth: img.naturalWidth,
+        naturalHeight: img.naturalHeight
+      });
+      if (up && up.ok) {
+        project.artAssets[assetId].driveOriginalId = up.originalFileId || '';
+        project.artAssets[assetId].driveEditedId = up.editedFileId || '';
+        window.WorkshopStore.upsertProject(project, actorSession);
+      }
+      window.CloudSync.queueAndSaveProject(actorSession, project);
+    }
     return project.artAssets[assetId];
   }
 
@@ -284,6 +300,21 @@
       updatedAt: window.WorkshopStore.nowIso()
     };
     window.WorkshopStore.upsertProject(project, actorSession);
+    if (window.CloudSync && window.CloudSync.isConfigured()) {
+      const up = await window.CloudSync.uploadArt(actorSession, project.id, assetId, {
+        originalDataUrl: '', // Keep existing original on Drive; only upload updated edited crop
+        editedDataUrl,
+        editParams,
+        fileName: rec.fileName || `${assetId}.jpg`,
+        naturalWidth: rec.naturalWidth || 0,
+        naturalHeight: rec.naturalHeight || 0
+      });
+      if (up && up.ok && up.editedFileId) {
+        project.artAssets[assetId].driveEditedId = up.editedFileId;
+        window.WorkshopStore.upsertProject(project, actorSession);
+      }
+      window.CloudSync.queueAndSaveProject(actorSession, project);
+    }
     return thumbDataUrl;
   }
 

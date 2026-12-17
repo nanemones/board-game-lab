@@ -12,6 +12,7 @@
   const Play = window.PlaytestEngine;
   const Art = window.ArtManager;
   const Exporter = window.PrintExporter;
+  const Cloud = window.CloudSync;
 
   const state = {
     view: 'home', // home | login | my_projects | templates | wizard | teacher
@@ -201,12 +202,26 @@
     if (!proj || isReadOnly(proj)) return;
     try {
       Store.upsertProject(proj, state.session);
-      state.saveStatus = msg || `已自動儲存 ${new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      state.saveStatus = msg || `已存本機 ${new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      if (Cloud && Cloud.isConfigured()) {
+        Cloud.queueAndSaveProject(state.session, proj);
+      }
       const el = document.getElementById('top-save-badge');
-      if (el) el.textContent = '💾 ' + state.saveStatus;
+      if (el) el.textContent = (Cloud && Cloud.isConfigured() ? '☁️ ' : '💾 ') + state.saveStatus;
     } catch (err) {
       alert(err.message);
     }
+  }
+
+  function renderCloudPillHtml() {
+    if (!Cloud) return '';
+    const st = Cloud.getStatus();
+    if (!st.configured) {
+      return `<span class="save-badge" id="top-cloud-badge" style="background:rgba(255,255,255,0.14);color:#e6f2ed;" title="尚未串接 Google 試算表，目前僅儲存於此瀏覽器">💾 本機模式</span>`;
+    }
+    const icon = st.state === 'syncing' ? '🔄' : (st.state === 'error' || st.state === 'offline' ? '⚠️' : '☁️');
+    const bg = st.state === 'error' || st.state === 'offline' ? 'rgba(255,213,128,0.28)' : 'rgba(130,235,190,0.25)';
+    return `<span class="save-badge" id="top-cloud-badge" style="background:${bg};color:#fff;" title="${esc(st.message)}">${icon} ${esc(st.message)}</span>`;
   }
 
   function renderTopbar() {
@@ -214,6 +229,7 @@
     const topEl = document.getElementById('topbar-actions');
     if (!topEl) return;
     topEl.innerHTML = `
+      ${renderCloudPillHtml()}
       ${state.view === 'wizard' ? `<span class="save-badge" id="top-save-badge">💾 ${esc(state.saveStatus)}</span>` : ''}
       <button type="button" class="btn-sm" id="nav-home">🏠 首頁</button>
       <button type="button" class="btn-sm" id="nav-templates">🎲 五種模板</button>
@@ -231,6 +247,7 @@
     if (document.getElementById('nav-logout')) {
       document.getElementById('nav-logout').onclick = () => {
         Store.setSession(null);
+        if (Cloud) Cloud.setAuthSecret(null);
         state.session = null;
         state.projectId = null;
         go('home');
@@ -344,7 +361,16 @@
   function renderLogin(root) {
     const settings = Store.loadTeacherSettings();
     const classes = settings.classes || ['生態選修A班'];
+    const cloudOn = Cloud && Cloud.isConfigured();
     root.innerHTML = `
+      ${cloudOn
+        ? `<div class="alert alert-ok" style="margin-bottom:0.9rem;font-size:0.9rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <span>☁️ <strong>已連線學校雲端資料庫</strong>：全班班別與帳號已即時同步，登入後作品會自動雲端備份！</span>
+            <button type="button" class="btn-sm" id="login-refresh-classes">🔄 重新整理班別</button>
+          </div>`
+        : `<div class="alert alert-info" style="margin-bottom:0.9rem;font-size:0.88rem;">
+            💡 <strong>目前為單機本機模式</strong>（僅顯示此瀏覽器內的班別）。若老師希望跨瀏覽器與全班 iPad 都能看到最新班別與名單，請先登入教師後台 → <strong>「☁️ 雲端同步設定」</strong> 貼上 Google Apps Script 網址即可！
+          </div>`}
       <div class="grid-2">
         <div class="panel">
           <span class="badge badge-ok">學生專用・依班別與代號登入</span>
@@ -379,7 +405,7 @@
         <div class="panel panel-tint">
           <span class="badge badge-adv">教師專用</span>
           <h2>🏫 教師管理後台登入</h2>
-          <p style="color:var(--muted);font-size:0.92rem;">可新增／管理班別、編輯學生代號與密碼、批次匯入學生名單、審核作品及合併送印。</p>
+          <p style="color:var(--muted);font-size:0.92rem;">可新增／管理班別、編輯學生代號與密碼、設定雲端同步、審核作品及合併送印。</p>
           <div style="margin-bottom:0.8rem;">
             <label><strong>教師切換碼：</strong></label>
             <input type="password" id="teacher-pin" placeholder="請輸入教師密碼" autocapitalize="off" autocomplete="off">
@@ -388,27 +414,36 @@
         </div>
       </div>`;
 
+    const refBtn = document.getElementById('login-refresh-classes');
+    if (refBtn && Cloud) {
+      refBtn.onclick = async () => {
+        refBtn.disabled = true;
+        refBtn.textContent = '⏳ 同步中...';
+        await Cloud.bootstrapPublic();
+        renderLogin(root);
+      };
+    }
+
     const clsSel = document.getElementById('login-class');
     const codeInp = document.getElementById('login-code');
     const pinInp = document.getElementById('login-pin');
     const previewEl = document.getElementById('login-name-preview');
     const dl = document.getElementById('login-code-list');
+    let lookupTimer = null;
+    let lookupSeq = 0;
 
     function refreshCodeSuggestions() {
+      // In cloud mode we intentionally do not expose the full class roster in datalist to protect student privacy
+      if (cloudOn) {
+        dl.innerHTML = '';
+        return;
+      }
       const cls = clsSel.value;
       const list = settings.roster.filter(r => cls === 'ALL' || r.className === cls);
       dl.innerHTML = list.map(r => `<option value="${esc(r.code)}">${esc(r.code)} — ${esc(r.displayName)}</option>`).join('');
     }
 
-    function updateNamePreview() {
-      const code = codeInp.value.trim();
-      const cls = clsSel.value;
-      if (!code) {
-        previewEl.className = 'alert alert-info';
-        previewEl.innerHTML = '💡 請在上方輸入你的學生代號，輸入正確後這裡會顯示你的名字喔！';
-        return;
-      }
-      const match = Store.findStudentByCode(code, cls);
+    function renderLookupMatch(code, cls, match) {
       if (!match) {
         previewEl.className = 'alert alert-warn';
         previewEl.innerHTML = `🔎 在「${esc(cls === 'ALL' ? '全部班別' : cls)}」找不到代號 <strong>${esc(code)}</strong>，請檢查班別或代號有沒有打錯！`;
@@ -421,30 +456,82 @@
       }
     }
 
+    function updateNamePreview() {
+      const code = codeInp.value.trim();
+      const cls = clsSel.value;
+      if (lookupTimer) clearTimeout(lookupTimer);
+      if (!code) {
+        previewEl.className = 'alert alert-info';
+        previewEl.innerHTML = '💡 請在上方輸入你的學生代號，輸入正確後這裡會顯示你的名字喔！';
+        return;
+      }
+      if (!cloudOn) {
+        renderLookupMatch(code, cls, Store.findStudentByCode(code, cls));
+        return;
+      }
+      const mySeq = ++lookupSeq;
+      previewEl.className = 'alert alert-info';
+      previewEl.innerHTML = `⏳ 正在雲端查詢代號 <strong>${esc(code)}</strong>...`;
+      lookupTimer = setTimeout(async () => {
+        const res = await Cloud.lookupStudent(cls, code);
+        if (mySeq !== lookupSeq) return;
+        renderLookupMatch(code, cls, res && res.found ? res.match : null);
+      }, 280);
+    }
+
     refreshCodeSuggestions();
     clsSel.onchange = () => { refreshCodeSuggestions(); updateNamePreview(); };
     codeInp.oninput = updateNamePreview;
 
-    const doStudentLogin = () => {
+    const studentLoginBtn = document.getElementById('btn-student-login');
+    const doStudentLogin = async () => {
       const cls = clsSel.value;
       const code = codeInp.value.trim();
       const pin = pinInp.value.trim();
       if (!code || !pin) { alert('請先輸入學生代號與登入密碼！'); return; }
-      const sess = Store.loginStudent(code, pin, cls);
-      if (!sess) { alert('班別、代號或登入密碼不正確，請確認後再試一次！'); return; }
-      state.session = sess;
-      go('my_projects');
+      studentLoginBtn.disabled = true;
+      studentLoginBtn.textContent = cloudOn ? '⏳ 正在驗證並載入雲端作品...' : '⏳ 登入中...';
+      try {
+        const res = Cloud ? await Cloud.studentLogin(cls, code, pin) : (() => {
+          const s = Store.loginStudent(code, pin, cls);
+          return s ? { ok: true, session: s } : { ok: false, error: '班別、代號或登入密碼不正確！' };
+        })();
+        if (!res.ok) {
+          alert(res.error || '班別、代號或登入密碼不正確，請確認後再試一次！');
+          return;
+        }
+        state.session = res.session;
+        go('my_projects');
+      } finally {
+        studentLoginBtn.disabled = false;
+        studentLoginBtn.textContent = '🚀 登入我的設計空間';
+      }
     };
-    document.getElementById('btn-student-login').onclick = doStudentLogin;
+    studentLoginBtn.onclick = doStudentLogin;
     pinInp.onkeydown = e => { if (e.key === 'Enter') doStudentLogin(); };
 
-    const doTeacherLogin = () => {
-      const sess = Store.loginTeacher(document.getElementById('teacher-pin').value);
-      if (!sess) { alert('教師切換碼不正確！'); return; }
-      state.session = sess;
-      go('teacher');
+    const teacherLoginBtn = document.getElementById('btn-teacher-login');
+    const doTeacherLogin = async () => {
+      const tpin = document.getElementById('teacher-pin').value;
+      teacherLoginBtn.disabled = true;
+      teacherLoginBtn.textContent = cloudOn ? '⏳ 正在驗證並載入全班雲端資料...' : '⏳ 登入中...';
+      try {
+        const res = Cloud ? await Cloud.teacherLogin(tpin) : (() => {
+          const s = Store.loginTeacher(tpin);
+          return s ? { ok: true, session: s } : { ok: false, error: '教師切換碼不正確！' };
+        })();
+        if (!res.ok) {
+          alert(res.error || '教師切換碼不正確！');
+          return;
+        }
+        state.session = res.session;
+        go('teacher');
+      } finally {
+        teacherLoginBtn.disabled = false;
+        teacherLoginBtn.textContent = '🔑 進入教師管理後台';
+      }
     };
-    document.getElementById('btn-teacher-login').onclick = doTeacherLogin;
+    teacherLoginBtn.onclick = doTeacherLogin;
     document.getElementById('teacher-pin').onkeydown = e => { if (e.key === 'Enter') doTeacherLogin(); };
   }
 
@@ -503,6 +590,7 @@
       const enabledTpl = DATA.templates.find(t => settings.enabledTemplates[t.id] !== false) || DATA.templates[0];
       const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, enabledTpl.id, state.session.className);
       Store.upsertProject(proj, state.session);
+      if (Cloud && Cloud.isConfigured()) Cloud.queueAndSaveProject(state.session, proj);
       go('wizard', { projectId: proj.id, step: 1 });
     };
     document.getElementById('btn-new-project').onclick = startNew;
@@ -535,6 +623,7 @@
       btn.onclick = () => {
         if (!confirm('確定要刪除這份草稿作品嗎？建議先點「備份 JSON」。')) return;
         Store.deleteProject(btn.dataset.delProj, state.session);
+        if (Cloud && Cloud.isConfigured()) Cloud.deleteProject(state.session, btn.dataset.delProj);
         render();
       };
     });
@@ -1702,5 +1791,24 @@
   }
 
   document.getElementById('brand-home').onclick = () => go('home');
+  if (Cloud) {
+    Cloud.absorbUrlParam();
+    Cloud.onStatusChange(() => {
+      const el = document.getElementById('top-cloud-badge');
+      if (el) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = renderCloudPillHtml();
+        if (tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
+      }
+    });
+  }
   render();
+  if (Cloud && Cloud.isConfigured()) {
+    Cloud.bootstrapPublic().then(res => {
+      if (res && res.ok && (state.view === 'login' || state.view === 'home')) {
+        render();
+      }
+      Cloud.flushPendingQueue();
+    });
+  }
 })();

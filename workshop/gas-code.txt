@@ -1,0 +1,656 @@
+/**
+ * ============================================================================
+ * 115冬生態好好玩｜桌遊出版計劃 — Google 試算表＋雲端硬碟同步後端 (Apps Script)
+ * ============================================================================
+ * 使用方式：
+ * 1. 在您的 Google 雲端硬碟建立一份新的「Google 試算表」（例：115冬生態桌遊雲端資料庫）。
+ * 2. 點選試算表上方選單「擴充功能」→「Apps Script」。
+ * 3. 將編輯器原本的程式碼全部清空，完整貼上這份程式碼並按「儲存」。
+ * 4. 點選右上角「部署」→「新增部署作業」→ 齒輪選擇「網頁應用程式」：
+ *    - 執行身分：我（您的 Google 帳號）
+ *    - 誰可以存取：所有人（系統內部會驗證教師密碼與學生密碼，不會外洩名單與作品）
+ * 5. 按「部署」並完成 Google 授權，複製產生的「網頁應用程式網址」（結尾為 /exec）。
+ * 6. 貼回桌遊工坊「教師後台 → ☁️ 雲端同步設定」即可全班跨瀏覽器／iPad 同步！
+ */
+
+const SHEET_CONFIG = 'Config';
+const SHEET_ROSTER = 'Roster';
+const SHEET_PROJECTS = 'Projects';
+const SHEET_ART = 'ArtIndex';
+const DRIVE_FOLDER_NAME = '115冬生態好好玩_桌遊出版計劃_手繪原稿與資料';
+const MAX_CELL_CHARS = 45000;
+
+function doGet(e) {
+  try {
+    const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'ping';
+    if (action === 'ping') return jsonOut(handlePing());
+    if (action === 'getPublicBootstrap') return jsonOut(handleGetPublicBootstrap());
+    return jsonOut({ ok: false, error: '未知的 GET 指令：' + action });
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+function doPost(e) {
+  try {
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(raw);
+    const action = String(body.action || '');
+
+    // Read-only actions (no script lock needed)
+    if (action === 'ping') return jsonOut(handlePing());
+    if (action === 'getPublicBootstrap') return jsonOut(handleGetPublicBootstrap());
+    if (action === 'lookupStudent') return jsonOut(handleLookupStudent(body));
+    if (action === 'studentLogin') return jsonOut(handleStudentLogin(body));
+    if (action === 'teacherLoadAll') return jsonOut(handleTeacherLoadAll(body));
+    if (action === 'getArt') return jsonOut(handleGetArt(body));
+
+    // Write actions protected with ScriptLock so 14 students saving concurrently never collide
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(15000)) {
+      return jsonOut({ ok: false, error: '目前同時存檔人數較多，請稍候 2 秒再試一次。' });
+    }
+    try {
+      if (action === 'saveStudentProject') return jsonOut(handleSaveStudentProject(body));
+      if (action === 'deleteStudentProject') return jsonOut(handleDeleteStudentProject(body));
+      if (action === 'uploadArt') return jsonOut(handleUploadArt(body));
+      if (action === 'teacherSaveSettings') return jsonOut(handleTeacherSaveSettings(body));
+      if (action === 'teacherSaveProject') return jsonOut(handleTeacherSaveProject(body));
+      if (action === 'teacherDeleteProject') return jsonOut(handleTeacherDeleteProject(body));
+      return jsonOut({ ok: false, error: '未知的 POST 指令：' + action });
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+function jsonOut(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// ============================================================================
+// Sheet & Drive Initialization Helpers
+// ============================================================================
+
+function getSS() {
+  return SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function ensureSheet(name, headers) {
+  const ss = getSS();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    if (headers && headers.length) {
+      sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#e6f2ed');
+      sh.setFrozenRows(1);
+    }
+  } else if (sh.getLastRow() === 0 && headers && headers.length) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#e6f2ed');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ensureAllSheets() {
+  ensureSheet(SHEET_CONFIG, ['key', 'valueJson', 'updatedAt']);
+  ensureSheet(SHEET_ROSTER, ['班別', '學生代號', '學生姓名', '登入密碼']);
+  ensureSheet(SHEET_PROJECTS, ['projectId', '班別', '學生代號', '設計者', '桌遊名稱', '模板', '版本', '狀態', 'updatedAt', 'jsonPayload']);
+  ensureSheet(SHEET_ART, ['projectId', 'assetId', 'fileName', 'originalFileId', 'editedFileId', 'editParamsJson', 'naturalWidth', 'naturalHeight', 'updatedAt']);
+}
+
+function readConfigMap() {
+  const sh = ensureSheet(SHEET_CONFIG, ['key', 'valueJson', 'updatedAt']);
+  const lastRow = sh.getLastRow();
+  const map = {};
+  if (lastRow <= 1) return map;
+  const rows = sh.getRange(2, 1, lastRow - 1, 2).getValues();
+  rows.forEach(function (r) {
+    const k = String(r[0] || '').trim();
+    if (!k) return;
+    try {
+      map[k] = JSON.parse(String(r[1] || 'null'));
+    } catch (_) {
+      map[k] = r[1];
+    }
+  });
+  return map;
+}
+
+function writeConfigKey(key, value) {
+  const sh = ensureSheet(SHEET_CONFIG, ['key', 'valueJson', 'updatedAt']);
+  const lastRow = sh.getLastRow();
+  const valStr = JSON.stringify(value);
+  const ts = new Date().toISOString();
+  if (lastRow > 1) {
+    const keys = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i][0] || '').trim() === key) {
+        sh.getRange(i + 2, 2, 1, 2).setValues([[valStr, ts]]);
+        return;
+      }
+    }
+  }
+  sh.appendRow([key, valStr, ts]);
+}
+
+function readRoster() {
+  const sh = ensureSheet(SHEET_ROSTER, ['班別', '學生代號', '學生姓名', '登入密碼']);
+  const lastRow = sh.getLastRow();
+  if (lastRow <= 1) return [];
+  const rows = sh.getRange(2, 1, lastRow - 1, 4).getDisplayValues();
+  const list = [];
+  rows.forEach(function (r) {
+    const className = String(r[0] || '').trim();
+    const code = String(r[1] || '').trim();
+    const displayName = String(r[2] || '').trim();
+    const pin = String(r[3] || '').trim();
+    if (!code && !displayName) return;
+    list.push({
+      className: className || '生態選修A班',
+      code: code,
+      displayName: displayName || code,
+      pin: pin
+    });
+  });
+  return list;
+}
+
+function writeRoster(roster) {
+  const sh = ensureSheet(SHEET_ROSTER, ['班別', '學生代號', '學生姓名', '登入密碼']);
+  const lastRow = sh.getLastRow();
+  if (lastRow > 1) {
+    sh.getRange(2, 1, lastRow - 1, 4).clearContent();
+  }
+  if (!roster || !roster.length) return;
+  const rows = roster.map(function (r) {
+    return [
+      String(r.className || '生態選修A班').trim(),
+      String(r.code || '').trim(),
+      String(r.displayName || '').trim(),
+      String(r.pin || '').trim()
+    ];
+  });
+  // Set plain-text format so leading zeros like "01" or "0123" are never stripped by Sheets!
+  const range = sh.getRange(2, 1, rows.length, 4);
+  range.setNumberFormat('@');
+  range.setValues(rows);
+}
+
+function getMergedClasses(cfg, roster) {
+  const set = [];
+  const add = function (c) {
+    const s = String(c || '').trim();
+    if (s && set.indexOf(s) < 0) set.push(s);
+  };
+  if (Array.isArray(cfg.classes)) cfg.classes.forEach(add);
+  (roster || []).forEach(function (r) { add(r.className); });
+  return set;
+}
+
+function getOrCreateRootDriveFolder() {
+  const cfg = readConfigMap();
+  if (cfg.driveFolderId) {
+    try {
+      return DriveApp.getFolderById(cfg.driveFolderId);
+    } catch (_) {
+      // Folder may have been deleted; recreate below
+    }
+  }
+  const it = DriveApp.getFoldersByName(DRIVE_FOLDER_NAME);
+  const folder = it.hasNext() ? it.next() : DriveApp.createFolder(DRIVE_FOLDER_NAME);
+  writeConfigKey('driveFolderId', folder.getId());
+  return folder;
+}
+
+function readAllProjectsRaw() {
+  const sh = ensureSheet(SHEET_PROJECTS, ['projectId', '班別', '學生代號', '設計者', '桌遊名稱', '模板', '版本', '狀態', 'updatedAt', 'jsonPayload']);
+  const lastRow = sh.getLastRow();
+  if (lastRow <= 1) return [];
+  const rows = sh.getRange(2, 1, lastRow - 1, 10).getValues();
+  const list = [];
+  rows.forEach(function (r) {
+    const pid = String(r[0] || '').trim();
+    const raw = String(r[9] || '').trim();
+    if (!pid || !raw) return;
+    try {
+      let jsonText = raw;
+      if (raw.indexOf('DRIVE_JSON:') === 0) {
+        const fid = raw.substring('DRIVE_JSON:'.length).trim();
+        jsonText = DriveApp.getFileById(fid).getBlob().getDataAsString('UTF-8');
+      }
+      const proj = JSON.parse(jsonText);
+      if (proj && proj.id) list.push(proj);
+    } catch (_) {
+      // Skip malformed row
+    }
+  });
+  return list;
+}
+
+function upsertProjectRow(project) {
+  const sh = ensureSheet(SHEET_PROJECTS, ['projectId', '班別', '學生代號', '設計者', '桌遊名稱', '模板', '版本', '狀態', 'updatedAt', 'jsonPayload']);
+  const ts = project.updatedAt || new Date().toISOString();
+  project.updatedAt = ts;
+
+  let payload = JSON.stringify(project);
+  if (payload.length > MAX_CELL_CHARS) {
+    const folder = getOrCreateRootDriveFolder();
+    const fname = 'project_' + String(project.id).replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
+    const existing = folder.getFilesByName(fname);
+    let file;
+    if (existing.hasNext()) {
+      file = existing.next();
+      file.setContent(payload);
+    } else {
+      file = folder.createFile(fname, payload, MimeType.PLAIN_TEXT);
+    }
+    payload = 'DRIVE_JSON:' + file.getId();
+  }
+
+  const rowVals = [
+    String(project.id),
+    String(project.className || ''),
+    String(project.studentCode || ''),
+    String(project.designerName || ''),
+    String((project.world && project.world.gameName) ? project.world.gameName : '未命名'),
+    String(project.templateId || ''),
+    String(project.version || 'V1'),
+    String(project.status || 'draft'),
+    ts,
+    payload
+  ];
+
+  const lastRow = sh.getLastRow();
+  if (lastRow > 1) {
+    const ids = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || '') === String(project.id)) {
+        const rng = sh.getRange(i + 2, 1, 1, 10);
+        rng.setNumberFormat('@');
+        rng.setValues([rowVals]);
+        return ts;
+      }
+    }
+  }
+  const nextRow = lastRow + 1;
+  const rng = sh.getRange(nextRow, 1, 1, 10);
+  rng.setNumberFormat('@');
+  rng.setValues([rowVals]);
+  return ts;
+}
+
+function deleteProjectRow(projectId) {
+  const sh = ensureSheet(SHEET_PROJECTS, ['projectId', '班別', '學生代號', '設計者', '桌遊名稱', '模板', '版本', '狀態', 'updatedAt', 'jsonPayload']);
+  const lastRow = sh.getLastRow();
+  if (lastRow <= 1) return false;
+  const ids = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (String(ids[i][0] || '') === String(projectId)) {
+      sh.deleteRow(i + 2);
+      return true;
+    }
+  }
+  return false;
+}
+
+// ============================================================================
+// Authentication Helpers
+// ============================================================================
+
+function verifyTeacherPin(inputPin) {
+  const cfg = readConfigMap();
+  const stored = (cfg.teacherPin && String(cfg.teacherPin).trim()) ? String(cfg.teacherPin).trim() : 'admin';
+  return String(inputPin || '').trim().toLowerCase() === stored.toLowerCase();
+}
+
+function authenticateStudent(className, code, pin) {
+  const roster = readRoster();
+  const cNorm = String(code || '').trim().toUpperCase();
+  const pNorm = String(pin || '').trim();
+  const clsNorm = String(className || '').trim();
+  if (!cNorm || !pNorm) return null;
+  for (let i = 0; i < roster.length; i++) {
+    const r = roster[i];
+    const codeOk = String(r.code || '').trim().toUpperCase() === cNorm;
+    const pinOk = String(r.pin || '').trim() === pNorm;
+    const clsOk = (!clsNorm || clsNorm === 'ALL') ? true : (String(r.className || '').trim() === clsNorm);
+    if (codeOk && pinOk && clsOk) return r;
+  }
+  return null;
+}
+
+// ============================================================================
+// Endpoint Handlers
+// ============================================================================
+
+function handlePing() {
+  ensureAllSheets();
+  const cfg = readConfigMap();
+  const roster = readRoster();
+  const classes = getMergedClasses(cfg, roster);
+  const shP = getSS().getSheetByName(SHEET_PROJECTS);
+  const projectsCount = shP && shP.getLastRow() > 1 ? shP.getLastRow() - 1 : 0;
+  return {
+    ok: true,
+    service: 'eco-boardgame-workshop-gas',
+    version: '1.0',
+    spreadsheetName: getSS().getName(),
+    classesCount: classes.length,
+    rosterCount: roster.length,
+    projectsCount: projectsCount,
+    isEmptyCloud: (classes.length === 0 && roster.length === 0 && !cfg.teacherPin)
+  };
+}
+
+function handleGetPublicBootstrap() {
+  ensureAllSheets();
+  const cfg = readConfigMap();
+  const roster = readRoster();
+  const classes = getMergedClasses(cfg, roster);
+  return {
+    ok: true,
+    isEmptyCloud: (classes.length === 0 && roster.length === 0 && !cfg.teacherPin),
+    publicConfig: {
+      classes: classes,
+      enabledTemplates: cfg.enabledTemplates || null,
+      allowAdvancedOptions: typeof cfg.allowAdvancedOptions === 'boolean' ? cfg.allowAdvancedOptions : null,
+      allowCustomRules: typeof cfg.allowCustomRules === 'boolean' ? cfg.allowCustomRules : null,
+      deadline: cfg.deadline || null,
+      studentTargetBudget: cfg.studentTargetBudget || null,
+      classSize: roster.length || cfg.classSize || null,
+      unitPrices: cfg.unitPrices || null,
+      printSpecs: cfg.printSpecs || null
+    }
+  };
+}
+
+function handleLookupStudent(body) {
+  const roster = readRoster();
+  const code = String(body.code || '').trim().toUpperCase();
+  const cls = String(body.className || '').trim();
+  if (!code) return { ok: true, found: false };
+  const matches = roster.filter(function (r) {
+    const codeOk = String(r.code || '').trim().toUpperCase() === code;
+    if (!codeOk) return false;
+    if (cls && cls !== 'ALL') return String(r.className || '').trim() === cls;
+    return true;
+  });
+  if (matches.length === 1) {
+    return {
+      ok: true,
+      found: true,
+      match: { className: matches[0].className, code: matches[0].code, displayName: matches[0].displayName }
+    };
+  }
+  if (matches.length > 1) {
+    return {
+      ok: true,
+      found: true,
+      match: {
+        ambiguous: true,
+        matches: matches.map(function (m) {
+          return { className: m.className, code: m.code, displayName: m.displayName };
+        })
+      }
+    };
+  }
+  return { ok: true, found: false };
+}
+
+function handleStudentLogin(body) {
+  const st = authenticateStudent(body.className, body.code, body.pin);
+  if (!st) {
+    return { ok: false, error: '班別、學生代號或登入密碼不正確，請確認後再試一次！' };
+  }
+  const all = readAllProjectsRaw();
+  const mine = all.filter(function (p) {
+    if (p.isDemo) return false;
+    const sameCode = String(p.studentCode || '').trim().toUpperCase() === String(st.code || '').trim().toUpperCase();
+    const sameCls = !p.className || String(p.className).trim() === String(st.className).trim();
+    return sameCode && sameCls;
+  });
+  const boot = handleGetPublicBootstrap();
+  return {
+    ok: true,
+    session: {
+      role: 'student',
+      className: st.className,
+      studentCode: st.code,
+      displayName: st.displayName,
+      loginAt: new Date().toISOString()
+    },
+    projects: mine,
+    publicConfig: boot.publicConfig
+  };
+}
+
+function handleSaveStudentProject(body) {
+  const st = authenticateStudent(body.className, body.code, body.pin);
+  if (!st) return { ok: false, error: '學生登入驗證失敗，請重新登入後再存檔。' };
+  const proj = body.project;
+  if (!proj || !proj.id || proj.isDemo) return { ok: false, error: '無效的作品資料。' };
+  if (String(proj.studentCode || '').trim().toUpperCase() !== String(st.code || '').trim().toUpperCase()) {
+    return { ok: false, error: '權限不足：學生只能儲存自己的作品。' };
+  }
+  proj.className = st.className;
+  proj.studentCode = st.code;
+  proj.designerName = st.displayName;
+  const ts = upsertProjectRow(proj);
+  return { ok: true, updatedAt: ts };
+}
+
+function handleDeleteStudentProject(body) {
+  const st = authenticateStudent(body.className, body.code, body.pin);
+  if (!st) return { ok: false, error: '學生登入驗證失敗。' };
+  const all = readAllProjectsRaw();
+  const target = all.find(function (p) { return p.id === body.projectId; });
+  if (!target) return { ok: true, deleted: false };
+  if (String(target.studentCode || '').trim().toUpperCase() !== String(st.code || '').trim().toUpperCase()) {
+    return { ok: false, error: '權限不足：只能刪除自己的作品。' };
+  }
+  deleteProjectRow(body.projectId);
+  return { ok: true, deleted: true };
+}
+
+function handleTeacherLoadAll(body) {
+  ensureAllSheets();
+  if (!verifyTeacherPin(body.teacherPin)) {
+    return { ok: false, error: '教師切換碼不正確！' };
+  }
+  const cfg = readConfigMap();
+  const roster = readRoster();
+  const classes = getMergedClasses(cfg, roster);
+  const projects = readAllProjectsRaw();
+  const isEmptyCloud = (classes.length === 0 && roster.length === 0 && !cfg.teacherPin);
+  const settings = isEmptyCloud ? null : {
+    teacherPin: cfg.teacherPin || 'admin',
+    classes: classes,
+    roster: roster,
+    enabledTemplates: cfg.enabledTemplates || { A: true, B: true, C: true, D: true, E: true },
+    allowAdvancedOptions: typeof cfg.allowAdvancedOptions === 'boolean' ? cfg.allowAdvancedOptions : true,
+    allowCustomRules: typeof cfg.allowCustomRules === 'boolean' ? cfg.allowCustomRules : true,
+    deadline: cfg.deadline || '2027-01-15',
+    studentTargetBudget: cfg.studentTargetBudget || 300,
+    classSize: roster.length || cfg.classSize || 14,
+    unitPrices: cfg.unitPrices || null,
+    printSpecs: cfg.printSpecs || null
+  };
+  return { ok: true, isEmptyCloud: isEmptyCloud, settings: settings, projects: projects };
+}
+
+function handleTeacherSaveSettings(body) {
+  ensureAllSheets();
+  if (!verifyTeacherPin(body.teacherPin)) {
+    return { ok: false, error: '教師切換碼驗證失敗！' };
+  }
+  const s = body.settings || {};
+  const roster = Array.isArray(s.roster) ? s.roster : [];
+  const classes = Array.isArray(s.classes) ? s.classes.slice() : [];
+  roster.forEach(function (r) {
+    const c = String(r.className || '').trim();
+    if (c && classes.indexOf(c) < 0) classes.push(c);
+  });
+
+  writeConfigKey('teacherPin', String(s.teacherPin || 'admin').trim() || 'admin');
+  writeConfigKey('classes', classes);
+  if (s.enabledTemplates) writeConfigKey('enabledTemplates', s.enabledTemplates);
+  if (typeof s.allowAdvancedOptions === 'boolean') writeConfigKey('allowAdvancedOptions', s.allowAdvancedOptions);
+  if (typeof s.allowCustomRules === 'boolean') writeConfigKey('allowCustomRules', s.allowCustomRules);
+  if (s.deadline) writeConfigKey('deadline', s.deadline);
+  if (s.studentTargetBudget) writeConfigKey('studentTargetBudget', Number(s.studentTargetBudget));
+  writeConfigKey('classSize', roster.length || Number(s.classSize || 14));
+  if (s.unitPrices) writeConfigKey('unitPrices', s.unitPrices);
+  if (s.printSpecs) writeConfigKey('printSpecs', s.printSpecs);
+  writeRoster(roster);
+
+  return { ok: true, classesCount: classes.length, rosterCount: roster.length, updatedAt: new Date().toISOString() };
+}
+
+function handleTeacherSaveProject(body) {
+  if (!verifyTeacherPin(body.teacherPin)) {
+    return { ok: false, error: '教師切換碼驗證失敗！' };
+  }
+  if (!body.project || !body.project.id) return { ok: false, error: '缺少作品資料。' };
+  const ts = upsertProjectRow(body.project);
+  return { ok: true, updatedAt: ts };
+}
+
+function handleTeacherDeleteProject(body) {
+  if (!verifyTeacherPin(body.teacherPin)) {
+    return { ok: false, error: '教師切換碼驗證失敗！' };
+  }
+  deleteProjectRow(body.projectId);
+  return { ok: true };
+}
+
+// ============================================================================
+// Student Hand-Drawn Artwork Storage on Teacher's Google Drive
+// ============================================================================
+
+function verifyArtAuth(body) {
+  const auth = body.auth || {};
+  if (auth.role === 'teacher') {
+    return verifyTeacherPin(auth.teacherPin) ? { role: 'teacher' } : null;
+  }
+  const st = authenticateStudent(auth.className, auth.code, auth.pin);
+  if (!st) return null;
+  return { role: 'student', student: st };
+}
+
+function saveDataUrlToDrive(folder, fileName, dataUrl) {
+  const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+  if (!m) throw new Error('圖片資料格式錯誤');
+  const mime = m[1];
+  const bytes = Utilities.base64Decode(m[2]);
+  const blob = Utilities.newBlob(bytes, mime, fileName);
+  const existing = folder.getFilesByName(fileName);
+  while (existing.hasNext()) {
+    existing.next().setTrashed(true);
+  }
+  return folder.createFile(blob).getId();
+}
+
+function readDriveFileAsDataUrl(fileId) {
+  if (!fileId) return '';
+  const file = DriveApp.getFileById(fileId);
+  const blob = file.getBlob();
+  const mime = blob.getContentType() || 'image/jpeg';
+  const b64 = Utilities.base64Encode(blob.getBytes());
+  return 'data:' + mime + ';base64,' + b64;
+}
+
+function handleUploadArt(body) {
+  const who = verifyArtAuth(body);
+  if (!who) return { ok: false, error: '上傳圖片權限驗證失敗，請重新登入。' };
+
+  const projectId = String(body.projectId || '').trim();
+  const assetId = String(body.assetId || '').trim();
+  if (!projectId || !assetId) return { ok: false, error: '缺少作品或素材編號。' };
+
+  // Verify student owns this project
+  if (who.role === 'student') {
+    const all = readAllProjectsRaw();
+    const proj = all.find(function (p) { return p.id === projectId; });
+    if (proj && String(proj.studentCode || '').toUpperCase() !== String(who.student.code || '').toUpperCase()) {
+      return { ok: false, error: '權限不足：不能上傳圖片到其他同學的作品。' };
+    }
+  }
+
+  const rootFolder = getOrCreateRootDriveFolder();
+  const subName = String(projectId).replace(/[^a-zA-Z0-9_\u4e00-\u9fff-]/g, '_');
+  const subIt = rootFolder.getFoldersByName(subName);
+  const projFolder = subIt.hasNext() ? subIt.next() : rootFolder.createFolder(subName);
+
+  const safeAsset = assetId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const origId = body.originalDataUrl ? saveDataUrlToDrive(projFolder, safeAsset + '_original.jpg', body.originalDataUrl) : '';
+  const editId = body.editedDataUrl ? saveDataUrlToDrive(projFolder, safeAsset + '_edited.jpg', body.editedDataUrl) : origId;
+
+  const sh = ensureSheet(SHEET_ART, ['projectId', 'assetId', 'fileName', 'originalFileId', 'editedFileId', 'editParamsJson', 'naturalWidth', 'naturalHeight', 'updatedAt']);
+  const ts = new Date().toISOString();
+  const rowVals = [
+    projectId,
+    assetId,
+    String(body.fileName || (safeAsset + '.jpg')),
+    origId,
+    editId,
+    JSON.stringify(body.editParams || {}),
+    Number(body.naturalWidth || 0),
+    Number(body.naturalHeight || 0),
+    ts
+  ];
+
+  const lastRow = sh.getLastRow();
+  let updated = false;
+  if (lastRow > 1) {
+    const keys = sh.getRange(2, 1, lastRow - 1, 2).getValues();
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i][0]) === projectId && String(keys[i][1]) === assetId) {
+        // Keep previous originalFileId if only editing crop params
+        if (!origId) rowVals[3] = String(sh.getRange(i + 2, 4).getValue() || '');
+        sh.getRange(i + 2, 1, 1, 9).setValues([rowVals]);
+        updated = true;
+        break;
+      }
+    }
+  }
+  if (!updated) sh.appendRow(rowVals);
+
+  return { ok: true, originalFileId: rowVals[3], editedFileId: rowVals[4], updatedAt: ts };
+}
+
+function handleGetArt(body) {
+  const who = verifyArtAuth(body);
+  if (!who) return { ok: false, error: '讀取圖片權限驗證失敗。' };
+  const projectId = String(body.projectId || '').trim();
+  const assetId = String(body.assetId || '').trim();
+  const sh = ensureSheet(SHEET_ART, ['projectId', 'assetId', 'fileName', 'originalFileId', 'editedFileId', 'editParamsJson', 'naturalWidth', 'naturalHeight', 'updatedAt']);
+  const lastRow = sh.getLastRow();
+  if (lastRow <= 1) return { ok: false, error: '雲端找不到此素材原稿。' };
+  const rows = sh.getRange(2, 1, lastRow - 1, 9).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === projectId && String(rows[i][1]) === assetId) {
+      let editParams = {};
+      try { editParams = JSON.parse(String(rows[i][5] || '{}')); } catch (_) {}
+      const origId = String(rows[i][3] || '');
+      const editId = String(rows[i][4] || '');
+      return {
+        ok: true,
+        fileName: String(rows[i][2] || ''),
+        originalDataUrl: origId ? readDriveFileAsDataUrl(origId) : '',
+        editedDataUrl: editId ? readDriveFileAsDataUrl(editId) : '',
+        editParams: editParams,
+        naturalWidth: Number(rows[i][6] || 0),
+        naturalHeight: Number(rows[i][7] || 0),
+        updatedAt: String(rows[i][8] || '')
+      };
+    }
+  }
+  return { ok: false, error: '雲端找不到此素材原稿。' };
+}
