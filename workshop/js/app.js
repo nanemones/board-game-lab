@@ -1804,11 +1804,18 @@
   }
   render();
   if (Cloud && Cloud.isConfigured()) {
-    Cloud.bootstrapPublic().then(res => {
-      if (res && res.ok && (state.view === 'login' || state.view === 'home')) {
-        render();
-      }
-      Cloud.flushPendingQueue();
-    });
+    if (state.session && state.session.role === 'teacher') {
+      const tpin = Store.loadTeacherSettings().teacherPin || 'admin';
+      Cloud.teacherLoadAll(tpin).then(res => {
+        if (res && res.ok) render();
+      });
+    } else {
+      Cloud.bootstrapPublic().then(res => {
+        if (res && res.ok && (state.view === 'login' || state.view === 'home')) {
+          render();
+        }
+        Cloud.flushPendingQueue();
+      });
+    }
   }
 })();

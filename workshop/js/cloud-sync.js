@@ -7,8 +7,8 @@
  * - 個資保護：公開載入僅回傳班別清單與課程設定，學生姓名／密碼與作品皆於 Apps Script 端驗證後才回傳
  */
 (function () {
-  // 若老師完成 Apps Script 部署並提供 /exec 網址，可填入此處讓全班 iPad 免任何設定自動連線：
-  const DEFAULT_CLOUD_URL = '';
+  // 已自動串接老師的 Google 試算表雲端資料庫，全班 iPad 與任何瀏覽器打開即自動同步：
+  const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbwjqLkQRViVmnHiiSlYjQlUiFnIYy1iD4r_zB1jRBBgCxpjbsrOor8jI6Ylz9TFN5hE/exec';
   const LS_CLOUD_URL = 'eco_bgw_cloud_url_v1';
   const LS_PENDING = 'eco_bgw_cloud_pending_v1';
   const SS_AUTH_SECRET = 'eco_bgw_auth_secret_v1';
@@ -48,7 +48,9 @@
 
   function getEndpoint() {
     try {
-      const saved = normalizeUrl(localStorage.getItem(LS_CLOUD_URL));
+      const raw = localStorage.getItem(LS_CLOUD_URL);
+      if (raw === 'DISABLED') return '';
+      const saved = normalizeUrl(raw);
       if (saved) return saved;
     } catch (_) {}
     try {
@@ -62,7 +64,7 @@
   function setEndpoint(rawUrl) {
     const raw = String(rawUrl || '').trim();
     if (!raw) {
-      localStorage.removeItem(LS_CLOUD_URL);
+      localStorage.setItem(LS_CLOUD_URL, 'DISABLED');
       if (window.WorkshopStore) {
         const s = window.WorkshopStore.loadTeacherSettings();
         s.cloudSyncEndpoint = '';
