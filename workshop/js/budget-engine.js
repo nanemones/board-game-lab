@@ -87,21 +87,31 @@
     };
   }
 
-  function summarizeClass(projects, settings) {
+  function summarizeClass(projects, settings, classFilter) {
     const cfg = settings || window.WorkshopStore.loadTeacherSettings();
     const studentProjects = projects.filter(p => !p.isDemo);
-    const list = studentProjects.length > 0 ? studentProjects : projects;
+    let list = studentProjects.length > 0 ? studentProjects : projects;
+    const isUsingDemoFallback = studentProjects.length === 0;
+    if (classFilter && classFilter !== 'ALL') {
+      if (classFilter === 'DEMO') list = projects.filter(p => p.isDemo);
+      else list = studentProjects.filter(p => (p.className || '生態選修A班') === classFilter);
+    }
+
     const stats = {
       count: list.length,
-      isUsingDemoFallback: studentProjects.length === 0,
+      isUsingDemoFallback: isUsingDemoFallback && (!classFilter || classFilter === 'ALL'),
       byTemplate: { A: 0, B: 0, C: 0, D: 0, E: 0 },
       totalCards: 0,
       boardsA3: 0,
       boardsA4: 0,
+      totalPieces: 0,
+      tokenSheetsA4: 0,
       totalDice: 0,
       totalMeeples: 0,
       totalCubes: 0,
       totalBoxes: list.length,
+      totalCovers: list.length,
+      totalRulebooks: list.length,
       totalCost: 0,
       classBudgetLimit: Number(cfg.studentTargetBudget || 300) * Number(cfg.classSize || 14),
       approvedCount: 0,
@@ -114,6 +124,9 @@
       stats.totalCards += b.specs.cardCount;
       if (b.boardSize === 'A3') stats.boardsA3++;
       if (b.boardSize === 'A4') stats.boardsA4++;
+      const pieces = Number(b.specs.piecesCount || 0);
+      stats.totalPieces += pieces;
+      if (pieces > 0) stats.tokenSheetsA4++;
       stats.totalDice += b.specs.needsDice;
       stats.totalMeeples += b.specs.needsMeeples;
       stats.totalCubes += b.specs.needsCubes;
@@ -129,26 +142,28 @@
         status: p.teacherReview?.status || p.status || 'draft',
         cards: b.specs.cardCount,
         board: b.boardSize,
+        pieces,
         dice: b.specs.needsDice,
         meeples: b.specs.needsMeeples,
         cubes: b.specs.needsCubes,
+        box: 1,
         cost: b.total
       });
     });
     return stats;
   }
 
-  function exportClassCsv(projects, settings) {
-    const stats = summarizeClass(projects, settings);
-    const header = ['班別', '學生代號', '設計師姓名', '桌遊名稱', '模板', '版本', '審核狀態', '卡牌張數', '棋盤尺寸', '六面骰', '米寶', '資源方塊', '預估單套費用(TWD)'];
+  function exportClassCsv(projects, settings, classFilter) {
+    const stats = summarizeClass(projects, settings, classFilter);
+    const header = ['班別', '學生代號', '設計師姓名', '桌遊名稱', '模板', '版本', '審核狀態', '卡牌張數', '棋盤尺寸', '動物棋片(枚)', '六面骰(顆)', '米寶(個)', '資源方塊(個)', '公版紙盒(個)', '預估單套費用(TWD)'];
     const lines = [header.join(',')];
     stats.rows.forEach(r => {
       lines.push([
         r.className, r.studentCode, r.designerName, r.gameName, `模板${r.templateId}`, r.version, r.status,
-        r.cards, r.board, r.dice, r.meeples, r.cubes, r.cost
+        r.cards, r.board, r.pieces, r.dice, r.meeples, r.cubes, r.box, r.cost
       ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
     });
-    lines.push(['合計', '', `${stats.count}套`, '', '', '', `已核准${stats.approvedCount}`, stats.totalCards, `A3:${stats.boardsA3}/A4:${stats.boardsA4}`, stats.totalDice, stats.totalMeeples, stats.totalCubes, stats.totalCost].join(','));
+    lines.push(['合計', '', `${stats.count}套`, '', '', '', `已核准${stats.approvedCount}`, stats.totalCards, `A3:${stats.boardsA3}/A4:${stats.boardsA4}`, stats.totalPieces, stats.totalDice, stats.totalMeeples, stats.totalCubes, stats.totalBoxes, stats.totalCost].join(','));
     return '\uFEFF' + lines.join('\n');
   }
 

@@ -14,6 +14,7 @@
   let reviewingId = null;
   let filterClass = 'ALL';
   let rosterClassFilter = 'ALL';
+  let exportClassFilter = 'ALL';
   let batchSheet = 'A3';
   let batchBleed = 3;
   let selectedForPrint = new Set();
@@ -407,23 +408,101 @@
   }
 
   function renderBatchExport(projects, settings) {
-    const stats = window.BudgetEngine.summarizeClass(projects, settings);
+    const classes = settings.classes || ['生態選修A班'];
+    const stats = window.BudgetEngine.summarizeClass(projects, settings, exportClassFilter);
     const imp = window.PrintExporter.computeImposition(batchSheet, batchBleed, 4, 8, 63, 88);
+    const a3CardSheets = stats.totalCards > 0 ? Math.ceil(stats.totalCards / 12) : 0;
+    const sra3CardSheets = stats.totalCards > 0 ? Math.ceil(stats.totalCards / 18) : 0;
     if (selectedForPrint.size === 0) projects.forEach(p => selectedForPrint.add(p.id));
 
     return `
-      ${stats.isUsingDemoFallback ? '<div class="alert alert-info">目前尚無學生正式作品，以下統計先以 5 份示範作品預覽；當學生開始建立作品後會自動改為統計學生作品！</div>' : ''}
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.8rem;">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <label style="font-weight:700;">統計與採買班別：</label>
+          <select id="t-export-class-filter" style="width:auto;min-width:190px;">
+            <option value="ALL" ${exportClassFilter === 'ALL' ? 'selected' : ''}>全部學生作品</option>
+            ${classes.map(c => `<option value="${esc(c)}" ${exportClassFilter === c ? 'selected' : ''}>僅統計：${esc(c)}</option>`).join('')}
+            <option value="DEMO" ${exportClassFilter === 'DEMO' ? 'selected' : ''}>預覽 5 份示範作品</option>
+          </select>
+        </div>
+        <button type="button" class="btn-gold" id="t-download-csv">📥 匯出全班採購與印刷清單 (Excel CSV)</button>
+      </div>
+
+      ${stats.isUsingDemoFallback ? '<div class="alert alert-info">目前尚無學生正式作品，以下先以 5 份示範作品預覽採買統整表；當學生開始建立作品後會自動切換為統計真實學生作品！</div>' : ''}
+
       <div class="grid-4" style="margin-bottom:0.9rem;">
-        <div class="panel panel-tint"><strong>統計套數 / 已核准</strong><div style="font-size:1.5rem;font-weight:800;">${stats.count} 套 / ${stats.approvedCount} 核准</div></div>
-        <div class="panel panel-tint"><strong>卡牌總張數</strong><div style="font-size:1.5rem;font-weight:800;">${stats.totalCards} 張</div></div>
-        <div class="panel panel-tint"><strong>棋盤與公版配件</strong><div style="font-size:0.92rem;font-weight:700;">A3:${stats.boardsA3} / A4:${stats.boardsA4}<br>骰:${stats.totalDice} / 米寶:${stats.totalMeeples} / 方塊:${stats.totalCubes}</div></div>
-        <div class="panel panel-tint"><strong>預估全班總費 / 上限</strong><div style="font-size:1.4rem;font-weight:800;color:${stats.totalCost > stats.classBudgetLimit ? 'var(--danger)' : 'var(--ok)'};">\$${stats.totalCost} / \$${stats.classBudgetLimit}</div></div>
+        <div class="panel panel-tint"><strong>統計套數 / 已核准</strong><div style="font-size:1.45rem;font-weight:800;">${stats.count} 套 / ${stats.approvedCount} 核准</div></div>
+        <div class="panel panel-tint"><strong>卡牌與動物棋片</strong><div style="font-size:0.95rem;font-weight:700;">卡牌：<strong>${stats.totalCards}</strong> 張<br>動物棋片：<strong>${stats.totalPieces}</strong> 枚（${stats.tokenSheetsA4} 張 A4）</div></div>
+        <div class="panel panel-tint"><strong>公版採買零配件</strong><div style="font-size:0.9rem;font-weight:700;">紙盒：${stats.totalBoxes} ｜ 骰子：${stats.totalDice}<br>米寶：${stats.totalMeeples} ｜ 方塊：${stats.totalCubes}</div></div>
+        <div class="panel panel-tint"><strong>預估總費 / 班級上限</strong><div style="font-size:1.38rem;font-weight:800;color:${stats.totalCost > stats.classBudgetLimit ? 'var(--danger)' : 'var(--ok)'};">\$${stats.totalCost} / \$${stats.classBudgetLimit}</div></div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:0.9rem;">
+        <div class="panel">
+          <h3>🛒 教師採購清單（實體現貨零配件）</h3>
+          <table class="data-table">
+            <thead><tr><th>採購品項</th><th style="text-align:right;">全班總需求</th><th>備註</th></tr></thead>
+            <tbody>
+              <tr><td><strong>📦 公版紙盒（推薦 A5 飛機盒）</strong></td><td style="text-align:right;"><strong>${stats.totalBoxes} 個</strong></td><td>每人 1 個裝成品</td></tr>
+              <tr><td><strong>🎲 六面骰（16 mm）</strong></td><td style="text-align:right;"><strong>${stats.totalDice} 顆</strong></td><td>選用骰子移動／危機者</td></tr>
+              <tr><td><strong>🧍 公版木製米寶</strong></td><td style="text-align:right;"><strong>${stats.totalMeeples} 個</strong></td><td>冒險島(4個/套)、救援隊(2個/套)</td></tr>
+              <tr><td><strong>🟦 木製資源方塊／計分指示物</strong></td><td style="text-align:right;"><strong>${stats.totalCubes} 個</strong></td><td>資源／勝分／血量追蹤</td></tr>
+              <tr><td><strong>🛡️ 65×90 mm 卡套（選配）</strong></td><td style="text-align:right;">${stats.totalCards} 張</td><td>約需 ${Math.ceil(stats.totalCards / 100)} 包（100入）</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>🖨️ 影印店／印刷廠輸出總量</h3>
+          <table class="data-table">
+            <thead><tr><th>印刷品項</th><th style="text-align:right;">總數量</th><th>預估大張數</th></tr></thead>
+            <tbody>
+              <tr><td><strong>🎴 63×88 mm 雙面彩色卡牌</strong></td><td style="text-align:right;"><strong>${stats.totalCards} 張</strong></td><td>A3 約 ${a3CardSheets} 張／SRA3 約 ${sra3CardSheets} 張</td></tr>
+              <tr><td><strong>🗺️ 棋盤／冒險地圖（單面厚紙）</strong></td><td style="text-align:right;"><strong>A3:${stats.boardsA3} / A4:${stats.boardsA4}</strong></td><td>依各生尺寸設定</td></tr>
+              <tr><td><strong>♟️ 動物棋片（40×40 mm 雙陣營）</strong></td><td style="text-align:right;"><strong>${stats.totalPieces} 枚</strong></td><td>A4 厚紙 ${stats.tokenSheetsA4} 張</td></tr>
+              <tr><td><strong>🏷️ 遊戲盒封面彩色貼紙</strong></td><td style="text-align:right;"><strong>${stats.totalCovers} 張</strong></td><td>A5 盒可 2 人共印 1 張 A4</td></tr>
+              <tr><td><strong>📖 官方遊戲規則書</strong></td><td style="text-align:right;"><strong>${stats.totalRulebooks} 份</strong></td><td>A4 雙面（校內影印即可）</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="panel">
-        <h3>📊 各模板分布與統計表匯出</h3>
-        <p>模板A：${stats.byTemplate.A}人 ｜ 模板B：${stats.byTemplate.B}人 ｜ 模板C：${stats.byTemplate.C}人 ｜ 模板D：${stats.byTemplate.D}人 ｜ 模板E：${stats.byTemplate.E}人</p>
-        <button type="button" class="btn-gold" id="t-download-csv">📥 匯出全班統計與配件採買表 (CSV)</button>
+        <h3>📋 全班逐人配件需求明細表（各模板分布：A:${stats.byTemplate.A} / B:${stats.byTemplate.B} / C:${stats.byTemplate.C} / D:${stats.byTemplate.D} / E:${stats.byTemplate.E}）</h3>
+        <div class="table-scroll" style="max-height:320px;overflow:auto;">
+          <table class="data-table">
+            <thead>
+              <tr><th>班別</th><th>代號／姓名</th><th>桌遊名稱</th><th>模板</th><th>卡牌(張)</th><th>棋盤</th><th>動物棋片(枚)</th><th>六面骰</th><th>米寶</th><th>方塊</th><th>紙盒</th><th>預估費</th></tr>
+            </thead>
+            <tbody>
+              ${stats.rows.map(r => `<tr>
+                <td>${esc(r.className)}</td>
+                <td><strong>${esc(r.studentCode)}</strong> ${esc(r.designerName)}</td>
+                <td>${esc(r.gameName)}</td>
+                <td>模板${esc(r.templateId)}</td>
+                <td style="text-align:right;">${r.cards}</td>
+                <td>${esc(r.board === 'NONE' ? '—' : r.board)}</td>
+                <td style="text-align:right;">${r.pieces || '—'}</td>
+                <td style="text-align:right;">${r.dice || '—'}</td>
+                <td style="text-align:right;">${r.meeples || '—'}</td>
+                <td style="text-align:right;">${r.cubes || '—'}</td>
+                <td style="text-align:right;">${r.box}</td>
+                <td style="text-align:right;"><strong>\$${r.cost}</strong></td>
+              </tr>`).join('') || '<tr><td colspan="12" style="text-align:center;color:var(--muted);">此篩選範圍內尚無作品。</td></tr>'}
+              ${stats.rows.length ? `<tr style="background:var(--hint);font-weight:800;">
+                <td colspan="4">全班合計（${stats.count} 套）</td>
+                <td style="text-align:right;">${stats.totalCards}</td>
+                <td>A3:${stats.boardsA3} A4:${stats.boardsA4}</td>
+                <td style="text-align:right;">${stats.totalPieces}</td>
+                <td style="text-align:right;">${stats.totalDice}</td>
+                <td style="text-align:right;">${stats.totalMeeples}</td>
+                <td style="text-align:right;">${stats.totalCubes}</td>
+                <td style="text-align:right;">${stats.totalBoxes}</td>
+                <td style="text-align:right;">\$${stats.totalCost}</td>
+              </tr>` : ''}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <div class="panel">
@@ -462,6 +541,7 @@
           <button type="button" class="btn-primary" data-batch-pdf="cards_front">🎴 合併輸出卡牌正面 PDF</button>
           <button type="button" class="btn-primary" data-batch-pdf="cards_back">🔁 合併輸出卡牌背面 PDF（鏡射對位）</button>
           <button type="button" data-batch-pdf="board">🗺️ 批次輸出棋盤 PDF</button>
+          <button type="button" data-batch-pdf="tokens">♟️ 批次輸出動物棋片 PDF</button>
           <button type="button" data-batch-pdf="cover">📦 批次輸出封面 PDF</button>
           <button type="button" data-batch-pdf="rulebook">📖 批次輸出規則書 PDF</button>
           <button type="button" class="btn-gold" data-batch-pdf="all">📚 匯出完整出版 PDF 合輯</button>
@@ -726,11 +806,14 @@
       };
     }
 
+    const expClassSel = container.querySelector('#t-export-class-filter');
+    if (expClassSel) expClassSel.onchange = () => { exportClassFilter = expClassSel.value; render(container, session, onExit); };
+
     const csvBtn = container.querySelector('#t-download-csv');
     if (csvBtn) {
       csvBtn.onclick = () => {
-        const csv = window.BudgetEngine.exportClassCsv(allProjects, settings);
-        window.PrintExporter.triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `全班桌遊統計與採買_${new Date().toISOString().slice(0, 10)}.csv`);
+        const csv = window.BudgetEngine.exportClassCsv(allProjects, settings, exportClassFilter);
+        window.PrintExporter.triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `全班桌遊採購與印刷清單_${new Date().toISOString().slice(0, 10)}.csv`);
       };
     }
 
