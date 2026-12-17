@@ -380,10 +380,10 @@
       // Small outside-bleed sheet slug info
       fCtx.fillStyle = '#445550';
       fCtx.font = `600 ${Math.round(dpi * 0.08)}px "PingFang TC",sans-serif`;
-      fCtx.fillText(`115冬紅心皇后生態好好玩｜卡牌正面拼版 第${Math.floor(i / imp.perSheet) + 1}頁｜${imp.sheetKey} ${imp.cols}×${imp.rows}｜出血 ${imp.bleedMm}mm｜300 DPI sRGB`, 36, 40);
+      fCtx.fillText(`115冬生態好好玩｜桌遊出版計劃・卡牌正面拼版 第${Math.floor(i / imp.perSheet) + 1}頁｜${imp.sheetKey} ${imp.cols}×${imp.rows}｜出血 ${imp.bleedMm}mm｜300 DPI sRGB`, 36, 40);
       bCtx.fillStyle = '#445550';
       bCtx.font = `600 ${Math.round(dpi * 0.08)}px "PingFang TC",sans-serif`;
-      bCtx.fillText(`115冬紅心皇后生態好好玩｜卡牌背面鏡射對位 第${Math.floor(i / imp.perSheet) + 1}頁（長邊翻轉對位）`, 36, 40);
+      bCtx.fillText(`115冬生態好好玩｜桌遊出版計劃・卡牌背面鏡射對位 第${Math.floor(i / imp.perSheet) + 1}頁（長邊翻轉對位）`, 36, 40);
 
       for (let idx = 0; idx < slice.length; idx++) {
         const item = slice[idx];
@@ -569,7 +569,7 @@
     ctx.fillText(`設計師：${project.designerName || project.studentCode} ｜ ${tpl.players} ｜ ${tpl.duration} ｜ ${project.version || 'V1'}`, pxW / 2, mmToPx(242, d));
     ctx.fillStyle = '#4a665d';
     ctx.font = `600 ${mmToPx(4.5, d)}px "PingFang TC",sans-serif`;
-    ctx.fillText(`${DATA.common.course.courseName}・小小桌遊設計師出版計畫`, pxW / 2, mmToPx(260, d));
+    ctx.fillText(`${DATA.common.course.courseName}・${DATA.common.course.projectTitle}`, pxW / 2, mmToPx(260, d));
 
     drawCropMarks(ctx, bleed, bleed, pxW - bleed * 2, pxH - bleed * 2, bleed);
     return { widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.92) };

@@ -347,6 +347,147 @@ main.page-main { padding: 1.25rem 0 3rem; }
 
 .crop-canvas { max-width: 100%; border: 2px solid var(--pine); border-radius: 10px; background: #f3f6f4; touch-action: none; }
 
+/* Playtest Game-Feel Animations (lightweight GPU-friendly CSS keyframes) */
+@keyframes animPieceLand {
+  0% { transform: scale(0.75) translateY(-10px); opacity: 0.7; }
+  65% { transform: scale(1.08) translateY(0); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes animCaptureBurst {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
+  40% { transform: scale(1.12); box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+  100% { transform: scale(1); }
+}
+@keyframes animEvolveGlow {
+  0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.9); }
+  50% { transform: scale(1.1); box-shadow: 0 0 18px 6px rgba(234, 179, 8, 0.55); }
+  100% { transform: scale(1); }
+}
+@keyframes animDiceRoll {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-18deg) scale(1.18); }
+  50% { transform: rotate(16deg) scale(0.95); }
+  75% { transform: rotate(-12deg) scale(1.14); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes animPawnHop {
+  0% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-10px) scale(1.12); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes animCardFlip {
+  0% { transform: perspective(600px) rotateY(85deg) scale(0.92); opacity: 0.2; }
+  100% { transform: perspective(600px) rotateY(0deg) scale(1); opacity: 1; }
+}
+@keyframes animClashLeft {
+  0% { transform: translateX(-28px) rotate(-6deg); opacity: 0.3; }
+  70% { transform: translateX(6px) rotate(2deg); opacity: 1; }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+@keyframes animClashRight {
+  0% { transform: translateX(28px) rotate(6deg); opacity: 0.3; }
+  70% { transform: translateX(-6px) rotate(-2deg); opacity: 1; }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+@keyframes animHitShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes animWinPop {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(21, 115, 71, 0.65); }
+  50% { transform: scale(1.05); box-shadow: 0 0 0 12px rgba(21, 115, 71, 0); }
+  100% { transform: scale(1); }
+}
+@keyframes animCardDeal {
+  0% { transform: translateY(-14px) scale(0.86); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes animCrisisDrop {
+  0% { transform: translateY(-16px) scale(1.04); opacity: 0.2; }
+  60% { transform: translateY(3px); opacity: 1; }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes animStatFlashRed {
+  0% { background: #fee2e2; transform: scale(1.12); }
+  100% { background: transparent; transform: scale(1); }
+}
+@keyframes animStatFlashGreen {
+  0% { background: #dcfce7; transform: scale(1.12); }
+  100% { background: transparent; transform: scale(1); }
+}
+
+.anim-piece-land { animation: animPieceLand 0.34s ease-out; }
+.anim-capture-burst { animation: animCaptureBurst 0.5s ease-out; }
+.anim-evolve-glow { animation: animEvolveGlow 0.65s ease-out; }
+.anim-dice-roll { animation: animDiceRoll 0.36s ease-in-out infinite; }
+.anim-dice-land { animation: animWinPop 0.42s ease-out; }
+.anim-pawn-hop { animation: animPawnHop 0.42s ease-out; box-shadow: 0 0 0 3px var(--amber) !important; }
+.anim-card-flip { animation: animCardFlip 0.42s ease-out; }
+.anim-clash-left { animation: animClashLeft 0.42s cubic-bezier(.2,.8,.3,1); }
+.anim-clash-right { animation: animClashRight 0.42s cubic-bezier(.2,.8,.3,1); }
+.anim-hit-shake { animation: animHitShake 0.42s ease-in-out; }
+.anim-win-pop { animation: animWinPop 0.55s ease-out; }
+.anim-card-deal { animation: animCardDeal 0.36s ease-out; }
+.anim-crisis-drop { animation: animCrisisDrop 0.45s ease-out; }
+.anim-hp-dmg { animation: animStatFlashRed 0.65s ease-out; border-radius: 6px; padding: 0 4px; }
+.anim-hp-heal { animation: animStatFlashGreen 0.65s ease-out; border-radius: 6px; padding: 0 4px; }
+
+.fx-banner {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border-radius: 99px;
+  font-weight: 800;
+  font-size: 0.92rem;
+  margin-bottom: 0.55rem;
+  background: var(--gold);
+  color: var(--pine);
+  border: 1.5px solid #d6b24c;
+  animation: animWinPop 0.45s ease-out;
+}
+.dice-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 12px;
+  background: #fff;
+  border: 2px solid var(--teal);
+  font-weight: 800;
+}
+.dice-face { font-size: 2rem; line-height: 1; display: inline-block; }
+.battle-arena {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.75rem;
+  align-items: center;
+  background: linear-gradient(135deg, #f2f8f4, #fff9ea);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 0.85rem;
+  margin-bottom: 0.8rem;
+}
+.battle-card-box {
+  background: #fff;
+  border: 2px solid var(--pine);
+  border-radius: 12px;
+  padding: 0.7rem;
+  text-align: center;
+}
+.battle-card-box.is-winner { border-color: var(--ok); background: var(--ok-bg); }
+.battle-card-box.is-loser { border-color: var(--danger); background: var(--danger-bg); }
+.battle-vs { font-size: 1.35rem; font-weight: 900; color: var(--amber); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-piece-land, .anim-capture-burst, .anim-evolve-glow, .anim-dice-roll, .anim-dice-land,
+  .anim-pawn-hop, .anim-card-flip, .anim-clash-left, .anim-clash-right, .anim-hit-shake,
+  .anim-win-pop, .anim-card-deal, .anim-crisis-drop, .anim-hp-dmg, .anim-hp-heal, .fx-banner {
+    animation: none !important;
+  }
+}
+
 @media (max-width: 960px) {
   .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -58,7 +58,7 @@
       pagesHtml += `
         <div class="hdr">
           <div style="display:flex;justify-content:space-between;font-size:8.5pt;color:#1b6654;font-weight:700;">
-            <span>115冬紅心皇后生態好好玩｜個人化專屬美術繪製學習單</span>
+            <span>115冬生態好好玩｜桌遊出版計劃・個人化專屬美術繪製學習單</span>
             <span>設計師：${esc(project.designerName || project.studentCode)}｜第 ${Math.floor(i / perPage) + 1} 頁</span>
           </div>
           <div style="font-size:13pt;font-weight:800;margin-top:2px;">🎨 《${esc(gameName)}》手繪插畫原稿單（請親手繪製，切勿使用網路或 AI 圖片）</div>
@@ -88,7 +88,7 @@
     const gameName = project.world?.gameName || '我的生態桌遊';
     let protoBody = `
       <div class="hdr">
-        <div style="font-size:9pt;color:#1b6654;font-weight:700;">115冬紅心皇后生態好好玩｜個人化簡易試玩原型（版本 ${esc(project.version || 'V1')}）</div>
+        <div style="font-size:9pt;color:#1b6654;font-weight:700;">115冬生態好好玩｜桌遊出版計劃・個人化簡易試玩原型（版本 ${esc(project.version || 'V1')}）</div>
         <div style="font-size:14pt;font-weight:800;">✂️ 《${esc(gameName)}》快速試玩原型包</div>
         <div style="font-size:9pt;">設計師：${esc(project.designerName || project.studentCode)}｜直接列印黑白剪裁，立刻和同學試玩！</div>
       </div>`;

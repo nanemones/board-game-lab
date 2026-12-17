@@ -172,8 +172,9 @@
       stage.onclick = e => {
         const b = e.target.closest('[data-pt-act]');
         if (!b || b.disabled) return;
-        Play.handleAction(state.tplPreview.playSession, b.dataset);
-        stage.innerHTML = Play.renderHtml(state.tplPreview.playSession);
+        Play.handleAction(state.tplPreview.playSession, b.dataset, () => {
+          stage.innerHTML = Play.renderHtml(state.tplPreview.playSession);
+        });
       };
     }
     const pickConfirm = root.querySelector('#tpl-preview-confirm-select');
@@ -268,7 +269,7 @@
     root.innerHTML = `
       <section class="hero">
         <div class="eyebrow">🌿 ${esc(c.courseName)}</div>
-        <h1>${esc(c.projectTitle)}：${esc(c.projectSubtitle)}</h1>
+        <h1>${esc(c.projectTitle)}${c.projectSubtitle ? '：' + esc(c.projectSubtitle) : ''}</h1>
         <p class="hero-sub">
           你將成為一位真正的桌遊設計師！先選擇喜歡的基礎遊戲玩法，一步一步設計自己的生態世界、角色、規則和配件，透過同學試玩不斷改良，再<strong>親手畫出全部插畫</strong>，最後把自己的桌遊印成可以帶回家玩的實體成品！
         </p>
@@ -1561,8 +1562,9 @@
       stage.onclick = e => {
         const b = e.target.closest('[data-pt-act]');
         if (!b || b.disabled) return;
-        Play.handleAction(state.playSession, b.dataset);
-        stage.innerHTML = Play.renderHtml(state.playSession);
+        Play.handleAction(state.playSession, b.dataset, () => {
+          stage.innerHTML = Play.renderHtml(state.playSession);
+        });
       };
     }
     const rstPlay = document.getElementById('btn-reset-play');
