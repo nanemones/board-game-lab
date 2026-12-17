@@ -8,7 +8,10 @@
  */
 (function () {
   // 已自動串接老師的 Google 試算表雲端資料庫，全班 iPad 與任何瀏覽器打開即自動同步：
-  const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbwjqLkQRViVmnHiiSlYjQlUiFnIYy1iD4r_zB1jRBBgCxpjbsrOor8jI6Ylz9TFN5hE/exec';
+  const DEFAULT_CLOUD_URL = 'https://script.google.com/macros/s/AKfycbzdAoP7UohHLv4RGjKVQtrCYYwGr6JvUL85kXfqsnN1bJiskySUQXcAUpzD8EUNbp9KIw/exec';
+  const RETIRED_CLOUD_URLS = new Set([
+    'https://script.google.com/macros/s/AKfycbwjqLkQRViVmnHiiSlYjQlUiFnIYy1iD4r_zB1jRBBgCxpjbsrOor8jI6Ylz9TFN5hE/exec'
+  ]);
   const LS_CLOUD_URL = 'eco_bgw_cloud_url_v1';
   const LS_PENDING = 'eco_bgw_cloud_pending_v1';
   const SS_AUTH_SECRET = 'eco_bgw_auth_secret_v1';
@@ -51,12 +54,12 @@
       const raw = localStorage.getItem(LS_CLOUD_URL);
       if (raw === 'DISABLED') return '';
       const saved = normalizeUrl(raw);
-      if (saved) return saved;
+      if (saved && !RETIRED_CLOUD_URLS.has(saved)) return saved;
     } catch (_) {}
     try {
       const s = window.WorkshopStore && window.WorkshopStore.loadTeacherSettings();
       const fromSet = normalizeUrl(s && s.cloudSyncEndpoint);
-      if (fromSet) return fromSet;
+      if (fromSet && !RETIRED_CLOUD_URLS.has(fromSet)) return fromSet;
     } catch (_) {}
     return normalizeUrl(DEFAULT_CLOUD_URL);
   }

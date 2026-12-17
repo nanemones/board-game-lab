@@ -10,7 +10,7 @@
  */
 (function () {
   const DATA = window.WORKSHOP_DATA;
-  const PRECREATED_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1gw3rCUpdA0BdY21e_X0wivOJsRALqvdfpbP5GEidUWI/edit';
+  const PRECREATED_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1dMInAWVEr-g_SIysUxznJbCM1Qp4qFWWtf0A682fsEg/edit';
   let activeTab = 'overview';
   let reviewingId = null;
   let filterClass = 'ALL';
