@@ -75,10 +75,16 @@
   function detectUnsupported(project) {
     const notes = [];
     const a = project.answers || {};
+    const tpl = window.RulesEngine.getTemplate(project.templateId);
     Object.entries(a).forEach(([k, v]) => {
-      if (v === 'custom' || (Array.isArray(v) && v.includes('custom'))) {
-        notes.push(`題目 ${k} 包含「自訂規則」，網頁試玩無法自動判讀文字效果，請於紙本原型試玩時由雙方口頭執行。`);
-      }
+      const q = tpl.questions.find(x => x.id === k);
+      const vals = Array.isArray(v) ? v : [v];
+      vals.forEach(item => {
+        const opt = q && q.options.find(o => o.value === item);
+        if (opt && opt.isCustom) {
+          notes.push(`題目 ${k} 包含「自訂規則」，網頁試玩無法自動判讀文字效果，請於紙本原型試玩時由雙方口頭執行。`);
+        }
+      });
     });
     if (project.templateId === 'A' && a.A04 === 'once_special_move') {
       notes.push('A04「每場一次特殊移動」請於紙本原型試玩測試，本網頁模擬器以標準移動為主。');
@@ -94,7 +100,8 @@
   // ========================================================
   function startA(project) {
     const a = project.answers || {};
-    const [cols, rows] = (a.A01 || '3x4').split('x').map(Number);
+    const bc = window.RulesEngine.getBoardConfig(project);
+    const cols = bc.cols, rows = bc.rows;
     const rA = window.RulesEngine.getTemplateARosters(project);
     const board = Array.from({ length: rows }, () => Array(cols).fill(null));
     const terrains = {};
@@ -116,9 +123,16 @@
       return slots;
     };
 
-    // Blue occupies bottom rows (rows-1, rows-2); Orange occupies top rows (0, 1) — never overlap!
-    const blueSlots = buildSlotsForRows([rows - 1, rows - 2]);
-    const orangeSlots = buildSlotsForRows([0, 1]);
+    // Blue occupies bottom half rows; Orange occupies top half rows — zero overlap for any 3x3..8x8!
+    const halfRows = Math.max(1, Math.floor(rows / 2));
+    const blueRowOrder = [];
+    const orangeRowOrder = [];
+    for (let i = 0; i < halfRows; i++) {
+      blueRowOrder.push(rows - 1 - i);
+      orangeRowOrder.push(i);
+    }
+    const blueSlots = buildSlotsForRows(blueRowOrder);
+    const orangeSlots = buildSlotsForRows(orangeRowOrder);
 
     // Put leaders first so leaders always land on the center backline!
     const orderSide = (pieces) => {
@@ -317,7 +331,7 @@
   // ========================================================
   function startB(project) {
     const a = project.answers || {};
-    const size = Number(a.B02 || 24);
+    const size = window.RulesEngine.getBoardConfig(project).mapTilesCount;
     const baseTiles = (project.components.mapTiles || []).slice(0, size);
     while (baseTiles.length < size) {
       baseTiles.push({ index: baseTiles.length + 1, type: 'normal', label: `生態格 ${baseTiles.length + 1}`, desc: '平安前進' });
@@ -872,7 +886,7 @@
           <strong>${st.winner !== null ? (st.winner === -1 ? '🤝 和局！' : `🎉 ${esc(st.winner === 0 ? bName : oName)}獲勝！`) : `第 ${st.turnCount} 步｜輪到：${st.turn === 0 ? `🔵 ${esc(bName)}（下方）` : `🟠 ${esc(oName)}（上方）`}`}</strong>
           <span>已捕捉：${esc(bName)} ${st.captured[0]} ｜ ${esc(oName)} ${st.captured[1]}</span>
         </div>
-        <div class="play-grid" style="grid-template-columns:repeat(${st.cols},1fr);">${cells}</div>
+        <div class="play-grid" style="grid-template-columns:repeat(${st.cols},1fr);max-width:${st.cols >= 6 ? '580px' : '460px'};">${cells}</div>
         ${rosterStrip}
         ${logHtml}`;
     }

@@ -55,7 +55,8 @@
           "options": [
             { "value": "3x4", "label": "3欄 × 4列（精巧快節奏，基礎推薦）", "cols": 3, "rows": 4, "maxPieces": 4, "boardPrintSize": "A4", "effect": "共 12 格，雙方最多各 4 枚棋子，節奏緊湊（5–10分鐘）。", "ruleText": "本遊戲使用 3欄×4列 的 12 格棋盤。" },
             { "value": "4x4", "label": "4欄 × 4列（標準對稱棋盤）", "cols": 4, "rows": 4, "maxPieces": 5, "boardPrintSize": "A4", "effect": "共 16 格，雙方可用 4 至 5 枚棋子，適合加入 1–2 格特殊地形。", "ruleText": "本遊戲使用 4欄×4列 的 16 格棋盤。" },
-            { "value": "5x5", "label": "5欄 × 5列（大型戰場，進階）", "cols": 5, "rows": 5, "maxPieces": 6, "boardPrintSize": "A3", "isAdvanced": true, "effect": "共 25 格，雙方可用 4 至 6 枚棋子，適合多種地形與長距離移動角色。", "ruleText": "本遊戲使用 5欄×5列 的 25 格大型棋盤。" }
+            { "value": "5x5", "label": "5欄 × 5列（大型戰場，進階）", "cols": 5, "rows": 5, "maxPieces": 6, "boardPrintSize": "A3", "isAdvanced": true, "effect": "共 25 格，雙方可用 4 至 6 枚棋子，適合多種地形與長距離移動角色。", "ruleText": "本遊戲使用 5欄×5列 的 25 格大型棋盤。" },
+            { "value": "custom", "label": "⚡ 自訂棋盤格數與大小（自由決定 3～8 欄 × 3～8 列，及實體公分尺寸！）", "cols": 6, "rows": 5, "maxPieces": 8, "boardPrintSize": "A3", "effect": "可自由設定棋盤的欄數、列數（3×3 到 8×8），並決定實體印刷尺寸（A4／A3／自訂長寬公分）。", "ruleText": "本遊戲採用設計師自訂格數與實體尺寸的專屬棋盤。" }
           ]
         },
         {
@@ -73,7 +74,8 @@
             "allowedByParent": {
               "3x4": ["4", "asymmetric"],
               "4x4": ["4", "5", "asymmetric"],
-              "5x5": ["4", "5", "6", "asymmetric"]
+              "5x5": ["4", "5", "6", "asymmetric"],
+              "custom": ["4", "5", "6", "asymmetric"]
             }
           },
           "numericLimit": { "min": 1, "max": 8 },
@@ -296,7 +298,8 @@
           "options": [
             { "value": "20", "label": "20 格（輕快版，約 10 分鐘）", "tiles": 20, "boardPrintSize": "A4", "effect": "節奏明快，適合快速試玩。", "ruleText": "整張冒險地圖共分為 20 格。" },
             { "value": "24", "label": "24 格（基礎推薦，約 15 分鐘）", "tiles": 24, "boardPrintSize": "A3", "effect": "最平衡的格數，足以安排多種生態事件。", "ruleText": "整張冒險地圖共分為 24 格。" },
-            { "value": "30", "label": "30 格（長途大冒險，約 20 分鐘）", "tiles": 30, "boardPrintSize": "A3", "isAdvanced": true, "effect": "可放進豐富的多樣棲地與商店互動。", "ruleText": "整張冒險地圖共分為 30 格。" }
+            { "value": "30", "label": "30 格（長途大冒險，約 20 分鐘）", "tiles": 30, "boardPrintSize": "A3", "isAdvanced": true, "effect": "可放進豐富的多樣棲地與商店互動。", "ruleText": "整張冒險地圖共分為 30 格。" },
+            { "value": "custom", "label": "⚡ 自訂地圖格數與大小（自由決定 12～48 格，及實體公分尺寸！）", "tiles": 28, "boardPrintSize": "A3", "effect": "自由設定冒險地圖總格數（12～48 格）與實體印刷尺寸（A4／A3／自訂公分）。", "ruleText": "本遊戲採用設計師自訂格數與實體尺寸的專屬冒險地圖。" }
           ]
         },
         {

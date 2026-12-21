@@ -137,12 +137,74 @@
     return (dirs || []).map(d => DIR_ARROWS[d] || d).join(' ') || '指定方向';
   }
 
+  function getBoardConfig(project) {
+    const a = project.answers || {};
+    const comp = project.components || {};
+    const po = project.printOptions || {};
+    const tplId = project.templateId;
+
+    let cols = 3, rows = 4;
+    const isCustomGrid = a.A01 === 'custom';
+    if (isCustomGrid) {
+      cols = Math.max(3, Math.min(8, Number(comp.customBoard?.cols || 6)));
+      rows = Math.max(3, Math.min(8, Number(comp.customBoard?.rows || 5)));
+    } else if (typeof a.A01 === 'string' && a.A01.includes('x')) {
+      const parts = a.A01.split('x').map(Number);
+      if (parts[0] >= 3 && parts[1] >= 3) { cols = parts[0]; rows = parts[1]; }
+    }
+
+    let mapTilesCount = 24;
+    const isCustomMap = a.B02 === 'custom';
+    if (isCustomMap) {
+      mapTilesCount = Math.max(12, Math.min(48, Number(comp.customBoard?.tiles || 28)));
+    } else {
+      mapTilesCount = Math.max(12, Math.min(48, Number(a.B02 || 24)));
+    }
+
+    const defaultSize = tplId === 'B'
+      ? (mapTilesCount >= 24 ? 'A3' : 'A4')
+      : (tplId === 'A' ? ((cols >= 5 || rows >= 5) ? 'A3' : 'A4') : (tplId === 'E' ? 'A4' : 'NONE'));
+    const boardSizeMode = (tplId === 'C' || tplId === 'D') ? 'NONE' : (po.boardSize || defaultSize);
+
+    let widthMm = 210, heightMm = 297, printSheetTier = 'A4', sizeLabel = 'A4 (21×29.7 cm)';
+    if (boardSizeMode === 'NONE') {
+      widthMm = 0; heightMm = 0; printSheetTier = 'NONE'; sizeLabel = '無需棋盤';
+    } else if (boardSizeMode === 'A3') {
+      widthMm = 297; heightMm = 420; printSheetTier = 'A3'; sizeLabel = 'A3 (29.7×42 cm)';
+    } else if (boardSizeMode === 'CUSTOM') {
+      const cw = Math.max(12, Math.min(42, Number(po.customWidthCm || comp.customBoard?.widthCm || 25)));
+      const ch = Math.max(12, Math.min(42, Number(po.customHeightCm || comp.customBoard?.heightCm || 25)));
+      widthMm = Math.round(cw * 10);
+      heightMm = Math.round(ch * 10);
+      const fitsA4 = Math.min(widthMm, heightMm) <= 210 && Math.max(widthMm, heightMm) <= 297;
+      printSheetTier = fitsA4 ? 'A4' : 'A3';
+      sizeLabel = `自訂 ${cw}×${ch} cm（以 ${printSheetTier} 厚紙裁切）`;
+    }
+
+    return {
+      cols,
+      rows,
+      totalCells: cols * rows,
+      gridLabel: `${cols}欄×${rows}列`,
+      isCustomGrid,
+      mapTilesCount,
+      isCustomMap,
+      boardSizeMode,
+      widthMm,
+      heightMm,
+      widthCm: Math.round(widthMm) / 10,
+      heightCm: Math.round(heightMm) / 10,
+      printSheetTier,
+      sizeLabel
+    };
+  }
+
   function getTemplateARosters(project) {
     const a = project.answers || {};
     const comp = project.components || {};
     const allPieces = comp.pieces || [];
-    const boardKey = a.A01 || '3x4';
-    const maxPerSide = boardKey === '5x5' ? 8 : (boardKey === '4x4' ? 6 : 5);
+    const bc = getBoardConfig(project);
+    const maxPerSide = Math.min(12, Math.max(3, Math.min(bc.cols * Math.floor(bc.rows / 2), Math.floor(bc.totalCells / 2) - 1)));
     const isAsymmetric = a.A02 === 'asymmetric';
     const campNames = {
       blue: (comp.campNames && comp.campNames.blue && comp.campNames.blue.trim()) || '藍方',
@@ -203,32 +265,33 @@
 
     if (tpl.id === 'A') {
       const rA = getTemplateARosters(project);
-      const bOpt = getOption(tpl, 'A01', a.A01 || '3x4');
+      const bc = getBoardConfig(project);
       const totalTokens = rA.bluePieces.length + rA.orangePieces.length;
       specs.boardNeeded = true;
-      specs.suggestedBoardSize = bOpt ? bOpt.boardPrintSize : 'A4';
+      specs.suggestedBoardSize = (bc.cols >= 5 || bc.rows >= 5) ? 'A3' : 'A4';
       specs.piecesCount = totalTokens;
       specs.needsPaperTokens = true;
       const pieceDesc = rA.isAsymmetric
         ? `動物棋片共 ${totalTokens} 枚（非對稱：${rA.campNames.blue} ${rA.bluePieces.length} 枚 ＋ ${rA.campNames.orange} ${rA.orangePieces.length} 枚，共 ${rA.usedUniquePieces.length} 種動物）`
         : `動物棋片／貼紙共 ${totalTokens} 枚（${rA.bluePieces.length} 種角色 × 藍／橘兩陣營）`;
       specs.items = [
-        `${a.A01 || '3x4'} 生態策略棋盤 1 張（建議 ${project.printOptions?.boardSize || specs.suggestedBoardSize}）`,
+        `${bc.gridLabel}（共 ${bc.totalCells} 格）生態策略棋盤 1 張（${bc.sizeLabel}）`,
         pieceDesc,
         `遊戲規則書 1 份`,
         `公版紙盒＋客製化封面貼紙 1 組`
       ];
     } else if (tpl.id === 'B') {
+      const bc = getBoardConfig(project);
       const evCount = Math.max(6, (project.components.events || []).length);
       const moveCards = a.B03 === 'move_cards' ? 12 : 0;
       specs.cardCount = evCount + moveCards;
       specs.boardNeeded = true;
-      specs.suggestedBoardSize = Number(a.B02 || 24) >= 24 ? 'A3' : 'A4';
+      specs.suggestedBoardSize = bc.mapTilesCount >= 24 ? 'A3' : 'A4';
       specs.needsDice = a.B03 === 'd6' ? 1 : 0;
       specs.needsMeeples = 4;
       specs.needsCubes = 20;
       specs.items = [
-        `${a.B02 || 24} 格生態冒險地圖 1 張（建議 ${project.printOptions?.boardSize || specs.suggestedBoardSize}）`,
+        `${bc.mapTilesCount} 格生態冒險地圖 1 張（${bc.sizeLabel}）`,
         `生態事件卡 ${evCount} 張（63×88 mm，共用卡背）`,
         ...(moveCards ? [`移動卡 ${moveCards} 張（1–4 步各 3 張）`] : []),
         ...(specs.needsDice ? [`公版六面骰 1 顆`] : []),
@@ -344,9 +407,15 @@
   }
 
   function hasCustomChoices(project) {
+    const tpl = getTemplate(project.templateId);
     const a = project.answers || {};
-    for (const v of Object.values(a)) {
-      if (v === 'custom' || (Array.isArray(v) && v.includes('custom'))) return true;
+    for (const q of tpl.questions) {
+      const v = a[q.id];
+      const vals = Array.isArray(v) ? v : [v];
+      for (const item of vals) {
+        const opt = q.options.find(o => o.value === item);
+        if (opt && opt.isCustom) return true;
+      }
     }
     return false;
   }
@@ -366,7 +435,13 @@
     const selectedRuleLines = [];
     tpl.questions.forEach(q => {
       const val = a[q.id];
-      if (Array.isArray(val)) {
+      if (q.id === 'A01' && val === 'custom') {
+        const bc = getBoardConfig(project);
+        selectedRuleLines.push(`・[A01 棋盤大小] 本遊戲使用設計師自訂的 ${bc.gridLabel}（共 ${bc.totalCells} 格）棋盤，實體尺寸 ${bc.sizeLabel}。`);
+      } else if (q.id === 'B02' && val === 'custom') {
+        const bc = getBoardConfig(project);
+        selectedRuleLines.push(`・[B02 地圖大小] 本遊戲使用設計師自訂的 ${bc.mapTilesCount} 格冒險地圖，實體尺寸 ${bc.sizeLabel}。`);
+      } else if (Array.isArray(val)) {
         val.forEach(v => {
           const o = getOption(tpl, q.id, v);
           if (o && o.ruleText) selectedRuleLines.push(`・[${q.id} ${q.title}] ${o.ruleText}`);
@@ -503,7 +578,8 @@
           add('error', '非對稱陣容', `藍方與橘方各自至少須配置 1 枚棋子（目前 ${rA.campNames.blue} ${rA.bluePieces.length} 枚、${rA.campNames.orange} ${rA.orangePieces.length} 枚）。`);
         }
         if (rA.bluePieces.length > rA.maxPerSide || rA.orangePieces.length > rA.maxPerSide) {
-          add('error', '棋盤空間', `在 ${a.A01 || '3x4'} 棋盤上每方最多放 ${rA.maxPerSide} 枚棋子，否則棋盤會塞滿無法移動！`);
+          const bc = getBoardConfig(project);
+          add('error', '棋盤空間', `在 ${bc.gridLabel} 棋盤上每方最多放 ${rA.maxPerSide} 枚棋子，否則棋盤會塞滿無法移動！`);
         }
         const blueLeaders = rA.bluePieces.filter(p => p.isLeader).length;
         const orangeLeaders = rA.orangePieces.filter(p => p.isLeader).length;
@@ -533,8 +609,8 @@
       if (zeroDir.length > 0) add('error', '平衡檢查', `上場角色「${zeroDir.map(p => p.name).join('、')}」沒有設定任何移動方向！`);
 
       const terrains = project.components.terrainCells || [];
-      const cols = Number((a.A01 || '3x4').split('x')[0]);
-      if (a.A07 === 'rock' && terrains.length >= cols) {
+      const bcA = getBoardConfig(project);
+      if (a.A07 === 'rock' && terrains.length >= bcA.cols) {
         add('warn', '地形檢查', '岩石障礙格過多，請確認沒有橫向封死整列通道！');
       } else {
         add('pass', '地形檢查', '棋盤保留足夠移動空間，不會卡死無法繼續。');
@@ -632,6 +708,7 @@
   window.RulesEngine = {
     getTemplate,
     getOption,
+    getBoardConfig,
     getTemplateARosters,
     isOptionAllowed,
     analyzeChangeImpact,

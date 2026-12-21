@@ -435,10 +435,9 @@
   }
 
   async function renderBoardPage(project, dpi) {
-    const specs = window.RulesEngine.getComponentSpecs(project);
-    const bSize = project.printOptions?.boardSize || specs.suggestedBoardSize || 'A4';
-    const sheet = bSize === 'A3' ? DATA.pricing.printSpecs.sheets.A3 : DATA.pricing.printSpecs.sheets.A4;
-    const d = dpi || 200; // 200-300 DPI safe memory on iPad for A3
+    const bc = window.RulesEngine.getBoardConfig(project);
+    const sheet = { widthMm: bc.widthMm || 210, heightMm: bc.heightMm || 297 };
+    const d = dpi || 200; // 200-300 DPI safe memory on iPad for A3 / custom large boards
     const pxW = mmToPx(sheet.widthMm, d);
     const pxH = mmToPx(sheet.heightMm, d);
     const canvas = document.createElement('canvas');
@@ -456,19 +455,20 @@
       ctx.restore();
     }
 
-    const pad = mmToPx(14, d);
+    const pad = mmToPx(12, d);
+    const hdrH = mmToPx(Math.min(20, Math.max(13, sheet.heightMm * 0.065)), d);
     ctx.fillStyle = 'rgba(21,62,52,0.88)';
-    ctx.fillRect(pad, pad, pxW - pad * 2, mmToPx(22, d));
+    ctx.fillRect(pad, pad, pxW - pad * 2, hdrH);
     ctx.fillStyle = '#ffdf88';
-    ctx.font = `800 ${mmToPx(9, d)}px "PingFang TC",sans-serif`;
-    ctx.fillText(project.world?.gameName || '我的生態桌遊棋盤', pad + mmToPx(6, d), pad + mmToPx(15, d));
+    ctx.font = `800 ${mmToPx(Math.min(8, Math.max(5, sheet.widthMm * 0.032)), d)}px "PingFang TC",sans-serif`;
+    ctx.fillText(`${project.world?.gameName || '我的生態桌遊棋盤'}（${project.templateId === 'A' ? bc.gridLabel : `${bc.mapTilesCount}格`}・${bc.widthCm}×${bc.heightCm}cm）`, pad + mmToPx(5, d), pad + hdrH * 0.68);
 
-    const areaY = pad + mmToPx(28, d);
+    const areaY = pad + hdrH + mmToPx(5, d);
     const areaW = pxW - pad * 2;
     const areaH = pxH - areaY - pad;
 
     if (project.templateId === 'A') {
-      const [cols, rows] = (project.answers.A01 || '3x4').split('x').map(Number);
+      const cols = bc.cols, rows = bc.rows;
       const cellS = Math.min(areaW / cols, areaH / rows);
       const gx = pad + (areaW - cellS * cols) / 2;
       const gy = areaY + (areaH - cellS * rows) / 2;
@@ -483,14 +483,14 @@
           ctx.strokeRect(gx + c * cellS, gy + r * cellS, cellS, cellS);
           if (tMap[`${r},${c}`]) {
             ctx.fillStyle = '#1d4e89';
-            ctx.font = `700 ${mmToPx(6, d)}px "PingFang TC",sans-serif`;
-            ctx.fillText(tMap[`${r},${c}`], gx + c * cellS + 16, gy + r * cellS + cellS / 2);
+            ctx.font = `700 ${Math.min(mmToPx(6, d), Math.round(cellS * 0.22))}px "PingFang TC",sans-serif`;
+            ctx.fillText(tMap[`${r},${c}`], gx + c * cellS + 10, gy + r * cellS + cellS / 2);
           }
         }
       }
     } else if (project.templateId === 'B') {
-      const tiles = project.components.mapTiles || [];
-      const cols = 6;
+      const tiles = (project.components.mapTiles || []).slice(0, bc.mapTilesCount);
+      const cols = tiles.length <= 16 ? 4 : (tiles.length <= 30 ? 6 : 8);
       const rows = Math.ceil(tiles.length / cols);
       const cw = areaW / cols, ch = areaH / rows;
       tiles.forEach((t, idx) => {

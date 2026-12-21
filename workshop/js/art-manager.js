@@ -94,20 +94,22 @@
       </div>`;
 
     if (project.templateId === 'A') {
-      const [cols, rows] = (project.answers.A01 || '3x4').split('x').map(Number);
+      const bc = window.RulesEngine.getBoardConfig(project);
+      const cols = bc.cols, rows = bc.rows;
       const tMap = {};
       (project.components.terrainCells || []).forEach(tc => { tMap[`${tc.r},${tc.c}`] = tc.type; });
+      const cellH = Math.max(14, Math.min(26, Math.floor(155 / rows)));
       let gridCells = '';
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const tt = tMap[`${r},${c}`] || '';
-          gridCells += `<div style="border:1.5px solid #222;height:26mm;display:flex;align-items:center;justify-content:center;font-size:8.5pt;">${esc(tt)}</div>`;
+          gridCells += `<div style="border:1.5px solid #222;height:${cellH}mm;display:flex;align-items:center;justify-content:center;font-size:8pt;">${esc(tt)}</div>`;
         }
       }
       const dirSymsA = { NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
       const rA = window.RulesEngine.getTemplateARosters(project);
-      protoBody += `<h3>一、我的 ${cols}×${rows} 棋盤</h3>
-        <div style="display:grid;grid-template-columns:repeat(${cols},1fr);max-width:140mm;margin:auto;border:2px solid #111;padding:3px;gap:2px;">${gridCells}</div>
+      protoBody += `<h3>一、我的 ${bc.gridLabel} 棋盤（實體尺寸：${esc(bc.sizeLabel)}）</h3>
+        <div style="display:grid;grid-template-columns:repeat(${cols},1fr);max-width:160mm;margin:auto;border:2px solid #111;padding:3px;gap:2px;">${gridCells}</div>
         <h3>二、剪裁雙陣營棋片（${esc(rA.campNames.blue)} ${rA.bluePieces.length} 枚 ＋ ${esc(rA.campNames.orange)} ${rA.orangePieces.length} 枚，標示移動方向）</h3>
         <div class="grid-9">
           ${[{ camp: rA.campNames.blue, list: rA.bluePieces }, { camp: rA.campNames.orange, list: rA.orangePieces }].map(({ camp, list }) => list.map(p => `<div style="border:1.4px dashed #222;padding:5px;text-align:center;border-radius:6px;">
@@ -117,8 +119,9 @@
           </div>`).join('')).join('')}
         </div>`;
     } else if (project.templateId === 'B') {
-      const tiles = project.components.mapTiles || [];
-      protoBody += `<h3>一、我的 ${tiles.length} 格冒險地圖</h3>
+      const bc = window.RulesEngine.getBoardConfig(project);
+      const tiles = (project.components.mapTiles || []).slice(0, bc.mapTilesCount);
+      protoBody += `<h3>一、我的 ${tiles.length} 格冒險地圖（實體尺寸：${esc(bc.sizeLabel)}）</h3>
         <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:2px;border:2px solid #111;padding:3px;">
           ${tiles.map(t => `<div style="border:1px solid #444;min-height:20mm;padding:3px;font-size:8pt;"><strong>${t.index}. ${esc(t.label)}</strong><br>${esc(t.desc)}</div>`).join('')}
         </div>

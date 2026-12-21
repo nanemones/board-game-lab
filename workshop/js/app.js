@@ -941,6 +941,89 @@
       </div>`;
   }
 
+  function renderBoardSizeCustomizer(proj, readOnly, opts) {
+    const dis = readOnly ? 'disabled' : '';
+    const bc = Rules.getBoardConfig(proj);
+    const isA = proj.templateId === 'A';
+    const isB = proj.templateId === 'B';
+    if (!isA && !isB) return '';
+
+    const cellCmW = isA ? Math.round(((bc.widthCm - 2.4) / bc.cols) * 10) / 10 : null;
+    const cellCmH = isA ? Math.round(((bc.heightCm - 4.4) / bc.rows) * 10) / 10 : null;
+    const cellMin = isA ? Math.min(cellCmW, cellCmH) : null;
+
+    return `
+      <div class="q-block" style="background:#f3faf6;border:1.5px solid var(--teal);margin-top:${opts?.inStep3 ? '0.7rem' : '0'};margin-bottom:0.85rem;">
+        <div class="q-header">
+          <strong>📐 棋盤格數與實體尺寸自訂面板</strong>
+          <span class="badge badge-ok">${isA ? `${bc.gridLabel}（共 ${bc.totalCells} 格）` : `共 ${bc.mapTilesCount} 格`}｜${esc(bc.sizeLabel)}</span>
+        </div>
+
+        <div class="grid-2" style="align-items:start;">
+          <div>
+            ${isA ? `
+              <div style="font-size:0.84rem;font-weight:700;margin-bottom:0.35rem;">1. 棋盤格數（可自由設定 3～8 欄 × 3～8 列）：</div>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+                ${['3x4', '4x4', '5x5'].map(preset => `<button type="button" class="btn-sm ${proj.answers.A01 === preset ? 'btn-primary' : ''}" data-bd-preset-a="${preset}" ${dis}>${preset.replace('x', '×')}</button>`).join('')}
+                <button type="button" class="btn-sm ${proj.answers.A01 === 'custom' ? 'btn-primary' : 'btn-gold'}" data-bd-preset-a="custom" ${dis}>⚡ 自訂格數</button>
+              </div>
+              <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <strong style="font-size:0.84rem;">欄數（寬）：</strong>
+                  <button type="button" class="btn-sm" data-bd-adj="cols" data-bd-d="-1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.cols <= 3) ? 'disabled' : ''}>－</button>
+                  <strong style="min-width:26px;text-align:center;">${bc.cols}</strong>
+                  <button type="button" class="btn-sm btn-primary" data-bd-adj="cols" data-bd-d="1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.cols >= 8) ? 'disabled' : ''}>＋</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                  <strong style="font-size:0.84rem;">列數（高）：</strong>
+                  <button type="button" class="btn-sm" data-bd-adj="rows" data-bd-d="-1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.rows <= 3) ? 'disabled' : ''}>－</button>
+                  <strong style="min-width:26px;text-align:center;">${bc.rows}</strong>
+                  <button type="button" class="btn-sm btn-primary" data-bd-adj="rows" data-bd-d="1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.rows >= 8) ? 'disabled' : ''}>＋</button>
+                </div>
+              </div>
+              <div style="font-size:0.8rem;color:${cellMin < 3.0 ? 'var(--danger)' : 'var(--muted)'};margin-top:0.35rem;">
+                📏 換算單格約 <strong>${cellCmW} × ${cellCmH} cm</strong>${cellMin < 3.0 ? '（⚠️ 格子偏小，建議把棋盤改大成 A3 或減少格數）' : '（空間充裕，好放動物棋子！）'}
+              </div>` : `
+              <div style="font-size:0.84rem;font-weight:700;margin-bottom:0.35rem;">1. 冒險地圖總格數（可自由設定 12～48 格）：</div>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+                ${['20', '24', '30'].map(preset => `<button type="button" class="btn-sm ${proj.answers.B02 === preset ? 'btn-primary' : ''}" data-bd-preset-b="${preset}" ${dis}>${preset} 格</button>`).join('')}
+                <button type="button" class="btn-sm ${proj.answers.B02 === 'custom' ? 'btn-primary' : 'btn-gold'}" data-bd-preset-b="custom" ${dis}>⚡ 自訂格數</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:0.84rem;">總格數：</strong>
+                <button type="button" class="btn-sm" data-bd-adj="tiles" data-bd-d="-2" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount <= 12) ? 'disabled' : ''}>－2</button>
+                <button type="button" class="btn-sm" data-bd-adj="tiles" data-bd-d="-1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount <= 12) ? 'disabled' : ''}>－1</button>
+                <input type="number" id="bd-tiles-input" min="12" max="48" value="${bc.mapTilesCount}" style="width:74px;min-height:34px;text-align:center;font-weight:800;" ${dis}>
+                <button type="button" class="btn-sm btn-primary" data-bd-adj="tiles" data-bd-d="1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount >= 48) ? 'disabled' : ''}>＋1</button>
+                <button type="button" class="btn-sm btn-primary" data-bd-adj="tiles" data-bd-d="2" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount >= 48) ? 'disabled' : ''}>＋2</button>
+              </div>`}
+          </div>
+
+          <div>
+            <div style="font-size:0.84rem;font-weight:700;margin-bottom:0.35rem;">2. 棋盤實體印刷大小：</div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
+              <button type="button" class="btn-sm ${bc.boardSizeMode === 'A4' ? 'btn-primary' : ''}" data-bd-size="A4" ${dis}>A4 (21×29.7cm)</button>
+              <button type="button" class="btn-sm ${bc.boardSizeMode === 'A3' ? 'btn-primary' : ''}" data-bd-size="A3" ${dis}>A3 (29.7×42cm)</button>
+              <button type="button" class="btn-sm ${bc.boardSizeMode === 'CUSTOM' ? 'btn-primary' : 'btn-gold'}" data-bd-size="CUSTOM" ${dis}>📐 自訂公分大小</button>
+            </div>
+            ${bc.boardSizeMode === 'CUSTOM' ? `
+              <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:4px;">寬度(cm)：
+                  <input type="number" id="bd-cm-w" min="12" max="42" step="1" value="${bc.widthCm}" style="width:72px;min-height:34px;text-align:center;" ${dis}>
+                </label>
+                <span>×</span>
+                <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:4px;">高度(cm)：
+                  <input type="number" id="bd-cm-h" min="12" max="42" step="1" value="${bc.heightCm}" style="width:72px;min-height:34px;text-align:center;" ${dis}>
+                </label>
+              </div>
+              <div style="font-size:0.78rem;color:var(--teal);margin-top:4px;">
+                🖨️ 送印 PDF 會依精準尺寸 <strong>${bc.widthCm}×${bc.heightCm} cm</strong> 輸出（可排入 <strong>${bc.printSheetTier}</strong> 厚紙裁切，範圍 12～42 cm）。
+              </div>` : `<div style="font-size:0.8rem;color:var(--muted);">目前使用標準 ${esc(bc.sizeLabel)}；若想做正方形（例如 25×25 cm）或特定尺寸，點「📐 自訂公分大小」即可設定！</div>`}
+          </div>
+        </div>
+      </div>`;
+  }
+
   // --- STEP 03: 設計遊戲機制 (Dynamic Branching A01~E07) ---
   function renderStep3(proj, settings, readOnly) {
     const tpl = Rules.getTemplate(proj.templateId);
@@ -973,6 +1056,7 @@
               </button>`;
             }).join('')}
           </div>
+          ${(q.id === 'A01' && cur === 'custom') || (q.id === 'B02' && cur === 'custom') ? renderBoardSizeCustomizer(proj, readOnly, { inStep3: true }) : ''}
         </div>`;
       }).join('')}
       <div class="q-block">
@@ -988,8 +1072,9 @@
 
     if (proj.templateId === 'A') {
       const rA = Rules.getTemplateARosters(proj);
+      const bc = Rules.getBoardConfig(proj);
       const pieces = proj.components.pieces || [];
-      const [cols, rows] = (a.A01 || '3x4').split('x').map(Number);
+      const cols = bc.cols, rows = bc.rows;
       const extended = a.A03 === 'extended_2step' || a.A03 === 'jump_move';
       const dirKeys3 = ['NW', 'N', 'NE', 'W', 'C', 'E', 'SW', 'S', 'SE'];
       const dirSyms = { NW: '↖', N: '↑', NE: '↗', W: '←', C: '★', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
@@ -1039,6 +1124,7 @@
         </div>` : '';
 
       return `
+        ${renderBoardSizeCustomizer(proj, readOnly)}
         <div class="q-block" style="background:var(--hint);margin-bottom:0.85rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.55rem;">
             <div>
@@ -1130,8 +1216,8 @@
         </div>
         ${a.A07 && a.A07 !== 'none' ? `
           <div class="q-block">
-            <h4>🏞️ 棋盤特殊地形放置器（點選格子切換「${esc(a.A07)}」地形，建議最多放 2 格且勿封死通道）</h4>
-            <div class="play-grid" style="grid-template-columns:repeat(${cols},1fr);max-width:340px;">
+            <h4>🏞️ 棋盤特殊地形放置器（${bc.gridLabel}，點選格子切換「${esc(a.A07)}」地形，建議勿封死通道）</h4>
+            <div class="play-grid" style="grid-template-columns:repeat(${cols},1fr);max-width:${cols >= 6 ? '500px' : '360px'};">
               ${Array.from({ length: rows * cols }).map((_, i) => {
                 const r = Math.floor(i / cols), c = i % cols;
                 const has = !!tMap[`${r},${c}`];
@@ -1144,13 +1230,14 @@
     }
 
     if (proj.templateId === 'B') {
-      const size = Number(a.B02 || 24);
+      const bc = Rules.getBoardConfig(proj);
+      const size = bc.mapTilesCount;
       const tiles = proj.components.mapTiles || [];
       while (tiles.length < size) tiles.push({ index: tiles.length + 1, type: 'normal', label: `生態格 ${tiles.length + 1}`, desc: '平安前進' });
       const events = proj.components.events || [];
-      const cycleTypes = ['normal', 'resource', 'event', 'forward', 'backward', 'reward', 'crisis', 'rest', 'shop'];
       return `
-        <h3>🗺️ 互動地圖格子編輯器（點選中間格子可循環切換類型！）</h3>
+        ${renderBoardSizeCustomizer(proj, readOnly)}
+        <h3>🗺️ 互動地圖格子編輯器（目前 ${size} 格；點選中間格子可循環切換類型！）</h3>
         <div class="map-editor-grid" style="margin-bottom:1rem;">
           ${tiles.slice(0, size).map((t, i) => `
             <button type="button" class="map-tile-btn t-${esc(t.type)}" data-map-idx="${i}" ${(readOnly || i === 0 || (i === size - 1 && a.B01 !== 'loop')) ? 'disabled' : ''}>
@@ -1540,11 +1627,19 @@
           <h3>💰 出版預算即時試算（目標 ≤ \$${budget.limit} 元）</h3>
           <p style="font-size:0.82rem;color:var(--muted);">${esc(budget.disclaimer)}</p>
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.7rem;">
-            ${budget.specs.boardNeeded ? `<label style="font-size:0.86rem;">棋盤尺寸：
-              <select id="po-board" style="width:auto;min-height:34px;padding:2px 8px;" ${dis}>
-                <option value="A4" ${budget.boardSize === 'A4' ? 'selected' : ''}>A4 (\$${settings.unitPrices.boardA4})</option>
-                <option value="A3" ${budget.boardSize === 'A3' ? 'selected' : ''}>A3 (\$${settings.unitPrices.boardA3})</option>
-              </select></label>` : ''}
+            ${budget.specs.boardNeeded ? (() => {
+              const bc = Rules.getBoardConfig(proj);
+              return `<label style="font-size:0.86rem;">棋盤尺寸：
+                <select id="po-board" style="width:auto;min-height:34px;padding:2px 8px;" ${dis}>
+                  <option value="A4" ${bc.boardSizeMode === 'A4' ? 'selected' : ''}>A4 (21×29.7cm, \$${settings.unitPrices.boardA4})</option>
+                  <option value="A3" ${bc.boardSizeMode === 'A3' ? 'selected' : ''}>A3 (29.7×42cm, \$${settings.unitPrices.boardA3})</option>
+                  <option value="CUSTOM" ${bc.boardSizeMode === 'CUSTOM' ? 'selected' : ''}>自訂公分 (${bc.widthCm}×${bc.heightCm}cm)</option>
+                </select></label>
+                ${bc.boardSizeMode === 'CUSTOM' ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.84rem;">
+                  寬 <input type="number" id="po-cm-w" min="12" max="42" value="${bc.widthCm}" style="width:62px;min-height:32px;text-align:center;" ${dis}> ×
+                  高 <input type="number" id="po-cm-h" min="12" max="42" value="${bc.heightCm}" style="width:62px;min-height:32px;text-align:center;" ${dis}> cm
+                </span>` : ''}`;
+            })() : ''}
             ${budget.specs.cardCount > 0 ? `<label style="font-size:0.86rem;display:inline-flex;align-items:center;gap:4px;">
               <input type="checkbox" id="po-corner" style="width:18px;min-height:18px;" ${po.cornerRounding ? 'checked' : ''} ${dis}> 卡牌導圓角加工
             </label>` : ''}
@@ -1776,6 +1871,95 @@
     });
     const crn = document.getElementById('custom-rule-notes');
     if (crn) crn.oninput = () => { proj.customRuleNotes = crn.value; autoSave(proj); };
+
+    // STEP 3 & STEP 4: Custom Board Grid & Physical Size Controls
+    const ensureCustomBoard = () => {
+      const bc = Rules.getBoardConfig(proj);
+      proj.components.customBoard = proj.components.customBoard || { cols: bc.cols, rows: bc.rows, tiles: bc.mapTilesCount, widthCm: bc.widthCm || 25, heightCm: bc.heightCm || 25 };
+      proj.printOptions = proj.printOptions || {};
+    };
+    root.querySelectorAll('[data-bd-preset-a]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const val = btn.dataset.bdPresetA;
+        proj.answers.A01 = val;
+        if (val === 'custom') ensureCustomBoard();
+        const fixes = Rules.applySafeCompatibilityFix(proj);
+        if (fixes.length) state.impactAlert = fixes;
+        autoSave(proj); render();
+      };
+    });
+    root.querySelectorAll('[data-bd-preset-b]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const val = btn.dataset.bdPresetB;
+        proj.answers.B02 = val;
+        if (val === 'custom') ensureCustomBoard();
+        autoSave(proj); render();
+      };
+    });
+    root.querySelectorAll('[data-bd-adj]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        ensureCustomBoard();
+        const k = btn.dataset.bdAdj, d = Number(btn.dataset.bdD);
+        if (k === 'cols' || k === 'rows') {
+          proj.answers.A01 = 'custom';
+          const bc = Rules.getBoardConfig(proj);
+          const cur = k === 'cols' ? bc.cols : bc.rows;
+          proj.components.customBoard[k] = Math.max(3, Math.min(8, cur + d));
+        } else if (k === 'tiles') {
+          proj.answers.B02 = 'custom';
+          const bc = Rules.getBoardConfig(proj);
+          proj.components.customBoard.tiles = Math.max(12, Math.min(48, bc.mapTilesCount + d));
+        }
+        autoSave(proj); render();
+      };
+    });
+    const tilesInp = document.getElementById('bd-tiles-input');
+    if (tilesInp) tilesInp.onchange = () => {
+      if (readOnly) return;
+      ensureCustomBoard();
+      proj.answers.B02 = 'custom';
+      proj.components.customBoard.tiles = Math.max(12, Math.min(48, Number(tilesInp.value || 24)));
+      autoSave(proj); render();
+    };
+    root.querySelectorAll('[data-bd-size]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        ensureCustomBoard();
+        const mode = btn.dataset.bdSize;
+        proj.printOptions.boardSize = mode;
+        if (mode === 'CUSTOM') {
+          proj.printOptions.customWidthCm = proj.printOptions.customWidthCm || 25;
+          proj.printOptions.customHeightCm = proj.printOptions.customHeightCm || 25;
+        }
+        autoSave(proj); render();
+      };
+    });
+    const bindCmPair = (idW, idH) => {
+      const wEl = document.getElementById(idW), hEl = document.getElementById(idH);
+      const apply = () => {
+        if (readOnly) return;
+        ensureCustomBoard();
+        proj.printOptions.boardSize = 'CUSTOM';
+        if (wEl) {
+          const v = Math.max(12, Math.min(42, Number(wEl.value || 25)));
+          proj.printOptions.customWidthCm = v;
+          proj.components.customBoard.widthCm = v;
+        }
+        if (hEl) {
+          const v = Math.max(12, Math.min(42, Number(hEl.value || 25)));
+          proj.printOptions.customHeightCm = v;
+          proj.components.customBoard.heightCm = v;
+        }
+        autoSave(proj); render();
+      };
+      if (wEl) wEl.onchange = apply;
+      if (hEl) hEl.onchange = apply;
+    };
+    bindCmPair('bd-cm-w', 'bd-cm-h');
+    bindCmPair('po-cm-w', 'po-cm-h');
 
     // STEP 4: Template A (Symmetric & Asymmetric Camp Roster Controls)
     const ensureCampRosters = () => {
@@ -2267,7 +2451,15 @@
 
     // STEP 7: Print options
     const poBoard = document.getElementById('po-board');
-    if (poBoard) poBoard.onchange = () => { proj.printOptions = proj.printOptions || {}; proj.printOptions.boardSize = poBoard.value; autoSave(proj); render(); };
+    if (poBoard) poBoard.onchange = () => {
+      proj.printOptions = proj.printOptions || {};
+      proj.printOptions.boardSize = poBoard.value;
+      if (poBoard.value === 'CUSTOM') {
+        proj.printOptions.customWidthCm = proj.printOptions.customWidthCm || 25;
+        proj.printOptions.customHeightCm = proj.printOptions.customHeightCm || 25;
+      }
+      autoSave(proj); render();
+    };
     const poCorner = document.getElementById('po-corner');
     if (poCorner) poCorner.onchange = () => { proj.printOptions = proj.printOptions || {}; proj.printOptions.cornerRounding = poCorner.checked; autoSave(proj); render(); };
 

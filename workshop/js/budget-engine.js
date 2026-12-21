@@ -28,11 +28,14 @@
     }
 
     // 2. Board
-    const bSize = specs.boardNeeded ? (po.boardSize || specs.suggestedBoardSize || 'A4') : 'NONE';
+    const bc = window.RulesEngine.getBoardConfig(project);
+    const bSize = specs.boardNeeded ? bc.printSheetTier : 'NONE';
     if (bSize === 'A3') {
-      items.push({ key: 'board', name: 'A3 棋盤／冒險地圖（厚紙輸出）', cost: Number(u.boardA3) });
+      const lbl = bc.boardSizeMode === 'CUSTOM' ? `棋盤／地圖：${bc.sizeLabel}` : 'A3 棋盤／冒險地圖（厚紙輸出）';
+      items.push({ key: 'board', name: lbl, cost: Number(u.boardA3) });
     } else if (bSize === 'A4') {
-      items.push({ key: 'board', name: 'A4 棋盤／任務紀錄板（厚紙輸出）', cost: Number(u.boardA4) });
+      const lbl = bc.boardSizeMode === 'CUSTOM' ? `棋盤／地圖：${bc.sizeLabel}` : 'A4 棋盤／任務紀錄板（厚紙輸出）';
+      items.push({ key: 'board', name: lbl, cost: Number(u.boardA4) });
     }
 
     // 3. Tokens / Generic components
@@ -141,7 +144,7 @@
         version: p.version || 'V1',
         status: p.teacherReview?.status || p.status || 'draft',
         cards: b.specs.cardCount,
-        board: b.boardSize,
+        board: b.boardSize === 'NONE' ? 'NONE' : (window.RulesEngine.getBoardConfig(p).boardSizeMode === 'CUSTOM' ? `${window.RulesEngine.getBoardConfig(p).widthCm}×${window.RulesEngine.getBoardConfig(p).heightCm}cm(${b.boardSize})` : b.boardSize),
         pieces,
         dice: b.specs.needsDice,
         meeples: b.specs.needsMeeples,

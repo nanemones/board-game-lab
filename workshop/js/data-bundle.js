@@ -513,6 +513,16 @@ window.WORKSHOP_DATA = {
               "isAdvanced": true,
               "effect": "共 25 格，雙方可用 4 至 6 枚棋子，適合多種地形與長距離移動角色。",
               "ruleText": "本遊戲使用 5欄×5列 的 25 格大型棋盤。"
+            },
+            {
+              "value": "custom",
+              "label": "⚡ 自訂棋盤格數與大小（自由決定 3～8 欄 × 3～8 列，及實體公分尺寸！）",
+              "cols": 6,
+              "rows": 5,
+              "maxPieces": 8,
+              "boardPrintSize": "A3",
+              "effect": "可自由設定棋盤的欄數、列數（3×3 到 8×8），並決定實體印刷尺寸（A4／A3／自訂長寬公分）。",
+              "ruleText": "本遊戲採用設計師自訂格數與實體尺寸的專屬棋盤。"
             }
           ]
         },
@@ -539,6 +549,12 @@ window.WORKSHOP_DATA = {
                 "asymmetric"
               ],
               "5x5": [
+                "4",
+                "5",
+                "6",
+                "asymmetric"
+              ],
+              "custom": [
                 "4",
                 "5",
                 "6",
@@ -1073,6 +1089,14 @@ window.WORKSHOP_DATA = {
               "isAdvanced": true,
               "effect": "可放進豐富的多樣棲地與商店互動。",
               "ruleText": "整張冒險地圖共分為 30 格。"
+            },
+            {
+              "value": "custom",
+              "label": "⚡ 自訂地圖格數與大小（自由決定 12～48 格，及實體公分尺寸！）",
+              "tiles": 28,
+              "boardPrintSize": "A3",
+              "effect": "自由設定冒險地圖總格數（12～48 格）與實體印刷尺寸（A4／A3／自訂公分）。",
+              "ruleText": "本遊戲採用設計師自訂格數與實體尺寸的專屬冒險地圖。"
             }
           ]
         },
