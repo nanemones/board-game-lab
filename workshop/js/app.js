@@ -24,10 +24,52 @@
     impactAlert: [],
     editingArtId: null,
     editingArtParams: null,
+    previewArtId: null,
+    previewArtShowOriginal: false,
     printSheet: 'A4',
     printBleed: 3,
     saveStatus: '已就緒'
   };
+
+  const DIR_SYMS = {
+    NW: '↖', N: '↑', NE: '↗', W: '←', C: '★', E: '→', SW: '↙', S: '↓', SE: '↘',
+    N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→'
+  };
+
+  function renderPieceDirDots(dirs) {
+    const active = dirs || [];
+    const baseDirs = ['NW', 'N', 'NE', 'W', 'E', 'SW', 'S', 'SE'];
+    const mapped = new Set();
+    const twoStepOn = new Set();
+    active.forEach(d => {
+      if (d === 'N2') { mapped.add('N'); twoStepOn.add('N'); }
+      else if (d === 'S2') { mapped.add('S'); twoStepOn.add('S'); }
+      else if (d === 'W2') { mapped.add('W'); twoStepOn.add('W'); }
+      else if (d === 'E2') { mapped.add('E'); twoStepOn.add('E'); }
+      else if (baseDirs.includes(d)) mapped.add(d);
+    });
+    return baseDirs.filter(d => mapped.has(d)).map(d => {
+      const is2 = twoStepOn.has(d);
+      const sym = is2 ? (DIR_SYMS[d + '2'] || DIR_SYMS[d]) : DIR_SYMS[d];
+      return `<span class="piece-dir-dot d-${d} ${is2 ? 'is-2step' : ''}" aria-hidden="true">${sym}</span>`;
+    }).join('');
+  }
+
+  function renderMiniDirGrid(dirs) {
+    const set = new Set(dirs || []);
+    const cells = ['NW', 'N', 'NE', 'W', 'C', 'E', 'SW', 'S', 'SE'];
+    return `<div class="mini-dir-grid">${cells.map(k => {
+      if (k === 'C') return '<span class="mini-dir-cell mid">★</span>';
+      if (set.has(k + '2')) return `<span class="mini-dir-cell on-2step" title="可走2格">${DIR_SYMS[k]}2</span>`;
+      if (set.has(k)) return `<span class="mini-dir-cell on">${DIR_SYMS[k]}</span>`;
+      return '<span class="mini-dir-cell">·</span>';
+    }).join('')}</div>`;
+  }
+
+  function formatDirsArrows(dirs) {
+    if (!dirs || !dirs.length) return '尚未設定';
+    return dirs.map(d => DIR_SYMS[d] || d).join(' ');
+  }
 
   function buildBaseTemplateProject(tid) {
     const tpl = Rules.getTemplate(tid);
@@ -63,7 +105,7 @@
     let defaultItemsHtml = '';
     if (tpl.id === 'A') {
       defaultItemsHtml = (tpl.defaultComponents.pieces || []).slice(0, 4).map(p =>
-        `<span class="badge badge-info" style="margin:3px;">${p.isLeader ? '👑' : '♟️'} ${esc(p.name)}（${esc(p.roleType)}：${(p.dirs || []).join('/')}）</span>`
+        `<span class="badge badge-info" style="margin:3px;">${p.isLeader ? '👑' : '♟️'} ${esc(p.name)}（${esc(p.roleType)}：${esc(formatDirsArrows(p.dirs))}）</span>`
       ).join('');
     } else if (tpl.id === 'B') {
       defaultItemsHtml = (tpl.defaultComponents.events || []).slice(0, 6).map(ev =>
@@ -260,7 +302,11 @@
     if (opts && opts.projectId !== undefined) state.projectId = opts.projectId;
     if (opts && opts.step) state.step = opts.step;
     state.impactAlert = [];
-    if (view !== 'wizard') state.editingArtId = null;
+    if (view !== 'wizard') {
+      state.editingArtId = null;
+      state.previewArtId = null;
+      state.previewArtShowOriginal = false;
+    }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -761,7 +807,8 @@
           </div>
           <button type="button" class="btn-primary" id="wiz-next" ${state.step >= 8 ? 'disabled' : ''}>下一步 →</button>
         </div>
-      </div>`;
+      </div>
+      ${renderArtModals(proj, readOnly)}`;
 
     // Bind stepper & footer
     root.querySelectorAll('[data-go-step]').forEach(b => {
@@ -950,22 +997,37 @@
       (proj.components.terrainCells || []).forEach(tc => { tMap[`${tc.r},${tc.c}`] = tc.type; });
 
       return `
-        <h3>🐾 動物棋子設計表（目前啟用 ${count} 枚；點選方向格設定走法！）</h3>
+        <h3>🐾 動物棋子設計表（目前啟用 ${count} 枚；點選方向格，右側動物面板會即時顯示選定方向！）</h3>
         <div class="grid-2">
-          ${pieces.slice(0, count).map((p, idx) => `
-            <div class="q-block">
-              <div class="q-header"><strong>${esc(p.id)}・${esc(p.roleType)}</strong> ${p.isLeader ? '<span class="badge badge-warn">👑 首領</span>' : ''}</div>
+          ${pieces.slice(0, count).map((p, idx) => {
+            const artThumb = proj.artAssets?.[p.id]?.thumbDataUrl || '';
+            return `<div class="q-block">
+              <div class="q-header">
+                <strong>${esc(p.id)}・${esc(p.roleType)}</strong>
+                <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  ${p.isLeader ? '<span class="badge badge-warn">👑 首領</span>' : ''}
+                  <span class="badge badge-ok">方向：${esc(formatDirsArrows(p.dirs))}</span>
+                </div>
+              </div>
               <div class="grid-2" style="margin-bottom:0.5rem;">
                 <div><label style="font-size:0.84rem;">角色名稱</label><input type="text" data-pa-idx="${idx}" data-pa-f="name" value="${esc(p.name)}" ${dis}></div>
                 <div><label style="font-size:0.84rem;">動物／生物種類</label><input type="text" data-pa-idx="${idx}" data-pa-f="species" value="${esc(p.species)}" ${dis}></div>
               </div>
-              <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
+              <div style="display:flex;gap:0.9rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
                 <div>
                   <div style="font-size:0.82rem;font-weight:700;margin-bottom:3px;">點選 3×3 移動方向：</div>
                   <div class="dir-picker" style="grid-template-columns:repeat(3,38px);">
                     ${dirKeys3.map(dk => dk === 'C'
                       ? '<button type="button" class="dir-cell center" disabled>★</button>'
                       : `<button type="button" class="dir-cell ${(p.dirs || []).includes(dk) ? 'active' : ''}" data-dir-idx="${idx}" data-dir-k="${dk}" ${dis}>${dirSyms[dk]}</button>`).join('')}
+                  </div>
+                </div>
+                <div style="text-align:center;">
+                  <div style="font-size:0.8rem;font-weight:700;color:var(--pine);margin-bottom:3px;">動物棋片面板預覽：</div>
+                  <div class="piece-token-preview p0" style="margin:0 auto;">
+                    ${renderPieceDirDots(p.dirs)}
+                    ${artThumb ? `<img src="${artThumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.4rem;line-height:1;">${p.isLeader ? '👑' : '🐾'}</div>`}
+                    <strong data-pa-preview-name="${idx}" style="font-size:0.78rem;line-height:1.15;">${esc(p.name || '未命名')}</strong>
                   </div>
                 </div>
                 ${extended ? `<div>
@@ -977,7 +1039,8 @@
               </div>
               <label style="font-size:0.84rem;">設計理由與生態特色：</label>
               <input type="text" data-pa-idx="${idx}" data-pa-f="reason" value="${esc(p.reason || '')}" ${dis}>
-            </div>`).join('')}
+            </div>`;
+          }).join('')}
         </div>
         ${a.A07 && a.A07 !== 'none' ? `
           <div class="q-block">
@@ -1213,45 +1276,122 @@
       </details>`;
   }
 
-  // --- STEP 06: 手繪美術素材管理與裁切 ---
-  function renderStep6(proj, readOnly) {
+  // --- Art Lightbox Preview Modal & iPad/Tablet Touch-Friendly Crop Editor Modal ---
+  function renderArtModals(proj, readOnly) {
     const assets = Rules.getRequiredArtAssets(proj);
-    const doneCount = assets.filter(a => proj.artAssets && proj.artAssets[a.id]).length;
-    const dis = readOnly ? 'disabled' : '';
+    let html = '';
 
-    let editorHtml = '';
-    if (state.editingArtId && !readOnly) {
-      const p = state.editingArtParams || { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false };
-      const thumb = proj.artAssets?.[state.editingArtId]?.thumbDataUrl || '';
-      editorHtml = `
-        <div class="panel panel-tint" style="border:2px solid var(--teal);">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h3>✂️ 調整手繪掃描圖：${esc(state.editingArtId)}（保留高解析原始檔，隨時可還原）</h3>
-            <button type="button" class="btn-sm" id="art-edit-close">關閉編輯</button>
-          </div>
-          <div class="grid-2" style="align-items:center;">
-            <div style="text-align:center;">
-              <img id="art-edit-preview" src="${thumb}" style="max-width:260px;max-height:260px;border:2px solid var(--pine);border-radius:10px;">
-            </div>
-            <div>
-              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
-                <button type="button" class="btn-sm" id="art-rot-l">↺ 左轉 90°</button>
-                <button type="button" class="btn-sm" id="art-rot-r">↻ 右轉 90°</button>
-                <button type="button" class="btn-sm" id="art-revert">↩️ 還原原稿設定</button>
+    // 1. Click-to-Preview Photo Lightbox Modal
+    if (state.previewArtId) {
+      const aid = state.previewArtId;
+      const meta = assets.find(a => a.id === aid) || { id: aid, name: aid, prompt: '' };
+      const up = proj.artAssets?.[aid];
+      if (up) {
+        const dimTxt = (up.naturalWidth && up.naturalHeight) ? `${up.naturalWidth} × ${up.naturalHeight} px` : '手繪原稿';
+        html += `
+          <div class="art-modal-backdrop" id="art-lightbox-backdrop" role="dialog" aria-modal="true">
+            <div class="art-modal-dialog" style="max-width:600px;">
+              <div class="art-modal-header">
+                <div>
+                  <span class="badge badge-ok">${esc(aid)}</span>
+                  <h3 style="margin:0.15rem 0 0;">🖼️ ${esc(meta.name)}（照片預覽）</h3>
+                </div>
+                <button type="button" class="btn-sm" id="art-lb-close">✕ 關閉</button>
               </div>
-              <label>縮放裁切 (${Math.round(p.zoom * 100)}%)：<input type="range" id="art-zoom" min="0.8" max="2.2" step="0.05" value="${p.zoom}"></label>
-              <label>水平移動 (${p.offsetX}%)：<input type="range" id="art-ox" min="-30" max="30" step="2" value="${p.offsetX}"></label>
-              <label>垂直移動 (${p.offsetY}%)：<input type="range" id="art-oy" min="-30" max="30" step="2" value="${p.offsetY}"></label>
-              <label>亮度 (${p.brightness}%)：<input type="range" id="art-bri" min="70" max="140" step="5" value="${p.brightness}"></label>
-              <label>對比 (${p.contrast}%)：<input type="range" id="art-con" min="70" max="150" step="5" value="${p.contrast}"></label>
-              <label style="display:flex;align-items:center;gap:0.4rem;margin:0.5rem 0;">
-                <input type="checkbox" id="art-clean" style="width:18px;min-height:18px;" ${p.cleanPaperBg ? 'checked' : ''}> 輕度去除紙張灰影背景（不改變筆觸）
-              </label>
-              <button type="button" class="btn-primary btn-sm" id="art-edit-save">✅ 套用調整</button>
+              <div class="lightbox-img-frame">
+                <img id="art-lb-img" src="${up.thumbDataUrl || ''}" alt="${esc(meta.name)}">
+                <div id="art-lb-loading" style="font-size:0.8rem;color:var(--muted);margin-top:4px;">⏳ 載入高解析圖片中...</div>
+              </div>
+              <div style="font-size:0.84rem;color:var(--muted);margin-bottom:0.75rem;">
+                檔案：${esc(up.fileName || aid)} ｜ 原圖尺寸：${esc(dimTxt)} ｜ 更新時間：${esc(Store.formatTime(up.updatedAt))}
+              </div>
+              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+                <button type="button" class="btn-sm" id="art-lb-toggle-orig">
+                  ${state.previewArtShowOriginal ? '✂️ 切換看「裁切微調後」效果' : '🖼️ 切換看「未裁切原始拍照圖」'}
+                </button>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                  ${!readOnly ? `<button type="button" class="btn-gold btn-sm" id="art-lb-goto-edit">✂️ 進入裁切微調</button>` : ''}
+                  <button type="button" class="btn-primary btn-sm" id="art-lb-close-2">完成關閉</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    // 2. Touch-Friendly Modal Crop & Adjust Editor (works smoothly on iPad / Tablet / Phone / Desktop)
+    if (state.editingArtId && !readOnly) {
+      const aid = state.editingArtId;
+      const meta = assets.find(a => a.id === aid) || { id: aid, name: aid };
+      const p = state.editingArtParams || { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false };
+      const thumb = proj.artAssets?.[aid]?.thumbDataUrl || '';
+      html += `
+        <div class="art-modal-backdrop" id="art-crop-backdrop" role="dialog" aria-modal="true">
+          <div class="art-modal-dialog">
+            <div class="art-modal-header">
+              <div>
+                <span class="badge badge-warn">保留高解析原稿・隨時可還原</span>
+                <h3 style="margin:0.15rem 0 0;">✂️ 裁切與微調：${esc(aid)}（${esc(meta.name)}）</h3>
+              </div>
+              <button type="button" class="btn-sm" id="art-edit-close">✕ 取消</button>
+            </div>
+            <div class="grid-2" style="align-items:start;">
+              <div style="text-align:center;">
+                <div class="crop-stage-wrap" id="art-crop-stage">
+                  <img id="art-edit-preview" src="${thumb}" alt="裁切預覽">
+                  <div class="crop-grid-overlay"></div>
+                </div>
+                <div id="art-crop-status" style="font-size:0.82rem;color:var(--teal);font-weight:700;margin-bottom:0.45rem;">
+                  👆 可直接在圖片上用手指拖曳位置，或用右側滑桿微調！
+                </div>
+                <div style="display:flex;gap:0.4rem;justify-content:center;flex-wrap:wrap;">
+                  <button type="button" class="btn-sm" id="art-rot-l">↺ 左轉 90°</button>
+                  <button type="button" class="btn-sm" id="art-rot-r">↻ 右轉 90°</button>
+                  <button type="button" class="btn-sm" id="art-zoom-out">➖ 縮小</button>
+                  <button type="button" class="btn-sm" id="art-zoom-in">➕ 放大</button>
+                  <button type="button" class="btn-sm" id="art-revert">↩️ 還原原稿</button>
+                </div>
+              </div>
+              <div>
+                <div class="crop-control-row">
+                  <div class="crop-ctrl-top"><span>🔍 縮放裁切</span><span id="art-val-zoom">${Math.round(p.zoom * 100)}%</span></div>
+                  <input type="range" id="art-zoom" min="0.8" max="2.4" step="0.05" value="${p.zoom}">
+                </div>
+                <div class="crop-control-row">
+                  <div class="crop-ctrl-top"><span>↔️ 水平移動</span><span id="art-val-ox">${p.offsetX}%</span></div>
+                  <input type="range" id="art-ox" min="-40" max="40" step="2" value="${p.offsetX}">
+                </div>
+                <div class="crop-control-row">
+                  <div class="crop-ctrl-top"><span>↕️ 垂直移動</span><span id="art-val-oy">${p.offsetY}%</span></div>
+                  <input type="range" id="art-oy" min="-40" max="40" step="2" value="${p.offsetY}">
+                </div>
+                <div class="crop-control-row">
+                  <div class="crop-ctrl-top"><span>☀️ 亮度調整</span><span id="art-val-bri">${p.brightness}%</span></div>
+                  <input type="range" id="art-bri" min="70" max="140" step="5" value="${p.brightness}">
+                </div>
+                <div class="crop-control-row">
+                  <div class="crop-ctrl-top"><span>🌓 對比度</span><span id="art-val-con">${p.contrast}%</span></div>
+                  <input type="range" id="art-con" min="70" max="150" step="5" value="${p.contrast}">
+                </div>
+                <label style="display:flex;align-items:center;gap:0.5rem;margin:0.55rem 0 0.8rem;cursor:pointer;font-size:0.9rem;">
+                  <input type="checkbox" id="art-clean" style="width:22px;min-height:22px;" ${p.cleanPaperBg ? 'checked' : ''}> 輕度去除紙張灰影背景（不改變筆觸）
+                </label>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                  <button type="button" class="btn-primary" id="art-edit-save" style="flex:1;">✅ 套用並儲存調整</button>
+                  <button type="button" id="art-edit-cancel-2">取消</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>`;
     }
+    return html;
+  }
+
+  // --- STEP 06: 手繪美術素材管理與裁切 ---
+  function renderStep6(proj, readOnly) {
+    const assets = Rules.getRequiredArtAssets(proj);
+    const doneCount = assets.filter(a => proj.artAssets && proj.artAssets[a.id]).length;
 
     return `
       <div class="alert alert-ok">
@@ -1270,16 +1410,15 @@
         </div>
       </div>
 
-      ${editorHtml}
-
       <div class="q-block">
         <div class="q-header">
-          <strong>🖼️ 第二步：專屬美術素材管理區（已完成 ${doneCount} / ${assets.length} 張）</strong>
+          <strong>🖼️ 第二步：專屬美術素材管理區（已完成 ${doneCount} / ${assets.length} 張；點擊已上傳照片即可放大預覽！）</strong>
           ${!readOnly ? `<label class="btn btn-sm btn-gold" style="margin:0;">📤 多檔批次上傳 (依序填入未完成項目)<input type="file" id="art-batch-upload" accept="image/png,image/jpeg" multiple style="display:none;"></label>` : ''}
         </div>
         <div class="grid-3">
           ${assets.map(a => {
             const up = proj.artAssets && proj.artAssets[a.id];
+            const hasImg = !!(up && up.thumbDataUrl);
             return `<div class="panel" style="padding:0.75rem;margin:0;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                 <strong>${esc(a.id)}</strong>
@@ -1287,12 +1426,12 @@
               </div>
               <div style="font-weight:700;font-size:0.94rem;">${esc(a.name)}</div>
               <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">${esc(a.prompt)}</div>
-              <div class="preview-art-box" style="height:110px;margin-bottom:6px;">
-                ${up && up.thumbDataUrl ? `<img src="${up.thumbDataUrl}" alt="${esc(a.name)}">` : `<span>尚未上傳手繪原稿<br>（${esc(a.sizeHint)}）</span>`}
+              <div class="preview-art-box ${hasImg ? 'clickable' : ''}" ${hasImg ? `data-art-preview="${esc(a.id)}" role="button" tabindex="0" title="點擊放大預覽照片"` : ''} style="height:122px;margin-bottom:6px;">
+                ${hasImg ? `<img src="${up.thumbDataUrl}" alt="${esc(a.name)}"><span class="preview-zoom-hint">🔍 點擊預覽</span>` : `<span>尚未上傳手繪原稿<br>（${esc(a.sizeHint)}）</span>`}
               </div>
               ${!readOnly ? `<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">
                 <label class="btn btn-sm btn-primary" style="flex:1;margin:0;">📷 拍照/上傳<input type="file" class="art-single-up" data-aid="${esc(a.id)}" accept="image/png,image/jpeg,application/pdf" style="display:none;"></label>
-                ${up ? `<button type="button" class="btn-sm" data-art-edit="${esc(a.id)}">✂️ 裁切微調</button>` : ''}
+                ${up ? `<button type="button" class="btn-sm btn-gold" data-art-edit="${esc(a.id)}">✂️ 裁切微調</button>` : ''}
               </div>` : ''}
             </div>`;
           }).join('')}
@@ -1344,9 +1483,9 @@
             <div style="font-size:0.8rem;color:var(--teal);font-weight:700;">${esc(DATA.common.course.courseName)}</div>
             <h2 style="font-size:1.5rem;margin:0.2rem 0;">${esc(proj.world?.gameName || '我的生態桌遊')}</h2>
             <p style="font-size:0.88rem;color:var(--muted);">${esc(proj.world?.tagline || proj.world?.ecoTopic || '')}</p>
-            <div class="preview-art-box" style="height:170px;margin:0.6rem 0;">
+            <div class="preview-art-box ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl ? 'clickable' : ''}" ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl ? `data-art-preview="${esc(proj.templateId + '-COVER-01')}" role="button" tabindex="0"` : ''} style="height:170px;margin:0.6rem 0;">
               ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl
-                ? `<img src="${proj.artAssets[`${proj.templateId}-COVER-01`].thumbDataUrl}">`
+                ? `<img src="${proj.artAssets[`${proj.templateId}-COVER-01`].thumbDataUrl}"><span class="preview-zoom-hint">🔍 點擊預覽</span>`
                 : '<span>[封面手繪原稿待上傳：COVER-01]</span>'}
             </div>
             <div style="font-size:0.84rem;font-weight:700;">設計師：${esc(proj.designerName || proj.studentCode)} ｜ ${esc(Rules.getTemplate(proj.templateId).players)} ｜ ${esc(proj.version || 'V1')}</div>
@@ -1362,16 +1501,23 @@
             return `<div class="preview-card-shell" style="border-color:${c.accent};">
               <div style="background:${c.accent};color:#fff;padding:3px 7px;border-radius:6px;font-size:0.76rem;font-weight:700;">${esc(c.badge)}</div>
               <div style="font-weight:800;font-size:1.05rem;margin-top:4px;">${esc(c.title)}</div>
-              <div class="preview-art-box">${thumb ? `<img src="${thumb}">` : `<span>[待手繪 ${esc(c.assetId)}]</span>`}</div>
+              <div class="preview-art-box ${thumb ? 'clickable' : ''}" ${thumb ? `data-art-preview="${esc(c.assetId)}" role="button" tabindex="0"` : ''}>${thumb ? `<img src="${thumb}"><span class="preview-zoom-hint">🔍</span>` : `<span>[待手繪 ${esc(c.assetId)}]</span>`}</div>
               <div style="font-size:0.82rem;font-weight:700;">${esc(c.subtitle)}</div>
               <div style="font-size:0.78rem;color:var(--teal);">${esc(c.footer)}</div>
             </div>`;
           }).join('') : (proj.components.pieces || []).slice(0, Number(proj.answers.A02 || 4)).map(p => {
             const thumb = proj.artAssets?.[p.id]?.thumbDataUrl;
-            return `<div class="preview-card-shell" style="width:170px;min-height:190px;">
-              <strong>${esc(p.name)}（${esc(p.roleType)}）</strong>
-              <div class="preview-art-box" style="height:90px;">${thumb ? `<img src="${thumb}">` : `<span>[待手繪 ${esc(p.id)}]</span>`}</div>
-              <div style="font-size:0.78rem;">方向：${(p.dirs || []).join(' ')}</div>
+            return `<div class="preview-card-shell" style="width:190px;min-height:225px;align-items:center;text-align:center;">
+              <strong style="font-size:0.94rem;">${p.isLeader ? '👑 ' : ''}${esc(p.name)}（${esc(p.roleType)}）</strong>
+              <div class="piece-token-preview p0 ${thumb ? 'clickable' : ''}" ${thumb ? `data-art-preview="${esc(p.id)}" role="button" tabindex="0" style="cursor:zoom-in;" title="點擊放大預覽原稿"` : ''}>
+                ${renderPieceDirDots(p.dirs)}
+                ${thumb ? `<img src="${thumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.45rem;">${p.isLeader ? '👑' : '🐾'}</div>`}
+                <strong style="font-size:0.78rem;">${esc(p.name)}</strong>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+                ${renderMiniDirGrid(p.dirs)}
+                <div style="font-size:0.76rem;text-align:left;color:var(--teal);font-weight:700;">方向：<br>${esc(formatDirsArrows(p.dirs))}</div>
+              </div>
             </div>`;
           }).join('')}
         </div>
@@ -1537,7 +1683,15 @@
 
     // STEP 4: Template A
     root.querySelectorAll('[data-pa-idx]').forEach(el => {
-      el.oninput = () => { proj.components.pieces[Number(el.dataset.paIdx)][el.dataset.paF] = el.value; autoSave(proj); };
+      el.oninput = () => {
+        const idx = Number(el.dataset.paIdx);
+        proj.components.pieces[idx][el.dataset.paF] = el.value;
+        if (el.dataset.paF === 'name') {
+          const pn = root.querySelector(`[data-pa-preview-name="${idx}"]`);
+          if (pn) pn.textContent = el.value || '未命名';
+        }
+        autoSave(proj);
+      };
     });
     root.querySelectorAll('[data-dir-idx]').forEach(btn => {
       btn.onclick = () => {
@@ -1720,37 +1874,195 @@
         render();
       };
     }
+    root.querySelectorAll('[data-art-preview]').forEach(el => {
+      el.onclick = () => {
+        state.previewArtId = el.dataset.artPreview;
+        state.previewArtShowOriginal = false;
+        render();
+      };
+    });
     root.querySelectorAll('[data-art-edit]').forEach(btn => {
       btn.onclick = () => {
+        state.previewArtId = null;
         state.editingArtId = btn.dataset.artEdit;
         state.editingArtParams = Store.deepClone(proj.artAssets?.[state.editingArtId]?.editParams || { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false });
         render();
       };
     });
+
+    // Bind Photo Lightbox Preview Modal
+    if (state.previewArtId) {
+      const aid = state.previewArtId;
+      const closeLb = () => { state.previewArtId = null; state.previewArtShowOriginal = false; render(); };
+      const bd = document.getElementById('art-lightbox-backdrop');
+      if (bd) bd.onclick = e => { if (e.target === bd) closeLb(); };
+      const c1 = document.getElementById('art-lb-close');
+      const c2 = document.getElementById('art-lb-close-2');
+      if (c1) c1.onclick = closeLb;
+      if (c2) c2.onclick = closeLb;
+      const togBtn = document.getElementById('art-lb-toggle-orig');
+      if (togBtn) {
+        togBtn.onclick = () => {
+          state.previewArtShowOriginal = !state.previewArtShowOriginal;
+          render();
+        };
+      }
+      const goEdit = document.getElementById('art-lb-goto-edit');
+      if (goEdit) {
+        goEdit.onclick = () => {
+          state.previewArtId = null;
+          state.editingArtId = aid;
+          state.editingArtParams = Store.deepClone(proj.artAssets?.[aid]?.editParams || { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false });
+          render();
+        };
+      }
+      // Upgrade lightbox image to full-resolution from IndexedDB or Google Drive
+      (async () => {
+        const loadingEl = document.getElementById('art-lb-loading');
+        const imgEl = document.getElementById('art-lb-img');
+        try {
+          const rec = await Store.getArtBlob(proj.id, aid);
+          if (state.previewArtId !== aid) return;
+          const fullUrl = state.previewArtShowOriginal
+            ? (rec && (rec.originalDataUrl || rec.editedDataUrl))
+            : (rec && (rec.editedDataUrl || rec.originalDataUrl));
+          if (fullUrl && imgEl) imgEl.src = fullUrl;
+          if (loadingEl) loadingEl.textContent = fullUrl
+            ? (state.previewArtShowOriginal ? '目前顯示：未裁切原始高解析照片' : '目前顯示：裁切微調後成品效果（高解析）')
+            : '目前顯示：縮圖預覽（高解析原圖請重新上傳或連網同步）';
+        } catch (_) {
+          if (loadingEl) loadingEl.textContent = '目前顯示：縮圖預覽';
+        }
+      })();
+    }
+
+    // Bind iPad/Tablet Touch-Friendly Crop Editor Modal
     if (state.editingArtId) {
-      const updatePreviewLive = async () => {
-        const rec = await Store.getArtBlob(proj.id, state.editingArtId);
-        if (!rec) return;
-        const url = await Art.renderEditedImage(rec.originalDataUrl, state.editingArtParams, 360, 360);
-        const imgEl = document.getElementById('art-edit-preview');
-        if (imgEl) imgEl.src = url;
+      const aid = state.editingArtId;
+      let cachedSourceUrl = null;
+      let renderTicket = 0;
+
+      const updateLabels = () => {
+        const p = state.editingArtParams;
+        const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+        const setVal = (id, v) => { const e = document.getElementById(id); if (e) e.value = String(v); };
+        setTxt('art-val-zoom', `${Math.round(p.zoom * 100)}%`);
+        setTxt('art-val-ox', `${p.offsetX > 0 ? '+' : ''}${p.offsetX}%`);
+        setTxt('art-val-oy', `${p.offsetY > 0 ? '+' : ''}${p.offsetY}%`);
+        setTxt('art-val-bri', `${p.brightness}%`);
+        setTxt('art-val-con', `${p.contrast}%`);
+        setVal('art-zoom', p.zoom);
+        setVal('art-ox', p.offsetX);
+        setVal('art-oy', p.offsetY);
+        setVal('art-bri', p.brightness);
+        setVal('art-con', p.contrast);
       };
-      document.getElementById('art-edit-close').onclick = () => { state.editingArtId = null; render(); };
+
+      const ensureSourceUrl = async () => {
+        if (cachedSourceUrl) return cachedSourceUrl;
+        const statusEl = document.getElementById('art-crop-status');
+        if (statusEl) statusEl.textContent = '⏳ 正在載入高解析原稿...';
+        const rec = await Store.getArtBlob(proj.id, aid);
+        cachedSourceUrl = (rec && (rec.originalDataUrl || rec.editedDataUrl)) || proj.artAssets?.[aid]?.thumbDataUrl || '';
+        if (statusEl) {
+          statusEl.textContent = (rec && rec.originalDataUrl)
+            ? '👆 可直接在圖片上用手指拖曳位置，或用右側滑桿微調！'
+            : '⚠️ 目前以縮圖模式預覽微調（如需最高印刷畫質，建議重新拍照上傳）';
+        }
+        return cachedSourceUrl;
+      };
+
+      const updatePreviewLive = async () => {
+        updateLabels();
+        const myTicket = ++renderTicket;
+        const srcUrl = await ensureSourceUrl();
+        if (!srcUrl || state.editingArtId !== aid || myTicket !== renderTicket) return;
+        try {
+          const url = await Art.renderEditedImage(srcUrl, state.editingArtParams, 360, 360);
+          if (myTicket !== renderTicket) return;
+          const imgEl = document.getElementById('art-edit-preview');
+          if (imgEl) imgEl.src = url;
+        } catch (_) {}
+      };
+
+      const closeCrop = () => { state.editingArtId = null; render(); };
+      const bd = document.getElementById('art-crop-backdrop');
+      if (bd) bd.onclick = e => { if (e.target === bd) closeCrop(); };
+      document.getElementById('art-edit-close').onclick = closeCrop;
+      const c2 = document.getElementById('art-edit-cancel-2');
+      if (c2) c2.onclick = closeCrop;
+
       document.getElementById('art-rot-l').onclick = () => { state.editingArtParams.rotate = (state.editingArtParams.rotate - 90) % 360; updatePreviewLive(); };
       document.getElementById('art-rot-r').onclick = () => { state.editingArtParams.rotate = (state.editingArtParams.rotate + 90) % 360; updatePreviewLive(); };
-      document.getElementById('art-revert').onclick = () => { state.editingArtParams = { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false }; render(); };
+      document.getElementById('art-zoom-out').onclick = () => {
+        state.editingArtParams.zoom = Math.max(0.8, Math.round((state.editingArtParams.zoom - 0.15) * 100) / 100);
+        updatePreviewLive();
+      };
+      document.getElementById('art-zoom-in').onclick = () => {
+        state.editingArtParams.zoom = Math.min(2.4, Math.round((state.editingArtParams.zoom + 0.15) * 100) / 100);
+        updatePreviewLive();
+      };
+      document.getElementById('art-revert').onclick = () => {
+        state.editingArtParams = { rotate: 0, zoom: 1, offsetX: 0, offsetY: 0, brightness: 100, contrast: 100, cleanPaperBg: false };
+        const clEl = document.getElementById('art-clean');
+        if (clEl) clEl.checked = false;
+        updatePreviewLive();
+      };
+
       const bindRange = (id, key, isFloat) => {
         const el = document.getElementById(id);
-        if (el) el.oninput = () => { state.editingArtParams[key] = isFloat ? parseFloat(el.value) : Number(el.value); updatePreviewLive(); };
+        if (el) {
+          const onChange = () => { state.editingArtParams[key] = isFloat ? parseFloat(el.value) : Number(el.value); updatePreviewLive(); };
+          el.oninput = onChange;
+          el.onchange = onChange;
+        }
       };
       bindRange('art-zoom', 'zoom', true); bindRange('art-ox', 'offsetX'); bindRange('art-oy', 'offsetY'); bindRange('art-bri', 'brightness'); bindRange('art-con', 'contrast');
       const cl = document.getElementById('art-clean');
       if (cl) cl.onchange = () => { state.editingArtParams.cleanPaperBg = cl.checked; updatePreviewLive(); };
-      document.getElementById('art-edit-save').onclick = async () => {
-        await Art.updateAssetEdits(proj, state.editingArtId, state.editingArtParams, state.session);
-        state.editingArtId = null;
-        render();
+
+      // Direct finger/mouse drag-to-pan on the preview box for iPad!
+      const stageEl = document.getElementById('art-crop-stage');
+      if (stageEl) {
+        let dragging = false, startX = 0, startY = 0, baseOX = 0, baseOY = 0;
+        stageEl.onpointerdown = e => {
+          dragging = true;
+          startX = e.clientX; startY = e.clientY;
+          baseOX = state.editingArtParams.offsetX || 0;
+          baseOY = state.editingArtParams.offsetY || 0;
+          try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
+        };
+        stageEl.onpointermove = e => {
+          if (!dragging) return;
+          const rect = stageEl.getBoundingClientRect();
+          const dx = Math.round(((e.clientX - startX) / rect.width) * 100);
+          const dy = Math.round(((e.clientY - startY) / rect.height) * 100);
+          state.editingArtParams.offsetX = Math.max(-40, Math.min(40, baseOX + dx));
+          state.editingArtParams.offsetY = Math.max(-40, Math.min(40, baseOY + dy));
+          updatePreviewLive();
+        };
+        const stopDrag = () => { dragging = false; };
+        stageEl.onpointerup = stopDrag;
+        stageEl.onpointercancel = stopDrag;
+      }
+
+      const saveBtn = document.getElementById('art-edit-save');
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ 正在套用並儲存...';
+        try {
+          await Art.updateAssetEdits(proj, aid, state.editingArtParams, state.session);
+          state.editingArtId = null;
+          render();
+        } catch (err) {
+          alert('套用調整失敗：' + (err && err.message ? err.message : String(err)));
+          saveBtn.disabled = false;
+          saveBtn.textContent = '✅ 套用並儲存調整';
+        }
       };
+
+      // Immediately render live preview on modal open
+      updatePreviewLive();
     }
 
     // STEP 7: Print options

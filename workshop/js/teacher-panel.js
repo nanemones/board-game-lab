@@ -380,13 +380,13 @@
             <button type="button" id="t-btn-save-edit">💾 儲存錯字微調並留紀錄</button>
           </div>
 
-          <h4>🎨 美術原稿檢視（${artList.filter(a => target.artAssets && target.artAssets[a.id]).length}/${artList.length} 已上傳）</h4>
+          <h4>🎨 美術原稿檢視（${artList.filter(a => target.artAssets && target.artAssets[a.id]).length}/${artList.length} 已上傳；點擊圖片可放大檢視）</h4>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:170px;overflow:auto;">
             ${artList.map(a => {
               const up = target.artAssets && target.artAssets[a.id];
               return `<div style="border:1px solid var(--line);border-radius:6px;padding:4px;font-size:0.76rem;text-align:center;">
                 <div style="font-weight:700;">${esc(a.id)}</div>
-                ${up && up.thumbDataUrl ? `<img src="${up.thumbDataUrl}" style="width:100%;height:54px;object-fit:cover;border-radius:4px;">` : '<div style="height:54px;display:grid;place-items:center;color:#789;background:#f5f7f6;">未上傳</div>'}
+                ${up && up.thumbDataUrl ? `<img src="${up.thumbDataUrl}" data-t-art-preview="${esc(a.id)}" data-t-art-name="${esc(a.name)}" data-t-proj-id="${esc(target.id)}" style="width:100%;height:54px;object-fit:cover;border-radius:4px;cursor:zoom-in;" title="點擊放大預覽原稿">` : '<div style="height:54px;display:grid;place-items:center;color:#789;background:#f5f7f6;">未上傳</div>'}
                 <div>${esc(a.name)}</div>
               </div>`;
             }).join('')}
@@ -950,6 +950,32 @@
 
     const sel = container.querySelector('#t-review-select');
     if (sel) sel.onchange = () => { reviewingId = sel.value; render(container, session, onExit); };
+
+    container.querySelectorAll('[data-t-art-preview]').forEach(img => {
+      img.onclick = async () => {
+        const aid = img.dataset.tArtPreview;
+        const aname = img.dataset.tArtName || aid;
+        const pid = img.dataset.tProjId;
+        const modal = document.createElement('div');
+        modal.className = 'art-modal-backdrop';
+        modal.innerHTML = `<div class="art-modal-dialog" style="max-width:560px;">
+          <div class="art-modal-header">
+            <h3 style="margin:0;">🖼️ 手繪原稿預覽：${esc(aid)}（${esc(aname)}）</h3>
+            <button type="button" class="btn-sm" data-close-m="1">✕ 關閉</button>
+          </div>
+          <div class="lightbox-img-frame">
+            <img id="t-lb-img" src="${img.src}" alt="${esc(aname)}">
+          </div>
+          <div style="text-align:right;"><button type="button" class="btn-primary btn-sm" data-close-m="1">關閉預覽</button></div>
+        </div>`;
+        modal.onclick = e => { if (e.target === modal || e.target.closest('[data-close-m]')) modal.remove(); };
+        document.body.appendChild(modal);
+        const blob = await Store.getArtBlob(pid, aid);
+        const big = blob && (blob.editedDataUrl || blob.originalDataUrl);
+        const im = modal.querySelector('#t-lb-img');
+        if (big && im) im.src = big;
+      };
+    });
 
     const applyReview = (newStatus, actionLabel) => {
       const target = allProjects.find(p => p.id === reviewingId);

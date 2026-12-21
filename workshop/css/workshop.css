@@ -347,6 +347,227 @@ main.page-main { padding: 1.25rem 0 3rem; }
 
 .crop-canvas { max-width: 100%; border: 2px solid var(--pine); border-radius: 10px; background: #f3f6f4; touch-action: none; }
 
+/* Template A Animal Piece Directional Markers (on Board & Panels) */
+.play-cell {
+  overflow: visible;
+  min-height: 76px;
+}
+.piece-dir-dot {
+  position: absolute;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.22);
+}
+.play-cell.p0 .piece-dir-dot, .piece-token-preview.p0 .piece-dir-dot { background: #1d4ed8; }
+.play-cell.p1 .piece-dir-dot, .piece-token-preview.p1 .piece-dir-dot { background: #c2410c; }
+.piece-dir-dot.is-2step { background: #b45309 !important; width: auto; padding: 0 3px; border-radius: 99px; font-size: 0.62rem; }
+.piece-dir-dot.d-N { top: 2px; left: 50%; transform: translateX(-50%); }
+.piece-dir-dot.d-S { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.piece-dir-dot.d-W { left: 2px; top: 50%; transform: translateY(-50%); }
+.piece-dir-dot.d-E { right: 2px; top: 50%; transform: translateY(-50%); }
+.piece-dir-dot.d-NW { top: 2px; left: 2px; }
+.piece-dir-dot.d-NE { top: 2px; right: 2px; }
+.piece-dir-dot.d-SW { bottom: 2px; left: 2px; }
+.piece-dir-dot.d-SE { bottom: 2px; right: 2px; }
+
+.piece-token-preview {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  border-radius: 12px;
+  border: 2.5px solid #1d4ed8;
+  background: #e8f3ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 14px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.piece-token-preview.p1 { border-color: #c2410c; background: #fff1e6; }
+.piece-token-preview img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.15);
+  margin-bottom: 2px;
+}
+
+.mini-dir-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 18px);
+  gap: 2px;
+  background: #eaf3ee;
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.mini-dir-cell {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #fff;
+  color: #b0c4b8;
+}
+.mini-dir-cell.on { background: var(--teal); color: #fff; }
+.mini-dir-cell.on-2step { background: #d97706; color: #fff; }
+.mini-dir-cell.mid { background: var(--gold); color: var(--pine); }
+
+.piece-roster-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.piece-roster-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 0.45rem 0.6rem;
+}
+
+/* Clickable Uploaded Art Preview & Touch-Friendly Modals (iPad / Tablet) */
+.preview-art-box.clickable {
+  cursor: zoom-in;
+  position: relative;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.preview-art-box.clickable:hover, .preview-art-box.clickable:active {
+  border-color: var(--teal);
+  border-style: solid;
+}
+.preview-zoom-hint {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  background: rgba(21, 62, 52, 0.82);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 99px;
+  pointer-events: none;
+}
+
+.art-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  background: rgba(12, 32, 26, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.art-modal-dialog {
+  background: #fff;
+  border: 2.5px solid var(--teal);
+  border-radius: 16px;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 1.7rem);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.art-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  border-bottom: 1.5px solid var(--line);
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+.crop-stage-wrap {
+  position: relative;
+  width: min(290px, 76vw);
+  height: min(290px, 76vw);
+  margin: 0 auto 0.5rem;
+  border: 3px solid var(--pine);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f3f6f4;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.crop-stage-wrap:active { cursor: grabbing; }
+.crop-stage-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.crop-grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255,255,255,0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255,255,255,0.55) 1px, transparent 1px);
+  background-size: 33.333% 33.333%;
+  box-shadow: inset 0 0 0 2px rgba(21, 62, 52, 0.35);
+}
+.crop-control-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 0.55rem;
+}
+.crop-control-row .crop-ctrl-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.crop-control-row input[type="range"] {
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--teal);
+}
+.lightbox-img-frame {
+  background: #f4f8f5;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 0.6rem;
+  text-align: center;
+  margin-bottom: 0.8rem;
+}
+.lightbox-img-frame img {
+  max-width: 100%;
+  max-height: 58dvh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
 /* Playtest Game-Feel Animations (lightweight GPU-friendly CSS keyframes) */
 @keyframes animPieceLand {
   0% { transform: scale(0.75) translateY(-10px); opacity: 0.7; }

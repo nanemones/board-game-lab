@@ -643,6 +643,13 @@
     ctx.font = `800 ${mmToPx(6, d)}px "PingFang TC",sans-serif`;
     ctx.fillText(`《${project.world?.gameName || '動物大對決'}》厚紙棋片送印版（40×40 mm 雙陣營）`, pad, pad + mmToPx(6, d));
 
+    const dirSyms = { NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
+    const dotPos = {
+      NW: [0.13, 0.13], N: [0.5, 0.11], NE: [0.87, 0.13],
+      W: [0.11, 0.5], E: [0.89, 0.5],
+      SW: [0.13, 0.87], S: [0.5, 0.89], SE: [0.87, 0.87]
+    };
+
     let idx = 0;
     [{ label: '藍方', bg: '#dbeafe', border: '#1d4ed8' }, { label: '橘方', bg: '#ffedd5', border: '#c2410c' }].forEach(camp => {
       pieces.forEach(p => {
@@ -650,12 +657,35 @@
         const x = pad + col * (size + gap), y = pad + mmToPx(14, d) + row * (size + gap);
         ctx.fillStyle = camp.bg; ctx.fillRect(x, y, size, size);
         ctx.strokeStyle = camp.border; ctx.lineWidth = 6; ctx.strokeRect(x, y, size, size);
+
+        // Draw directional dots/arrows around the 8 edges & corners of the animal token
+        const dirSet = new Set(p.dirs || []);
+        const dotR = mmToPx(2.8, d);
+        Object.entries(dotPos).forEach(([dk, [rx, ry]]) => {
+          const has2 = dirSet.has(dk + '2');
+          const has1 = dirSet.has(dk);
+          if (!has1 && !has2) return;
+          const cx = x + size * rx, cy = y + size * ry;
+          ctx.beginPath();
+          ctx.fillStyle = has2 ? '#b45309' : camp.border;
+          ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${mmToPx(has2 ? 2.6 : 3.2, d)}px "PingFang TC",sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(has2 ? (dirSyms[dk] + '2') : dirSyms[dk], cx, cy + 1);
+        });
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+
         const img = imgs[p.id];
-        if (img) ctx.drawImage(img, x + 16, y + 36, size - 32, size - 72);
-        ctx.fillStyle = '#111'; ctx.font = `800 ${mmToPx(3.6, d)}px "PingFang TC",sans-serif`;
-        ctx.fillText(`${camp.label}・${p.name}`, x + 12, y + 28);
-        ctx.font = `600 ${mmToPx(2.8, d)}px "PingFang TC",sans-serif`;
-        ctx.fillText((p.dirs || []).join(' '), x + 12, y + size - 12);
+        const innerPad = mmToPx(7.5, d);
+        if (img) ctx.drawImage(img, x + innerPad, y + mmToPx(9, d), size - innerPad * 2, size - mmToPx(19, d));
+        ctx.fillStyle = '#111';
+        ctx.font = `800 ${mmToPx(3.4, d)}px "PingFang TC",sans-serif`;
+        ctx.fillText(`${p.isLeader ? '👑' : ''}${p.name}`, x + size / 2, y + size - mmToPx(4.5, d));
+        ctx.textAlign = 'left';
         idx++;
       });
     });

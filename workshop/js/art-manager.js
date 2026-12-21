@@ -104,15 +104,16 @@
           gridCells += `<div style="border:1.5px solid #222;height:26mm;display:flex;align-items:center;justify-content:center;font-size:8.5pt;">${esc(tt)}</div>`;
         }
       }
+      const dirSymsA = { NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
       const pieces = (project.components.pieces || []).slice(0, Number(project.answers.A02 || 4));
       protoBody += `<h3>一、我的 ${cols}×${rows} 棋盤</h3>
         <div style="display:grid;grid-template-columns:repeat(${cols},1fr);max-width:140mm;margin:auto;border:2px solid #111;padding:3px;gap:2px;">${gridCells}</div>
-        <h3>二、剪裁雙陣營棋片（藍方＋橘方）</h3>
+        <h3>二、剪裁雙陣營棋片（藍方＋橘方，四周標示移動方向）</h3>
         <div class="grid-9">
           ${['藍方', '橘方'].map(camp => pieces.map(p => `<div style="border:1.4px dashed #222;padding:5px;text-align:center;border-radius:6px;">
             <div style="font-size:8pt;">${camp}・${esc(p.roleType)}</div>
             <div style="font-weight:800;font-size:10pt;">${esc(p.name)}</div>
-            <div style="font-size:7.5pt;">方向：${(p.dirs || []).join(' ')}</div>
+            <div style="font-size:9pt;font-weight:700;letter-spacing:1px;">${(p.dirs || []).map(d => dirSymsA[d] || d).join(' ')}</div>
           </div>`).join('')).join('')}
         </div>`;
     } else if (project.templateId === 'B') {
@@ -210,7 +211,6 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
-    ctx.filter = `brightness(${p.brightness}%) contrast(${p.contrast}%)`;
     ctx.translate(canvas.width / 2 + (p.offsetX || 0) * canvas.width / 100, canvas.height / 2 + (p.offsetY || 0) * canvas.height / 100);
     ctx.rotate((p.rotate || 0) * Math.PI / 180);
 
@@ -222,16 +222,31 @@
     ctx.drawImage(img, -img.width * scale / 2, -img.height * scale / 2, img.width * scale, img.height * scale);
     ctx.restore();
 
-    if (p.cleanPaperBg) {
-      // Gentle threshold lift to clean gray phone-photo paper shadows without altering drawn strokes
+    // iPad / Safari-compatible brightness, contrast & paper-bg lift (avoids unsupported ctx.filter on older iPadOS WebKit)
+    const bri = (p.brightness ?? 100) / 100;
+    const con = (p.contrast ?? 100) / 100;
+    if (bri !== 1 || con !== 1 || p.cleanPaperBg) {
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const d = imgData.data;
       for (let i = 0; i < d.length; i += 4) {
-        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const sat = Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
-        if (lum > 205 && sat < 24) {
-          d[i] = 255; d[i + 1] = 255; d[i + 2] = 255;
+        let r = d[i], g = d[i + 1], b = d[i + 2];
+        if (bri !== 1) {
+          r *= bri; g *= bri; b *= bri;
         }
+        if (con !== 1) {
+          r = (r - 128) * con + 128;
+          g = (g - 128) * con + 128;
+          b = (b - 128) * con + 128;
+        }
+        r = r < 0 ? 0 : (r > 255 ? 255 : r);
+        g = g < 0 ? 0 : (g > 255 ? 255 : g);
+        b = b < 0 ? 0 : (b > 255 ? 255 : b);
+        if (p.cleanPaperBg) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          if (lum > 205 && sat < 24) { r = 255; g = 255; b = 255; }
+        }
+        d[i] = r; d[i + 1] = g; d[i + 2] = b;
       }
       ctx.putImageData(imgData, 0, 0);
     }
@@ -288,11 +303,14 @@
   }
 
   async function updateAssetEdits(project, assetId, editParams, actorSession) {
-    const rec = await window.WorkshopStore.getArtBlob(project.id, assetId);
-    if (!rec || !rec.originalDataUrl) throw new Error('找不到原始高解析檔案，請重新上傳。');
-    const editedDataUrl = await renderEditedImage(rec.originalDataUrl, editParams, 900, 900);
-    const thumbDataUrl = await renderEditedImage(rec.originalDataUrl, editParams, 280, 280);
-    await window.WorkshopStore.saveArtBlob(project.id, assetId, { ...rec, editedDataUrl, editParams });
+    let rec = await window.WorkshopStore.getArtBlob(project.id, assetId);
+    const fallbackThumb = project.artAssets?.[assetId]?.thumbDataUrl || '';
+    const sourceUrl = (rec && (rec.originalDataUrl || rec.editedDataUrl)) || fallbackThumb;
+    if (!sourceUrl) throw new Error('找不到原始高解析檔案，請重新上傳此張手繪照片。');
+    if (!rec) rec = { originalDataUrl: sourceUrl, fileName: project.artAssets?.[assetId]?.fileName || `${assetId}.jpg` };
+    const editedDataUrl = await renderEditedImage(sourceUrl, editParams, 900, 900);
+    const thumbDataUrl = await renderEditedImage(sourceUrl, editParams, 280, 280);
+    await window.WorkshopStore.saveArtBlob(project.id, assetId, { ...rec, originalDataUrl: sourceUrl, editedDataUrl, editParams });
     project.artAssets[assetId] = {
       ...(project.artAssets[assetId] || {}),
       editParams,

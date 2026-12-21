@@ -28,7 +28,8 @@
     return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
-  // IndexedDB for full-resolution original artwork + cropped display versions
+  // IndexedDB for full-resolution original artwork + in-memory fallback (for MDM / Private Browsing iPads)
+  const memoryArtCache = new Map();
   let idbPromise = null;
   function openArtDb() {
     if (idbPromise) return idbPromise;
@@ -58,36 +59,56 @@
 
   async function saveArtBlob(projectId, assetId, record) {
     const key = `${projectId}::${assetId}`;
+    const fullRec = { key, projectId, assetId, ...record, updatedAt: nowIso() };
+    memoryArtCache.set(key, fullRec);
     const db = await openArtDb();
-    if (!db) return;
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put({ key, projectId, assetId, ...record, updatedAt: nowIso() });
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
+    if (!db) return true;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(fullRec);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
     });
   }
 
   async function getArtBlob(projectId, assetId) {
     const key = `${projectId}::${assetId}`;
+    if (memoryArtCache.has(key)) {
+      const cached = memoryArtCache.get(key);
+      if (cached && (cached.originalDataUrl || cached.editedDataUrl)) return cached;
+    }
     const db = await openArtDb();
     let local = null;
     if (db) {
       local = await new Promise(resolve => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
       });
     }
-    if (local && (local.originalDataUrl || local.editedDataUrl)) return local;
+    if (local && (local.originalDataUrl || local.editedDataUrl)) {
+      memoryArtCache.set(key, local);
+      return local;
+    }
     // Cross-device cloud fallback: fetch full-res artwork from teacher's Google Drive when missing locally
     if (window.CloudSync && window.CloudSync.isConfigured()) {
       const proj = getProjectById(projectId);
       const meta = proj && proj.artAssets && proj.artAssets[assetId];
       if (meta && (meta.driveOriginalId || meta.driveEditedId || meta.status === 'uploaded' || meta.status === 'approved')) {
         const remote = await window.CloudSync.fetchArt(getSession(), projectId, assetId);
-        if (remote) return remote;
+        if (remote) {
+          memoryArtCache.set(key, remote);
+          return remote;
+        }
       }
     }
     return local;
@@ -95,30 +116,42 @@
 
   async function deleteArtBlob(projectId, assetId) {
     const key = `${projectId}::${assetId}`;
+    memoryArtCache.delete(key);
     const db = await openArtDb();
     if (!db) return;
     return new Promise(resolve => {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).delete(key);
-      tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
     });
   }
 
   async function getAllArtForProject(projectId) {
+    const map = {};
+    memoryArtCache.forEach(item => {
+      if (item.projectId === projectId) map[item.assetId] = item;
+    });
     const db = await openArtDb();
-    if (!db) return {};
+    if (!db) return map;
     return new Promise(resolve => {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).getAll();
-      req.onsuccess = () => {
-        const map = {};
-        (req.result || []).forEach(item => {
-          if (item.projectId === projectId) map[item.assetId] = item;
-        });
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess = () => {
+          (req.result || []).forEach(item => {
+            if (item.projectId === projectId) map[item.assetId] = item;
+          });
+          resolve(map);
+        };
+        req.onerror = () => resolve(map);
+      } catch (_) {
         resolve(map);
-      };
-      req.onerror = () => resolve({});
+      }
     });
   }
 

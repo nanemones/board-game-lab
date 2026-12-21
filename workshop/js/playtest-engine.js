@@ -16,7 +16,48 @@
     N2: [-2, 0], S2: [2, 0], W2: [0, -2], E2: [0, 2],
     JUMP_L1: [-2, -1], JUMP_L2: [-2, 1], JUMP_L3: [2, -1], JUMP_L4: [2, 1]
   };
+  const DIR_SYMS = {
+    NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘',
+    N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→'
+  };
+  const FLIP_DIR_MAP = {
+    NW: 'SE', N: 'S', NE: 'SW', W: 'E', E: 'W', SW: 'NE', S: 'N', SE: 'NW',
+    N2: 'S2', S2: 'N2', W2: 'E2', E2: 'W2'
+  };
   const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+  function renderPieceDirDotsHtml(dirs, flipForTopPlayer) {
+    const active = dirs || [];
+    const baseDirs = ['NW', 'N', 'NE', 'W', 'E', 'SW', 'S', 'SE'];
+    const mapped = new Set();
+    const twoStepOn = new Set();
+    active.forEach(d => {
+      const eff = flipForTopPlayer ? (FLIP_DIR_MAP[d] || d) : d;
+      if (eff === 'N2') { mapped.add('N'); twoStepOn.add('N'); }
+      else if (eff === 'S2') { mapped.add('S'); twoStepOn.add('S'); }
+      else if (eff === 'W2') { mapped.add('W'); twoStepOn.add('W'); }
+      else if (eff === 'E2') { mapped.add('E'); twoStepOn.add('E'); }
+      else if (baseDirs.includes(eff)) mapped.add(eff);
+    });
+    return baseDirs.filter(d => mapped.has(d)).map(d => {
+      const is2 = twoStepOn.has(d);
+      const sym = is2 ? (DIR_SYMS[d + '2'] || DIR_SYMS[d]) : DIR_SYMS[d];
+      return `<span class="piece-dir-dot d-${d} ${is2 ? 'is-2step' : ''}" aria-hidden="true">${sym}</span>`;
+    }).join('');
+  }
+
+  function renderMiniDirGridHtml(dirs) {
+    const set = new Set(dirs || []);
+    const cells = ['NW', 'N', 'NE', 'W', 'C', 'E', 'SW', 'S', 'SE'];
+    return `<div class="mini-dir-grid">${cells.map(k => {
+      if (k === 'C') return '<span class="mini-dir-cell mid">★</span>';
+      const has2 = set.has(k + '2');
+      const has1 = set.has(k);
+      if (has2) return `<span class="mini-dir-cell on-2step" title="可走2格">${DIR_SYMS[k]}2</span>`;
+      if (has1) return `<span class="mini-dir-cell on">${DIR_SYMS[k]}</span>`;
+      return '<span class="mini-dir-cell">·</span>';
+    }).join('')}</div>`;
+  }
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -85,12 +126,13 @@
 
     return {
       tpl: 'A', cols, rows, board, terrains,
+      defs: defs.map(d => ({ name: d.name, roleType: d.roleType || '', isLeader: !!d.isLeader, dirs: (d.dirs || ['N']).slice() })),
       turn: 0, selected: null, turnCount: 1,
       captured: [0, 0],
       leaderAtEndTurn: [false, false],
       winner: null,
       fx: null, // { r, c, kind: 'move'|'capture'|'evolve', banner }
-      log: ['對戰開始！藍方（下方）先攻，請點選己方棋子查看可走格子。'],
+      log: ['對戰開始！藍方（下方）先攻，棋子邊緣箭頭代表移動方向，點選己方棋子即可移動。'],
       rules: a,
       unsupported: detectUnsupported(project)
     };
@@ -748,12 +790,29 @@
             fxCls = st.fx.kind === 'capture' ? 'anim-capture-burst' : (st.fx.kind === 'evolve' ? 'anim-evolve-glow' : 'anim-piece-land');
           }
           const cls = `play-cell ${p ? 'p' + p.owner : ''} ${isSel ? 'selected' : ''} ${isLeg ? 'legal' : ''} ${tType ? 'terrain-' + tType : ''} ${fxCls}`;
+          const effDirs = p ? (p.evolved ? ['NW', 'N', 'NE', 'W', 'E', 'S'] : p.dirs) : [];
+          const dirDots = p ? renderPieceDirDotsHtml(effDirs, p.owner === 1) : '';
           cells += `<button type="button" class="${cls}" data-pt-act="A" data-r="${r}" data-c="${c}">
-            ${tType ? `<span style="font-size:0.68rem;color:#475569;">${esc(tType)}</span>` : ''}
-            ${p ? `<strong>${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:0.7rem;">${p.owner === 0 ? '藍方' : '橘方'}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
+            ${dirDots}
+            ${tType ? `<span style="font-size:0.66rem;color:#475569;">${esc(tType)}</span>` : ''}
+            ${p ? `<strong style="font-size:0.82rem;line-height:1.15;">${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:0.66rem;opacity:0.85;">${p.owner === 0 ? '藍方' : '橘方'}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
           </button>`;
         }
       }
+      const rosterStrip = (st.defs || []).length ? `
+        <div style="margin-top:0.7rem;">
+          <div style="font-size:0.84rem;font-weight:700;color:var(--pine);margin-bottom:0.3rem;">🐾 動物棋子移動方向面板（棋片四周箭頭＝此動物可移動的方向；橘方為上下顛倒對面方向）：</div>
+          <div class="piece-roster-strip">
+            ${st.defs.map(d => `<div class="piece-roster-item">
+              ${renderMiniDirGridHtml(d.dirs)}
+              <div style="min-width:0;">
+                <div style="font-weight:800;font-size:0.86rem;">${d.isLeader ? '👑 ' : ''}${esc(d.name)}</div>
+                <div style="font-size:0.74rem;color:var(--muted);">${esc(d.roleType || '角色')}</div>
+                <div style="font-size:0.74rem;color:var(--teal);font-weight:700;">${(d.dirs || []).map(k => DIR_SYMS[k] || k).join(' ')}</div>
+              </div>
+            </div>`).join('')}
+          </div>
+        </div>` : '';
       return `${unsupHtml}
         ${st.fx?.banner ? `<div class="fx-banner">${esc(st.fx.banner)}</div>` : ''}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
@@ -761,6 +820,7 @@
           <span>已捕捉：藍方 ${st.captured[0]} ｜ 橘方 ${st.captured[1]}</span>
         </div>
         <div class="play-grid" style="grid-template-columns:repeat(${st.cols},1fr);">${cells}</div>
+        ${rosterStrip}
         ${logHtml}`;
     }
 
