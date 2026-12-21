@@ -627,22 +627,17 @@
     return pages;
   }
 
-  async function renderTokensPageA(project, dpi) {
+  async function renderTokensPagesA(project, dpi) {
     const d = dpi || 250;
     const sheet = DATA.pricing.printSpecs.sheets.A4;
     const pxW = mmToPx(sheet.widthMm, d), pxH = mmToPx(sheet.heightMm, d);
-    const canvas = document.createElement('canvas');
-    canvas.width = pxW; canvas.height = pxH;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pxW, pxH);
     const imgs = await loadProjectArtImages(project);
-    const pieces = (project.components.pieces || []).slice(0, Number(project.answers.A02 || 4));
+    const rA = window.RulesEngine.getTemplateARosters(project);
+    const allTokens = [
+      ...rA.bluePieces.map(p => ({ p, label: rA.campNames.blue, bg: '#dbeafe', border: '#1d4ed8' })),
+      ...rA.orangePieces.map(p => ({ p, label: rA.campNames.orange, bg: '#ffedd5', border: '#c2410c' }))
+    ];
     const pad = mmToPx(14, d), size = mmToPx(40, d), gap = mmToPx(6, d);
-
-    ctx.fillStyle = '#153e34';
-    ctx.font = `800 ${mmToPx(6, d)}px "PingFang TC",sans-serif`;
-    ctx.fillText(`《${project.world?.gameName || '動物大對決'}》厚紙棋片送印版（40×40 mm 雙陣營）`, pad, pad + mmToPx(6, d));
-
     const dirSyms = { NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
     const dotPos = {
       NW: [0.13, 0.13], N: [0.5, 0.11], NE: [0.87, 0.13],
@@ -650,15 +645,26 @@
       SW: [0.13, 0.87], S: [0.5, 0.89], SE: [0.87, 0.87]
     };
 
-    let idx = 0;
-    [{ label: '藍方', bg: '#dbeafe', border: '#1d4ed8' }, { label: '橘方', bg: '#ffedd5', border: '#c2410c' }].forEach(camp => {
-      pieces.forEach(p => {
+    const perPage = 16; // 4x4 on A4
+    const pages = [];
+    for (let start = 0; start < Math.max(1, allTokens.length); start += perPage) {
+      const slice = allTokens.slice(start, start + perPage);
+      const canvas = document.createElement('canvas');
+      canvas.width = pxW; canvas.height = pxH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pxW, pxH);
+
+      ctx.fillStyle = '#153e34';
+      ctx.font = `800 ${mmToPx(5.4, d)}px "PingFang TC",sans-serif`;
+      const pageTag = allTokens.length > perPage ? `（第 ${Math.floor(start / perPage) + 1} 頁）` : '';
+      ctx.fillText(`《${project.world?.gameName || '動物大對決'}》厚紙棋片送印版（${rA.campNames.blue}${rA.bluePieces.length}枚＋${rA.campNames.orange}${rA.orangePieces.length}枚）${pageTag}`, pad, pad + mmToPx(6, d));
+
+      slice.forEach(({ p, label, bg, border }, idx) => {
         const col = idx % 4, row = Math.floor(idx / 4);
         const x = pad + col * (size + gap), y = pad + mmToPx(14, d) + row * (size + gap);
-        ctx.fillStyle = camp.bg; ctx.fillRect(x, y, size, size);
-        ctx.strokeStyle = camp.border; ctx.lineWidth = 6; ctx.strokeRect(x, y, size, size);
+        ctx.fillStyle = bg; ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = border; ctx.lineWidth = 6; ctx.strokeRect(x, y, size, size);
 
-        // Draw directional dots/arrows around the 8 edges & corners of the animal token
         const dirSet = new Set(p.dirs || []);
         const dotR = mmToPx(2.8, d);
         Object.entries(dotPos).forEach(([dk, [rx, ry]]) => {
@@ -667,7 +673,7 @@
           if (!has1 && !has2) return;
           const cx = x + size * rx, cy = y + size * ry;
           ctx.beginPath();
-          ctx.fillStyle = has2 ? '#b45309' : camp.border;
+          ctx.fillStyle = has2 ? '#b45309' : border;
           ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
@@ -686,10 +692,10 @@
         ctx.font = `800 ${mmToPx(3.4, d)}px "PingFang TC",sans-serif`;
         ctx.fillText(`${p.isLeader ? '👑' : ''}${p.name}`, x + size / 2, y + size - mmToPx(4.5, d));
         ctx.textAlign = 'left';
-        idx++;
       });
-    });
-    return { widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.92) };
+      pages.push({ widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.92) });
+    }
+    return pages;
   }
 
   async function exportPdf(type, projects, opts) {
@@ -711,7 +717,7 @@
       if (!pages.length) { alert('所選作品不包含棋盤或冒險地圖。'); return false; }
     } else if (type === 'tokens') {
       for (const p of list) {
-        if (p.templateId === 'A') pages.push(await renderTokensPageA(p, opts?.dpi || 250));
+        if (p.templateId === 'A') pages.push(...(await renderTokensPagesA(p, opts?.dpi || 250)));
       }
       if (!pages.length) { alert('所選作品不包含模板 A 厚紙棋片。'); return false; }
     } else if (type === 'rulebook') {
@@ -723,7 +729,7 @@
       pages.push(...frontPages, ...backPages);
       for (const p of list) {
         if (window.RulesEngine.getComponentSpecs(p).boardNeeded) pages.push(await renderBoardPage(p, 200));
-        if (p.templateId === 'A') pages.push(await renderTokensPageA(p, 250));
+        if (p.templateId === 'A') pages.push(...(await renderTokensPagesA(p, 250)));
         pages.push(await renderCoverPage(p, 250));
         pages.push(...(await renderRulebookPages(p, 200)));
       }

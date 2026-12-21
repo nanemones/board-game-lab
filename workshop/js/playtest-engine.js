@@ -95,8 +95,7 @@
   function startA(project) {
     const a = project.answers || {};
     const [cols, rows] = (a.A01 || '3x4').split('x').map(Number);
-    const pieceCount = Math.min(Number(a.A02 || 4), (project.components.pieces || []).length);
-    const defs = (project.components.pieces || []).slice(0, pieceCount);
+    const rA = window.RulesEngine.getTemplateARosters(project);
     const board = Array.from({ length: rows }, () => Array(cols).fill(null));
     const terrains = {};
     (project.components.terrainCells || []).forEach(tc => {
@@ -104,35 +103,65 @@
     });
 
     const mid = Math.floor(cols / 2);
-    const blueSlots = [[rows - 1, mid]];
-    for (let dc = 1; dc < cols; dc++) {
-      if (mid - dc >= 0) blueSlots.push([rows - 1, mid - dc]);
-      if (mid + dc < cols) blueSlots.push([rows - 1, mid + dc]);
-    }
-    blueSlots.push([rows - 2, mid]);
-    for (let dc = 1; dc < cols; dc++) {
-      if (mid - dc >= 0) blueSlots.push([rows - 2, mid - dc]);
-      if (mid + dc < cols) blueSlots.push([rows - 2, mid + dc]);
-    }
+    const buildSlotsForRows = (rowOrder) => {
+      const slots = [];
+      rowOrder.forEach(r => {
+        if (r < 0 || r >= rows) return;
+        slots.push([r, mid]);
+        for (let dc = 1; dc < cols; dc++) {
+          if (mid - dc >= 0) slots.push([r, mid - dc]);
+          if (mid + dc < cols) slots.push([r, mid + dc]);
+        }
+      });
+      return slots;
+    };
 
-    defs.forEach((def, idx) => {
+    // Blue occupies bottom rows (rows-1, rows-2); Orange occupies top rows (0, 1) — never overlap!
+    const blueSlots = buildSlotsForRows([rows - 1, rows - 2]);
+    const orangeSlots = buildSlotsForRows([0, 1]);
+
+    // Put leaders first so leaders always land on the center backline!
+    const orderSide = (pieces) => {
+      const leaders = pieces.filter(p => p.isLeader);
+      const others = pieces.filter(p => !p.isLeader);
+      return [...leaders, ...others];
+    };
+    const blueLineup = orderSide(rA.bluePieces);
+    const orangeLineup = orderSide(rA.orangePieces);
+
+    blueLineup.forEach((def, idx) => {
       if (!blueSlots[idx]) return;
       const [br, bc] = blueSlots[idx];
-      const or = rows - 1 - br;
-      const oc = cols - 1 - bc;
-      board[br][bc] = { owner: 0, defIdx: idx, name: def.name, isLeader: !!def.isLeader, dirs: def.dirs || ['N'], evolved: false };
-      board[or][oc] = { owner: 1, defIdx: idx, name: def.name, isLeader: !!def.isLeader, dirs: def.dirs || ['N'], evolved: false };
+      board[br][bc] = { owner: 0, defId: def.id, name: def.name, isLeader: !!def.isLeader, dirs: (def.dirs || ['N']).slice(), evolved: false };
     });
+    orangeLineup.forEach((def, idx) => {
+      if (!orangeSlots[idx]) return;
+      const [or, oc] = orangeSlots[idx];
+      board[or][oc] = { owner: 1, defId: def.id, name: def.name, isLeader: !!def.isLeader, dirs: (def.dirs || ['N']).slice(), evolved: false };
+    });
+
+    const summarizeUnique = (arr) => {
+      const map = new Map();
+      arr.forEach(d => {
+        if (!map.has(d.id)) map.set(d.id, { id: d.id, name: d.name, roleType: d.roleType || '', isLeader: !!d.isLeader, dirs: (d.dirs || ['N']).slice(), count: 1 });
+        else map.get(d.id).count++;
+      });
+      return Array.from(map.values());
+    };
 
     return {
       tpl: 'A', cols, rows, board, terrains,
-      defs: defs.map(d => ({ name: d.name, roleType: d.roleType || '', isLeader: !!d.isLeader, dirs: (d.dirs || ['N']).slice() })),
+      isAsymmetric: rA.isAsymmetric,
+      campNames: rA.campNames,
+      blueDefs: summarizeUnique(blueLineup),
+      orangeDefs: summarizeUnique(orangeLineup),
+      defs: summarizeUnique(rA.usedUniquePieces),
       turn: 0, selected: null, turnCount: 1,
       captured: [0, 0],
       leaderAtEndTurn: [false, false],
       winner: null,
       fx: null, // { r, c, kind: 'move'|'capture'|'evolve', banner }
-      log: ['對戰開始！藍方（下方）先攻，棋子邊緣箭頭代表移動方向，點選己方棋子即可移動。'],
+      log: [`對戰開始！${rA.campNames.blue}（下方，${blueLineup.length} 枚）先攻 vs ${rA.campNames.orange}（上方，${orangeLineup.length} 枚），棋子邊緣箭頭代表移動方向！`],
       rules: a,
       unsupported: detectUnsupported(project)
     };
@@ -182,7 +211,8 @@
         st.board[r][c] = mover;
         st.board[sr][sc] = null;
         st.selected = null;
-        let msg = `${mover.owner === 0 ? '藍方' : '橘方'}移動「${mover.name}」至 (${r + 1},${c + 1})。`;
+        const moverCamp = mover.owner === 0 ? (st.campNames?.blue || '藍方') : (st.campNames?.orange || '橘方');
+        let msg = `${moverCamp}移動「${mover.name}」至 (${r + 1},${c + 1})。`;
         let fxKind = 'move';
         let fxBanner = `🐾 ${mover.name} 移動就位！`;
 
@@ -191,10 +221,23 @@
           msg += ` 捕捉了「${target.name}」！`;
           fxKind = 'capture';
           fxBanner = `💥 ${mover.name} 捕捉了「${target.name}」！`;
-          if (target.isLeader) {
+          // Count remaining opponent pieces & opponent leaders
+          const opp = 1 - mover.owner;
+          let oppRemain = 0, oppLeadersRemain = 0;
+          for (let rr = 0; rr < st.rows; rr++) {
+            for (let cc = 0; cc < st.cols; cc++) {
+              const cp = st.board[rr][cc];
+              if (cp && cp.owner === opp) {
+                oppRemain++;
+                if (cp.isLeader) oppLeadersRemain++;
+              }
+            }
+          }
+          if ((target.isLeader && oppLeadersRemain === 0) || oppRemain === 0) {
             st.winner = mover.owner;
-            st.fx = { r, c, kind: 'capture', banner: `🏆 捕捉對方首領！${mover.owner === 0 ? '藍方' : '橘方'}獲勝！` };
-            st.log.unshift(msg + ` 🎉 捕捉對方首領，${mover.owner === 0 ? '藍方' : '橘方'}獲勝！`);
+            const winReason = target.isLeader ? '捕捉對方首領' : '清除對方全部棋子';
+            st.fx = { r, c, kind: 'capture', banner: `🏆 ${winReason}！${moverCamp}獲勝！` };
+            st.log.unshift(msg + ` 🎉 ${winReason}，${moverCamp}獲勝！`);
             return;
           }
         }
@@ -792,32 +835,42 @@
           const cls = `play-cell ${p ? 'p' + p.owner : ''} ${isSel ? 'selected' : ''} ${isLeg ? 'legal' : ''} ${tType ? 'terrain-' + tType : ''} ${fxCls}`;
           const effDirs = p ? (p.evolved ? ['NW', 'N', 'NE', 'W', 'E', 'S'] : p.dirs) : [];
           const dirDots = p ? renderPieceDirDotsHtml(effDirs, p.owner === 1) : '';
+          const bName = st.campNames?.blue || '藍方';
+          const oName = st.campNames?.orange || '橘方';
           cells += `<button type="button" class="${cls}" data-pt-act="A" data-r="${r}" data-c="${c}">
             ${dirDots}
             ${tType ? `<span style="font-size:0.66rem;color:#475569;">${esc(tType)}</span>` : ''}
-            ${p ? `<strong style="font-size:0.82rem;line-height:1.15;">${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:0.66rem;opacity:0.85;">${p.owner === 0 ? '藍方' : '橘方'}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
+            ${p ? `<strong style="font-size:0.82rem;line-height:1.15;">${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:0.66rem;opacity:0.85;">${esc(p.owner === 0 ? bName : oName)}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
           </button>`;
         }
       }
-      const rosterStrip = (st.defs || []).length ? `
+      const bName = st.campNames?.blue || '藍方';
+      const oName = st.campNames?.orange || '橘方';
+      const renderSideCards = (list, borderCol) => list.map(d => `<div class="piece-roster-item" style="border-color:${borderCol};">
+        ${renderMiniDirGridHtml(d.dirs)}
+        <div style="min-width:0;">
+          <div style="font-weight:800;font-size:0.86rem;">${d.isLeader ? '👑 ' : ''}${esc(d.name)}${d.count > 1 ? ` ×${d.count}` : ''}</div>
+          <div style="font-size:0.74rem;color:var(--muted);">${esc(d.roleType || '角色')}</div>
+          <div style="font-size:0.74rem;color:var(--teal);font-weight:700;">${(d.dirs || []).map(k => DIR_SYMS[k] || k).join(' ')}</div>
+        </div>
+      </div>`).join('');
+
+      const rosterStrip = st.isAsymmetric ? `
+        <div style="margin-top:0.7rem;">
+          <div style="font-size:0.84rem;font-weight:700;color:#1d4ed8;margin-bottom:0.3rem;">🔵 ${esc(bName)}（下方）陣容與移動方向：</div>
+          <div class="piece-roster-strip">${renderSideCards(st.blueDefs || [], '#93c5fd')}</div>
+          <div style="font-size:0.84rem;font-weight:700;color:#c2410c;margin:0.55rem 0 0.3rem;">🟠 ${esc(oName)}（上方，盤面上箭頭上下顛倒對面）陣容與移動方向：</div>
+          <div class="piece-roster-strip">${renderSideCards(st.orangeDefs || [], '#fdba74')}</div>
+        </div>` : ((st.defs || []).length ? `
         <div style="margin-top:0.7rem;">
           <div style="font-size:0.84rem;font-weight:700;color:var(--pine);margin-bottom:0.3rem;">🐾 動物棋子移動方向面板（棋片四周箭頭＝此動物可移動的方向；橘方為上下顛倒對面方向）：</div>
-          <div class="piece-roster-strip">
-            ${st.defs.map(d => `<div class="piece-roster-item">
-              ${renderMiniDirGridHtml(d.dirs)}
-              <div style="min-width:0;">
-                <div style="font-weight:800;font-size:0.86rem;">${d.isLeader ? '👑 ' : ''}${esc(d.name)}</div>
-                <div style="font-size:0.74rem;color:var(--muted);">${esc(d.roleType || '角色')}</div>
-                <div style="font-size:0.74rem;color:var(--teal);font-weight:700;">${(d.dirs || []).map(k => DIR_SYMS[k] || k).join(' ')}</div>
-              </div>
-            </div>`).join('')}
-          </div>
-        </div>` : '';
+          <div class="piece-roster-strip">${renderSideCards(st.defs, 'var(--line)')}</div>
+        </div>` : '');
       return `${unsupHtml}
         ${st.fx?.banner ? `<div class="fx-banner">${esc(st.fx.banner)}</div>` : ''}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.5rem;">
-          <strong>${st.winner !== null ? (st.winner === -1 ? '🤝 和局！' : `🎉 ${st.winner === 0 ? '藍方' : '橘方'}獲勝！`) : `第 ${st.turnCount} 步｜輪到：${st.turn === 0 ? '🔵 藍方（下方）' : '🟠 橘方（上方）'}`}</strong>
-          <span>已捕捉：藍方 ${st.captured[0]} ｜ 橘方 ${st.captured[1]}</span>
+          <strong>${st.winner !== null ? (st.winner === -1 ? '🤝 和局！' : `🎉 ${esc(st.winner === 0 ? bName : oName)}獲勝！`) : `第 ${st.turnCount} 步｜輪到：${st.turn === 0 ? `🔵 ${esc(bName)}（下方）` : `🟠 ${esc(oName)}（上方）`}`}</strong>
+          <span>已捕捉：${esc(bName)} ${st.captured[0]} ｜ ${esc(oName)} ${st.captured[1]}</span>
         </div>
         <div class="play-grid" style="grid-template-columns:repeat(${st.cols},1fr);">${cells}</div>
         ${rosterStrip}

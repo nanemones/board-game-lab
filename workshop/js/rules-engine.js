@@ -128,6 +128,64 @@
     return fixedMessages;
   }
 
+  const DIR_ARROWS = {
+    NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘',
+    N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→'
+  };
+
+  function formatDirs(dirs) {
+    return (dirs || []).map(d => DIR_ARROWS[d] || d).join(' ') || '指定方向';
+  }
+
+  function getTemplateARosters(project) {
+    const a = project.answers || {};
+    const comp = project.components || {};
+    const allPieces = comp.pieces || [];
+    const boardKey = a.A01 || '3x4';
+    const maxPerSide = boardKey === '5x5' ? 8 : (boardKey === '4x4' ? 6 : 5);
+    const isAsymmetric = a.A02 === 'asymmetric';
+    const campNames = {
+      blue: (comp.campNames && comp.campNames.blue && comp.campNames.blue.trim()) || '藍方',
+      orange: (comp.campNames && comp.campNames.orange && comp.campNames.orange.trim()) || '橘方'
+    };
+
+    if (!isAsymmetric) {
+      const count = Math.min(allPieces.length, Math.max(1, Number(a.A02 || 4)));
+      const sym = allPieces.slice(0, count);
+      return {
+        isAsymmetric: false,
+        campNames,
+        maxPerSide,
+        blueIds: sym.map(p => p.id),
+        orangeIds: sym.map(p => p.id),
+        bluePieces: sym,
+        orangePieces: sym,
+        usedUniquePieces: sym
+      };
+    }
+
+    const byId = new Map(allPieces.map(p => [p.id, p]));
+    const defaultIds = allPieces.slice(0, Math.min(4, allPieces.length)).map(p => p.id);
+    const rawBlue = Array.isArray(comp.campRosters?.blue) ? comp.campRosters.blue : defaultIds.slice();
+    const rawOrange = Array.isArray(comp.campRosters?.orange) ? comp.campRosters.orange : defaultIds.slice();
+    const blueIds = rawBlue.filter(id => byId.has(id));
+    const orangeIds = rawOrange.filter(id => byId.has(id));
+    const bluePieces = blueIds.map(id => byId.get(id));
+    const orangePieces = orangeIds.map(id => byId.get(id));
+    const usedIds = new Set([...blueIds, ...orangeIds]);
+    const usedUniquePieces = allPieces.filter(p => usedIds.has(p.id));
+    return {
+      isAsymmetric: true,
+      campNames,
+      maxPerSide,
+      blueIds,
+      orangeIds,
+      bluePieces,
+      orangePieces,
+      usedUniquePieces: usedUniquePieces.length ? usedUniquePieces : allPieces.slice(0, 1)
+    };
+  }
+
   function getComponentSpecs(project) {
     const tpl = getTemplate(project.templateId);
     const a = project.answers || {};
@@ -144,15 +202,19 @@
     };
 
     if (tpl.id === 'A') {
-      const count = Number(a.A02 || 4);
+      const rA = getTemplateARosters(project);
       const bOpt = getOption(tpl, 'A01', a.A01 || '3x4');
+      const totalTokens = rA.bluePieces.length + rA.orangePieces.length;
       specs.boardNeeded = true;
       specs.suggestedBoardSize = bOpt ? bOpt.boardPrintSize : 'A4';
-      specs.piecesCount = count * 2;
+      specs.piecesCount = totalTokens;
       specs.needsPaperTokens = true;
+      const pieceDesc = rA.isAsymmetric
+        ? `動物棋片共 ${totalTokens} 枚（非對稱：${rA.campNames.blue} ${rA.bluePieces.length} 枚 ＋ ${rA.campNames.orange} ${rA.orangePieces.length} 枚，共 ${rA.usedUniquePieces.length} 種動物）`
+        : `動物棋片／貼紙共 ${totalTokens} 枚（${rA.bluePieces.length} 種角色 × 藍／橘兩陣營）`;
       specs.items = [
         `${a.A01 || '3x4'} 生態策略棋盤 1 張（建議 ${project.printOptions?.boardSize || specs.suggestedBoardSize}）`,
-        `動物棋片／貼紙共 ${count * 2} 枚（${count} 種角色 × 藍／橘兩陣營）`,
+        pieceDesc,
         `遊戲規則書 1 份`,
         `公版紙盒＋客製化封面貼紙 1 組`
       ];
@@ -229,11 +291,13 @@
     const list = [];
 
     if (tpl.id === 'A') {
-      const count = Number(a.A02 || 4);
-      const pieces = (project.components.pieces || []).slice(0, count);
+      const rA = getTemplateARosters(project);
       list.push({ id: 'A-BOARD-01', type: 'BOARD', name: '棋盤生態背景圖', required: true, sizeHint: 'A4 / A3 大圖', prompt: `畫出「${project.world.theme}」場景背景（格線由系統疊加）` });
-      pieces.forEach((p, idx) => {
-        list.push({ id: p.id || `A-CHAR-0${idx + 1}`, type: 'CHAR', name: p.name || `角色 ${idx + 1}`, required: true, sizeHint: '方形大框', prompt: `請手繪「${p.name || p.roleType}」（${p.species || '自訂生物'}）角色外觀` });
+      rA.usedUniquePieces.forEach((p, idx) => {
+        const bCnt = rA.blueIds.filter(id => id === p.id).length;
+        const oCnt = rA.orangeIds.filter(id => id === p.id).length;
+        const campHint = rA.isAsymmetric ? `（${rA.campNames.blue}${bCnt}枚／${rA.campNames.orange}${oCnt}枚）` : '';
+        list.push({ id: p.id || `A-CHAR-0${idx + 1}`, type: 'CHAR', name: p.name || `角色 ${idx + 1}`, required: true, sizeHint: '方形大框', prompt: `請手繪「${p.name || p.roleType}」（${p.species || '自訂生物'}）${campHint}角色外觀` });
       });
       if (a.A07 && a.A07 !== 'none') {
         list.push({ id: 'A-TERRAIN-01', type: 'TERRAIN', name: `特殊地形圖案`, required: false, sizeHint: '方形圖標', prompt: `畫出你選擇的特殊地形圖示` });
@@ -315,8 +379,21 @@
 
     const specialBlock = [];
     if (tpl.id === 'A') {
-      (project.components.pieces || []).slice(0, Number(a.A02 || 4)).forEach(p => {
-        specialBlock.push(`・${p.name}（${p.roleType}）：可往 ${(p.dirs || []).join('、') || '指定方向'} 移動。${p.ability ? '特性：' + p.ability : ''}`);
+      const rA = getTemplateARosters(project);
+      if (rA.isAsymmetric) {
+        const summarizeSide = (pieces) => {
+          const cnt = new Map();
+          pieces.forEach(p => cnt.set(p.id, (cnt.get(p.id) || 0) + 1));
+          return Array.from(cnt.entries()).map(([id, n]) => {
+            const p = pieces.find(x => x.id === id);
+            return `${p.isLeader ? '👑' : ''}${p.name}×${n}`;
+          }).join('、') || '（尚未配置）';
+        };
+        specialBlock.push(`・【🔵 ${rA.campNames.blue}陣容（${rA.bluePieces.length} 枚）】${summarizeSide(rA.bluePieces)}`);
+        specialBlock.push(`・【🟠 ${rA.campNames.orange}陣容（${rA.orangePieces.length} 枚）】${summarizeSide(rA.orangePieces)}`);
+      }
+      rA.usedUniquePieces.forEach(p => {
+        specialBlock.push(`・${p.isLeader ? '👑' : ''}${p.name}（${p.roleType}）：可往 ${formatDirs(p.dirs)} 移動。${p.ability ? '特性：' + p.ability : ''}`);
       });
     } else if (tpl.id === 'B') {
       (project.components.events || []).forEach(ev => {
@@ -418,18 +495,42 @@
 
     // 4. Template-specific balance checks
     if (tpl.id === 'A') {
-      const count = Number(a.A02 || 4);
-      const pieces = (project.components.pieces || []).slice(0, count);
-      const leaderCount = pieces.filter(p => p.isLeader).length;
-      if (leaderCount === 1) add('pass', '角色配置', '每方皆設有 1 位首領，雙方配置對稱。');
-      else add('error', '角色配置', '棋子配置必須剛好包含 1 位首領。');
+      const rA = getTemplateARosters(project);
+      if (rA.isAsymmetric) {
+        if (rA.bluePieces.length >= 1 && rA.orangePieces.length >= 1) {
+          add('pass', '非對稱陣容', `已配置非對稱陣容：${rA.campNames.blue} ${rA.bluePieces.length} 枚 vs ${rA.campNames.orange} ${rA.orangePieces.length} 枚（上限各 ${rA.maxPerSide} 枚）。`);
+        } else {
+          add('error', '非對稱陣容', `藍方與橘方各自至少須配置 1 枚棋子（目前 ${rA.campNames.blue} ${rA.bluePieces.length} 枚、${rA.campNames.orange} ${rA.orangePieces.length} 枚）。`);
+        }
+        if (rA.bluePieces.length > rA.maxPerSide || rA.orangePieces.length > rA.maxPerSide) {
+          add('error', '棋盤空間', `在 ${a.A01 || '3x4'} 棋盤上每方最多放 ${rA.maxPerSide} 枚棋子，否則棋盤會塞滿無法移動！`);
+        }
+        const blueLeaders = rA.bluePieces.filter(p => p.isLeader).length;
+        const orangeLeaders = rA.orangePieces.filter(p => p.isLeader).length;
+        if (a.A06 === 'capture_leader' || a.A06 === 'leader_reach_end') {
+          if (blueLeaders >= 1 && orangeLeaders >= 1) {
+            add('pass', '首領配置', `${rA.campNames.blue}（${blueLeaders} 位首領）與 ${rA.campNames.orange}（${orangeLeaders} 位首領）皆設有首領。`);
+          } else {
+            add('warn', '首領配置', `目前有陣營未配置「👑 首領」角色（藍方 ${blueLeaders} 位、橘方 ${orangeLeaders} 位）；若該陣營沒有首領，將改以「全部棋子被捕即落敗」計算。`);
+          }
+        }
+        const bluePow = rA.bluePieces.reduce((s, p) => s + (p.dirs || []).length, 0);
+        const orangePow = rA.orangePieces.reduce((s, p) => s + (p.dirs || []).length, 0);
+        if (bluePow > 0 && orangePow > 0 && (Math.max(bluePow, orangePow) / Math.min(bluePow, orangePow)) >= 2.2) {
+          add('warn', '非對稱平衡', `${rA.campNames.blue}總移動力（${bluePow}）與${rA.campNames.orange}總移動力（${orangePow}）差距較大，建議透過試玩微調方向或數量確認雙方都有機會獲勝！`);
+        }
+      } else {
+        const leaderCount = rA.bluePieces.filter(p => p.isLeader).length;
+        if (leaderCount === 1) add('pass', '角色配置', '每方皆設有 1 位首領，雙方配置對稱。');
+        else add('error', '角色配置', '對稱棋子配置必須剛好包含 1 位首領。');
+      }
 
-      const overpowered = pieces.filter(p => !p.isLeader && (p.dirs || []).length >= 7);
-      if (overpowered.length > 0) add('warn', '平衡檢查', `非首領角色「${overpowered.map(p => p.name).join('、')}」可移動方向超過 7 個，可能過強！`);
-      else add('pass', '平衡檢查', '各角色移動方向配置合理，無過強角色。');
+      const overpowered = rA.usedUniquePieces.filter(p => !p.isLeader && (p.dirs || []).length >= 7);
+      if (overpowered.length > 0 && !rA.isAsymmetric) add('warn', '平衡檢查', `非首領角色「${overpowered.map(p => p.name).join('、')}」可移動方向超過 7 個，可能過強！`);
+      else add('pass', '平衡檢查', '各角色移動方向配置合理。');
 
-      const zeroDir = pieces.filter(p => !p.dirs || p.dirs.length === 0);
-      if (zeroDir.length > 0) add('error', '平衡檢查', `角色「${zeroDir.map(p => p.name).join('、')}」沒有設定任何移動方向！`);
+      const zeroDir = rA.usedUniquePieces.filter(p => !p.dirs || p.dirs.length === 0);
+      if (zeroDir.length > 0) add('error', '平衡檢查', `上場角色「${zeroDir.map(p => p.name).join('、')}」沒有設定任何移動方向！`);
 
       const terrains = project.components.terrainCells || [];
       const cols = Number((a.A01 || '3x4').split('x')[0]);
@@ -531,6 +632,7 @@
   window.RulesEngine = {
     getTemplate,
     getOption,
+    getTemplateARosters,
     isOptionAllowed,
     analyzeChangeImpact,
     applySafeCompatibilityFix,

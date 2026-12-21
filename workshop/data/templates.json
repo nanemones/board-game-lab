@@ -61,8 +61,8 @@
         {
           "id": "A02",
           "templateId": "A",
-          "title": "雙方棋子數量",
-          "studentHint": "系統會依照你選的棋盤大小，限制不會塞滿棋盤的合理棋子數量。",
+          "title": "雙方棋子數量與陣營配置",
+          "studentHint": "可以選擇「雙方對稱相同」，或選擇「非對稱自由配置」自行決定藍方與橘方各自有誰、各有幾枚棋子！",
           "type": "single",
           "required": true,
           "isAdvanced": false,
@@ -71,19 +71,20 @@
           "compatibility": {
             "dependsOn": "A01",
             "allowedByParent": {
-              "3x4": ["4"],
-              "4x4": ["4", "5"],
-              "5x5": ["4", "5", "6"]
+              "3x4": ["4", "asymmetric"],
+              "4x4": ["4", "5", "asymmetric"],
+              "5x5": ["4", "5", "6", "asymmetric"]
             }
           },
-          "numericLimit": { "min": 4, "max": 6 },
-          "componentImpact": "決定雙方各需幾枚棋子（同角色圖案雙方共用，以底色/邊框區分陣營）",
-          "artImpact": "4 至 6 款角色插畫（A-CHAR-01 至 A-CHAR-06）",
-          "budgetImpact": "使用厚紙棋片或貼紙配公版棋子，數量在 6 種以內可共印於一張棋片紙",
+          "numericLimit": { "min": 1, "max": 8 },
+          "componentImpact": "決定藍方與橘方各需幾枚棋子（可完全不同角色與數量，以藍／橘底色區分陣營）",
+          "artImpact": "依實際上場的動物種類決定需繪製的插畫數（同動物重複派上場只需畫 1 張）",
+          "budgetImpact": "使用厚紙棋片印製，16 枚以內可共印於 1 張 A4 厚紙",
           "options": [
-            { "value": "4", "label": "每人 4 枚（基礎推薦，共 8 枚棋子）", "count": 4, "effect": "雙方各控制 4 種不同動物角色。", "ruleText": "雙方各擁有 4 枚動物棋子（共 8 枚，雙方角色配置對稱）。" },
-            { "value": "5", "label": "每人 5 枚（需 4×4 以上棋盤，共 10 枚棋子）", "count": 5, "effect": "多出 1 種特色角色，需搭配 4×4 或 5×5 棋盤。", "ruleText": "雙方各擁有 5 枚動物棋子（共 10 枚，雙方角色配置對稱）。" },
-            { "value": "6", "label": "每人 6 枚（需 5×5 棋盤，共 12 枚棋子）", "count": 6, "isAdvanced": true, "effect": "陣容最豐富，僅適用於 5×5 棋盤以保留足夠移動空間。", "ruleText": "雙方各擁有 6 枚動物棋子（共 12 枚，雙方角色配置對稱）。" }
+            { "value": "4", "label": "每人 4 枚對稱（基礎推薦，共 8 枚棋子）", "count": 4, "effect": "雙方各控制相同 4 種動物角色，最容易平衡。", "ruleText": "雙方各擁有 4 枚動物棋子（共 8 枚，雙方角色配置對稱）。" },
+            { "value": "5", "label": "每人 5 枚對稱（需 4×4 以上棋盤，共 10 枚棋子）", "count": 5, "effect": "多出 1 種特色角色，需搭配 4×4 或 5×5 棋盤。", "ruleText": "雙方各擁有 5 枚動物棋子（共 10 枚，雙方角色配置對稱）。" },
+            { "value": "6", "label": "每人 6 枚對稱（需 5×5 棋盤，共 12 枚棋子）", "count": 6, "isAdvanced": true, "effect": "陣容最豐富，僅適用於 5×5 棋盤以保留足夠移動空間。", "ruleText": "雙方各擁有 6 枚動物棋子（共 12 枚，雙方角色配置對稱）。" },
+            { "value": "asymmetric", "label": "⚡ 非對稱自由配置（自訂藍方與橘方各有誰、各幾枚！）", "count": 0, "effect": "藍方與橘方可以有不同動物、不同數量（例如 1 隻強大猛獸 vs 4 隻森林小隊，或原生種 vs 外來種）！到下一步自由指派。", "ruleText": "本遊戲採用「非對稱雙陣營配置」，藍方與橘方各自擁有專屬的動物角色與棋子數量。" }
           ]
         },
         {
@@ -207,6 +208,11 @@
           { "id": "A-CHAR-05", "roleType": "機動角色（5枚以上啟用）", "name": "臺灣藍鵲", "species": "臺灣藍鵲", "isLeader": false, "dirs": ["NW","N","NE","S"], "ability": "群體警戒，前衝後退靈活", "reason": "藍鵲有強烈的護巢與群體警戒行為。" },
           { "id": "A-CHAR-06", "roleType": "守衛角色（6枚啟用）", "name": "水鹿", "species": "臺灣水鹿", "isLeader": false, "dirs": ["N","W","E"], "ability": "穩守中線", "reason": "水鹿體型健壯，能保護側翼棲地。" }
         ],
+        "campNames": { "blue": "藍方", "orange": "橘方" },
+        "campRosters": {
+          "blue": ["A-CHAR-01", "A-CHAR-02", "A-CHAR-03", "A-CHAR-04"],
+          "orange": ["A-CHAR-01", "A-CHAR-02", "A-CHAR-03", "A-CHAR-04"]
+        },
         "terrainCells": []
       },
       "prototypeKit": {

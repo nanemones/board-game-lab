@@ -987,7 +987,7 @@
     const a = proj.answers || {};
 
     if (proj.templateId === 'A') {
-      const count = Number(a.A02 || 4);
+      const rA = Rules.getTemplateARosters(proj);
       const pieces = proj.components.pieces || [];
       const [cols, rows] = (a.A01 || '3x4').split('x').map(Number);
       const extended = a.A03 === 'extended_2step' || a.A03 === 'jump_move';
@@ -996,19 +996,105 @@
       const tMap = {};
       (proj.components.terrainCells || []).forEach(tc => { tMap[`${tc.r},${tc.c}`] = tc.type; });
 
+      const visiblePieces = rA.isAsymmetric ? pieces : pieces.slice(0, Number(a.A02 || 4));
+      const countIn = (ids, pid) => ids.filter(id => id === pid).length;
+
+      const asymRosterBoard = rA.isAsymmetric ? `
+        <div class="grid-2" style="margin-bottom:0.9rem;">
+          <div class="q-block" style="border-color:#2563eb;background:#f0f7ff;margin-bottom:0;">
+            <div class="q-header">
+              <strong style="color:#1d4ed8;">🔵 藍方陣營（下方先攻）</strong>
+              <span class="badge ${rA.bluePieces.length >= 1 && rA.bluePieces.length <= rA.maxPerSide ? 'badge-ok' : 'badge-err'}">目前 ${rA.bluePieces.length} / 上限 ${rA.maxPerSide} 枚</span>
+            </div>
+            <div style="margin-bottom:0.5rem;">
+              <label style="font-size:0.8rem;">藍方陣營名稱：</label>
+              <input type="text" id="a-camp-blue-name" value="${esc(rA.campNames.blue)}" placeholder="例：藍方 或 臺灣原生隊" style="min-height:36px;padding:4px 8px;" ${dis}>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${rA.bluePieces.map((bp, bi) => `
+                <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #2563eb;border-radius:99px;padding:3px 9px;font-size:0.82rem;font-weight:700;">
+                  ${bp.isLeader ? '👑' : '♟️'} ${esc(bp.name)}
+                  ${!readOnly ? `<button type="button" class="btn-sm btn-danger" data-rem-camp="blue" data-rem-i="${bi}" style="min-height:20px;padding:0 6px;font-size:0.72rem;border-radius:99px;" title="從藍方移除">✕</button>` : ''}
+                </span>`).join('') || '<span style="color:var(--danger);font-size:0.84rem;">⚠️ 尚未加入任何棋子，請在下方角色庫按「＋」加入藍方！</span>'}
+            </div>
+          </div>
+
+          <div class="q-block" style="border-color:#ea580c;background:#fff7ed;margin-bottom:0;">
+            <div class="q-header">
+              <strong style="color:#c2410c;">🟠 橘方陣營（上方對手）</strong>
+              <span class="badge ${rA.orangePieces.length >= 1 && rA.orangePieces.length <= rA.maxPerSide ? 'badge-ok' : 'badge-err'}">目前 ${rA.orangePieces.length} / 上限 ${rA.maxPerSide} 枚</span>
+            </div>
+            <div style="margin-bottom:0.5rem;">
+              <label style="font-size:0.8rem;">橘方陣營名稱：</label>
+              <input type="text" id="a-camp-orange-name" value="${esc(rA.campNames.orange)}" placeholder="例：橘方 或 外來種軍團" style="min-height:36px;padding:4px 8px;" ${dis}>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${rA.orangePieces.map((op, oi) => `
+                <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #ea580c;border-radius:99px;padding:3px 9px;font-size:0.82rem;font-weight:700;">
+                  ${op.isLeader ? '👑' : '♟️'} ${esc(op.name)}
+                  ${!readOnly ? `<button type="button" class="btn-sm btn-danger" data-rem-camp="orange" data-rem-i="${oi}" style="min-height:20px;padding:0 6px;font-size:0.72rem;border-radius:99px;" title="從橘方移除">✕</button>` : ''}
+                </span>`).join('') || '<span style="color:var(--danger);font-size:0.84rem;">⚠️ 尚未加入任何棋子，請在下方角色庫按「＋」加入橘方！</span>'}
+            </div>
+          </div>
+        </div>` : '';
+
       return `
-        <h3>🐾 動物棋子設計表（目前啟用 ${count} 枚；點選方向格，右側動物面板會即時顯示選定方向！）</h3>
+        <div class="q-block" style="background:var(--hint);margin-bottom:0.85rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.55rem;">
+            <div>
+              <strong>⚖️ 陣營棋子配置模式：</strong>
+              <span style="font-size:0.88rem;color:var(--muted);">目前為「<strong>${rA.isAsymmetric ? `⚡ 非對稱自由配置（${esc(rA.campNames.blue)} ${rA.bluePieces.length} 枚 vs ${esc(rA.campNames.orange)} ${rA.orangePieces.length} 枚）` : `對稱模式（雙方各 ${rA.bluePieces.length} 枚相同）`}</strong>」</span>
+            </div>
+            ${!readOnly ? `<div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+              <button type="button" class="btn-sm ${!rA.isAsymmetric ? 'btn-primary' : ''}" id="a-mode-sym">⚖️ 對稱模式</button>
+              <button type="button" class="btn-sm ${rA.isAsymmetric ? 'btn-primary' : 'btn-gold'}" id="a-mode-asym">⚡ 非對稱自由配置（自訂誰在藍／橘方與幾枚！）</button>
+            </div>` : ''}
+          </div>
+          ${rA.isAsymmetric ? `<div style="font-size:0.84rem;color:var(--pine);margin-top:0.4rem;">💡 <strong>非對稱玩法小點子：</strong>你可以設計「1 隻強大猛獸 vs 4 隻森林小隊」、或「藍方原生動物 vs 橘方外來入侵種」，也能讓同一種小兵在同一陣營放多枚！</div>` : ''}
+        </div>
+
+        ${asymRosterBoard}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.6rem;">
+          <h3 style="margin:0;">🐾 ${rA.isAsymmetric ? `動物角色設計庫（共 ${pieces.length} 種動物；點選「＋／－」決定藍方與橘方各有幾枚！）` : `動物棋子設計表（目前啟用 ${visiblePieces.length} 枚；點選方向格，右側動物面板會即時顯示選定方向！）`}</h3>
+          ${rA.isAsymmetric && !readOnly && pieces.length < 8 ? '<button type="button" class="btn-primary btn-sm" id="a-add-piece-btn">➕ 新增一種動物角色</button>' : ''}
+        </div>
         <div class="grid-2">
-          ${pieces.slice(0, count).map((p, idx) => {
+          ${visiblePieces.map((p, idx) => {
             const artThumb = proj.artAssets?.[p.id]?.thumbDataUrl || '';
-            return `<div class="q-block">
+            const bCnt = countIn(rA.blueIds, p.id);
+            const oCnt = countIn(rA.orangeIds, p.id);
+            const previewCampCls = (rA.isAsymmetric && oCnt > 0 && bCnt === 0) ? 'p1' : 'p0';
+            return `<div class="q-block" style="${rA.isAsymmetric && bCnt === 0 && oCnt === 0 ? 'opacity:0.72;' : ''}">
               <div class="q-header">
-                <strong>${esc(p.id)}・${esc(p.roleType)}</strong>
+                <strong>${esc(p.id)}・${esc(p.roleType || '自訂角色')}</strong>
                 <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-                  ${p.isLeader ? '<span class="badge badge-warn">👑 首領</span>' : ''}
+                  ${rA.isAsymmetric
+                    ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:0.8rem;cursor:pointer;background:var(--amber-bg);padding:2px 7px;border-radius:99px;font-weight:700;">
+                        <input type="checkbox" data-pa-leader="${idx}" ${p.isLeader ? 'checked' : ''} style="width:15px;min-height:15px;" ${dis}> 👑 首領
+                      </label>`
+                    : (p.isLeader ? '<span class="badge badge-warn">👑 首領</span>' : '')}
                   <span class="badge badge-ok">方向：${esc(formatDirsArrows(p.dirs))}</span>
+                  ${rA.isAsymmetric && !readOnly && idx >= 4 ? `<button type="button" class="btn-sm btn-danger" data-del-piece="${idx}" style="min-height:26px;padding:0 8px;">🗑️ 刪除</button>` : ''}
                 </div>
               </div>
+
+              ${rA.isAsymmetric ? `
+                <div style="display:flex;gap:0.6rem;flex-wrap:wrap;background:#f4faf6;border:1.5px solid var(--line);border-radius:10px;padding:0.45rem 0.6rem;margin-bottom:0.55rem;align-items:center;justify-content:space-between;">
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <strong style="color:#1d4ed8;font-size:0.84rem;">🔵 ${esc(rA.campNames.blue)}：</strong>
+                    <button type="button" class="btn-sm" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:30px;padding:0 10px;" ${(readOnly || bCnt <= 0) ? 'disabled' : ''}>－</button>
+                    <strong style="min-width:20px;text-align:center;">${bCnt}</strong>
+                    <button type="button" class="btn-sm btn-primary" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:30px;padding:0 10px;" ${(readOnly || rA.bluePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <strong style="color:#c2410c;font-size:0.84rem;">🟠 ${esc(rA.campNames.orange)}：</strong>
+                    <button type="button" class="btn-sm" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:30px;padding:0 10px;" ${(readOnly || oCnt <= 0) ? 'disabled' : ''}>－</button>
+                    <strong style="min-width:20px;text-align:center;">${oCnt}</strong>
+                    <button type="button" class="btn-sm btn-gold" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:30px;padding:0 10px;" ${(readOnly || rA.orangePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
+                  </div>
+                </div>` : ''}
+
               <div class="grid-2" style="margin-bottom:0.5rem;">
                 <div><label style="font-size:0.84rem;">角色名稱</label><input type="text" data-pa-idx="${idx}" data-pa-f="name" value="${esc(p.name)}" ${dis}></div>
                 <div><label style="font-size:0.84rem;">動物／生物種類</label><input type="text" data-pa-idx="${idx}" data-pa-f="species" value="${esc(p.species)}" ${dis}></div>
@@ -1024,7 +1110,7 @@
                 </div>
                 <div style="text-align:center;">
                   <div style="font-size:0.8rem;font-weight:700;color:var(--pine);margin-bottom:3px;">動物棋片面板預覽：</div>
-                  <div class="piece-token-preview p0" style="margin:0 auto;">
+                  <div class="piece-token-preview ${previewCampCls}" style="margin:0 auto;">
                     ${renderPieceDirDots(p.dirs)}
                     ${artThumb ? `<img src="${artThumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.4rem;line-height:1;">${p.isLeader ? '👑' : '🐾'}</div>`}
                     <strong data-pa-preview-name="${idx}" style="font-size:0.78rem;line-height:1.15;">${esc(p.name || '未命名')}</strong>
@@ -1505,21 +1591,31 @@
               <div style="font-size:0.82rem;font-weight:700;">${esc(c.subtitle)}</div>
               <div style="font-size:0.78rem;color:var(--teal);">${esc(c.footer)}</div>
             </div>`;
-          }).join('') : (proj.components.pieces || []).slice(0, Number(proj.answers.A02 || 4)).map(p => {
-            const thumb = proj.artAssets?.[p.id]?.thumbDataUrl;
-            return `<div class="preview-card-shell" style="width:190px;min-height:225px;align-items:center;text-align:center;">
-              <strong style="font-size:0.94rem;">${p.isLeader ? '👑 ' : ''}${esc(p.name)}（${esc(p.roleType)}）</strong>
-              <div class="piece-token-preview p0 ${thumb ? 'clickable' : ''}" ${thumb ? `data-art-preview="${esc(p.id)}" role="button" tabindex="0" style="cursor:zoom-in;" title="點擊放大預覽原稿"` : ''}>
-                ${renderPieceDirDots(p.dirs)}
-                ${thumb ? `<img src="${thumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.45rem;">${p.isLeader ? '👑' : '🐾'}</div>`}
-                <strong style="font-size:0.78rem;">${esc(p.name)}</strong>
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
-                ${renderMiniDirGrid(p.dirs)}
-                <div style="font-size:0.76rem;text-align:left;color:var(--teal);font-weight:700;">方向：<br>${esc(formatDirsArrows(p.dirs))}</div>
-              </div>
-            </div>`;
-          }).join('')}
+          }).join('') : (() => {
+            const rA = Rules.getTemplateARosters(proj);
+            const renderTokenCard = (p, campCls, campLbl) => {
+              const thumb = proj.artAssets?.[p.id]?.thumbDataUrl;
+              return `<div class="preview-card-shell" style="width:185px;min-height:225px;align-items:center;text-align:center;border-color:${campCls === 'p1' ? '#c2410c' : '#1d4ed8'};">
+                <strong style="font-size:0.9rem;">${esc(campLbl)}・${p.isLeader ? '👑' : ''}${esc(p.name)}</strong>
+                <div class="piece-token-preview ${campCls} ${thumb ? 'clickable' : ''}" ${thumb ? `data-art-preview="${esc(p.id)}" role="button" tabindex="0" style="cursor:zoom-in;" title="點擊放大預覽原稿"` : ''}>
+                  ${renderPieceDirDots(p.dirs)}
+                  ${thumb ? `<img src="${thumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.45rem;">${p.isLeader ? '👑' : '🐾'}</div>`}
+                  <strong style="font-size:0.78rem;">${esc(p.name)}</strong>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+                  ${renderMiniDirGrid(p.dirs)}
+                  <div style="font-size:0.74rem;text-align:left;color:var(--teal);font-weight:700;">方向：<br>${esc(formatDirsArrows(p.dirs))}</div>
+                </div>
+              </div>`;
+            };
+            if (!rA.isAsymmetric) {
+              return rA.bluePieces.map(p => renderTokenCard(p, 'p0', '雙陣營')).join('');
+            }
+            return [
+              ...rA.bluePieces.map(p => renderTokenCard(p, 'p0', rA.campNames.blue)),
+              ...rA.orangePieces.map(p => renderTokenCard(p, 'p1', rA.campNames.orange))
+            ].join('');
+          })()}
         </div>
       </div>
 
@@ -1681,7 +1777,111 @@
     const crn = document.getElementById('custom-rule-notes');
     if (crn) crn.oninput = () => { proj.customRuleNotes = crn.value; autoSave(proj); };
 
-    // STEP 4: Template A
+    // STEP 4: Template A (Symmetric & Asymmetric Camp Roster Controls)
+    const ensureCampRosters = () => {
+      proj.components.campNames = proj.components.campNames || { blue: '藍方', orange: '橘方' };
+      if (!proj.components.campRosters || !Array.isArray(proj.components.campRosters.blue)) {
+        const curN = Math.min((proj.components.pieces || []).length, Math.max(1, Number(proj.answers.A02) || 4));
+        const initIds = (proj.components.pieces || []).slice(0, curN).map(p => p.id);
+        proj.components.campRosters = { blue: initIds.slice(), orange: initIds.slice() };
+      }
+    };
+    const btnSym = document.getElementById('a-mode-sym');
+    if (btnSym) btnSym.onclick = () => {
+      if (readOnly) return;
+      proj.answers.A02 = '4';
+      autoSave(proj); render();
+    };
+    const btnAsym = document.getElementById('a-mode-asym');
+    if (btnAsym) btnAsym.onclick = () => {
+      if (readOnly) return;
+      ensureCampRosters();
+      proj.answers.A02 = 'asymmetric';
+      autoSave(proj); render();
+    };
+    const campBlueInp = document.getElementById('a-camp-blue-name');
+    if (campBlueInp) campBlueInp.oninput = () => {
+      ensureCampRosters();
+      proj.components.campNames.blue = campBlueInp.value;
+      autoSave(proj);
+    };
+    const campOrangeInp = document.getElementById('a-camp-orange-name');
+    if (campOrangeInp) campOrangeInp.oninput = () => {
+      ensureCampRosters();
+      proj.components.campNames.orange = campOrangeInp.value;
+      autoSave(proj);
+    };
+    root.querySelectorAll('[data-camp-adj]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        ensureCampRosters();
+        const side = btn.dataset.campAdj;
+        const pid = btn.dataset.campPid;
+        const delta = Number(btn.dataset.campD);
+        const rA = Rules.getTemplateARosters(proj);
+        const arr = proj.components.campRosters[side];
+        if (delta > 0) {
+          if (arr.length >= rA.maxPerSide) return;
+          arr.push(pid);
+        } else {
+          const rmIdx = arr.lastIndexOf(pid);
+          if (rmIdx >= 0) arr.splice(rmIdx, 1);
+        }
+        autoSave(proj); render();
+      };
+    });
+    root.querySelectorAll('[data-rem-camp]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        ensureCampRosters();
+        const side = btn.dataset.remCamp;
+        const i = Number(btn.dataset.remI);
+        proj.components.campRosters[side].splice(i, 1);
+        autoSave(proj); render();
+      };
+    });
+    root.querySelectorAll('[data-pa-leader]').forEach(cb => {
+      cb.onchange = () => {
+        if (readOnly) return;
+        proj.components.pieces[Number(cb.dataset.paLeader)].isLeader = cb.checked;
+        autoSave(proj); render();
+      };
+    });
+    const addPieceBtn = document.getElementById('a-add-piece-btn');
+    if (addPieceBtn) addPieceBtn.onclick = () => {
+      if (readOnly) return;
+      const list = proj.components.pieces || [];
+      if (list.length >= 8) return;
+      let nextNum = list.length + 1;
+      const existing = new Set(list.map(p => p.id));
+      while (existing.has(`A-CHAR-${String(nextNum).padStart(2, '0')}`)) nextNum++;
+      list.push({
+        id: `A-CHAR-${String(nextNum).padStart(2, '0')}`,
+        roleType: '自訂角色',
+        name: `新動物 ${nextNum}`,
+        species: '自訂生態物種',
+        isLeader: false,
+        dirs: ['N', 'NW', 'NE'],
+        ability: '',
+        reason: ''
+      });
+      autoSave(proj); render();
+    };
+    root.querySelectorAll('[data-del-piece]').forEach(btn => {
+      btn.onclick = () => {
+        if (readOnly) return;
+        const idx = Number(btn.dataset.delPiece);
+        const target = proj.components.pieces[idx];
+        if (!target) return;
+        if (!confirm(`確定要刪除動物角色「${target.name}」嗎？（會同時從藍／橘方陣容移除）`)) return;
+        proj.components.pieces.splice(idx, 1);
+        if (proj.components.campRosters) {
+          proj.components.campRosters.blue = (proj.components.campRosters.blue || []).filter(id => id !== target.id);
+          proj.components.campRosters.orange = (proj.components.campRosters.orange || []).filter(id => id !== target.id);
+        }
+        autoSave(proj); render();
+      };
+    });
     root.querySelectorAll('[data-pa-idx]').forEach(el => {
       el.oninput = () => {
         const idx = Number(el.dataset.paIdx);

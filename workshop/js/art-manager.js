@@ -105,14 +105,14 @@
         }
       }
       const dirSymsA = { NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };
-      const pieces = (project.components.pieces || []).slice(0, Number(project.answers.A02 || 4));
+      const rA = window.RulesEngine.getTemplateARosters(project);
       protoBody += `<h3>一、我的 ${cols}×${rows} 棋盤</h3>
         <div style="display:grid;grid-template-columns:repeat(${cols},1fr);max-width:140mm;margin:auto;border:2px solid #111;padding:3px;gap:2px;">${gridCells}</div>
-        <h3>二、剪裁雙陣營棋片（藍方＋橘方，四周標示移動方向）</h3>
+        <h3>二、剪裁雙陣營棋片（${esc(rA.campNames.blue)} ${rA.bluePieces.length} 枚 ＋ ${esc(rA.campNames.orange)} ${rA.orangePieces.length} 枚，標示移動方向）</h3>
         <div class="grid-9">
-          ${['藍方', '橘方'].map(camp => pieces.map(p => `<div style="border:1.4px dashed #222;padding:5px;text-align:center;border-radius:6px;">
-            <div style="font-size:8pt;">${camp}・${esc(p.roleType)}</div>
-            <div style="font-weight:800;font-size:10pt;">${esc(p.name)}</div>
+          ${[{ camp: rA.campNames.blue, list: rA.bluePieces }, { camp: rA.campNames.orange, list: rA.orangePieces }].map(({ camp, list }) => list.map(p => `<div style="border:1.4px dashed #222;padding:5px;text-align:center;border-radius:6px;">
+            <div style="font-size:8pt;">${esc(camp)}・${esc(p.roleType)}</div>
+            <div style="font-weight:800;font-size:10pt;">${p.isLeader ? '👑' : ''}${esc(p.name)}</div>
             <div style="font-size:9pt;font-weight:700;letter-spacing:1px;">${(p.dirs || []).map(d => dirSymsA[d] || d).join(' ')}</div>
           </div>`).join('')).join('')}
         </div>`;

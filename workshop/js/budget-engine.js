@@ -126,7 +126,7 @@
       if (b.boardSize === 'A4') stats.boardsA4++;
       const pieces = Number(b.specs.piecesCount || 0);
       stats.totalPieces += pieces;
-      if (pieces > 0) stats.tokenSheetsA4++;
+      if (pieces > 0) stats.tokenSheetsA4 += Math.ceil(pieces / 16);
       stats.totalDice += b.specs.needsDice;
       stats.totalMeeples += b.specs.needsMeeples;
       stats.totalCubes += b.specs.needsCubes;
