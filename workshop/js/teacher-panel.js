@@ -74,10 +74,10 @@
           </div>
         </div>
         ${cloudOn
-          ? `<div class="alert alert-ok" style="font-size:0.88rem;">
+          ? `<div class="alert alert-ok" style="font-size:var(--detail);">
               <strong>☁️ 雲端即時同步已啟用：</strong>您在此新增或編輯的班別、學生名單、審核結果會<strong>自動寫入您的私人 Google 試算表</strong>（不公開在 GitHub），全班 14 台 iPad 與其他瀏覽器皆可即時登入與同步作品！
             </div>`
-          : `<div class="alert alert-warn" style="font-size:0.88rem;">
+          : `<div class="alert alert-warn" style="font-size:var(--detail);">
               <strong>⚠️ 目前僅儲存在這台瀏覽器本機空間：</strong>如果您要讓<strong>其他瀏覽器或全班 14 台學校 iPad</strong> 都看得到您新增的班別與學生帳號，請點上方「☁️ 雲端同步設定」完成 2 分鐘 Google 試算表串接！
             </div>`}
         <div class="tabs">${tabBtns}</div>
@@ -104,8 +104,8 @@
       const clsLabel = p.isDemo ? '<span class="badge badge-adv">示範</span>' : `<span class="badge badge-info">${esc(p.className || '未分班')}</span>`;
       return `<tr>
         <td>${clsLabel}</td>
-        <td><strong>${esc(p.studentCode)}</strong><br><span style="font-size:0.84rem;color:var(--muted);">${esc(p.designerName)}</span></td>
-        <td><strong>${esc(p.world?.gameName || '未命名')}</strong><br><span style="font-size:0.8rem;">版本 ${esc(p.version || 'V1')}</span></td>
+        <td><strong>${esc(p.studentCode)}</strong><br><span style="font-size:var(--detail);color:var(--muted);">${esc(p.designerName)}</span></td>
+        <td><strong>${esc(p.world?.gameName || '未命名')}</strong><br><span style="font-size:var(--detail);">版本 ${esc(p.version || 'V1')}</span></td>
         <td>模板 ${esc(p.templateId)}</td>
         <td>STEP 0${p.currentStep || 1}</td>
         <td><span class="badge ${check.summary.error ? 'badge-err' : 'badge-ok'}">過${check.summary.pass}/警${check.summary.warn}/錯${check.summary.error}</span></td>
@@ -113,7 +113,7 @@
         <td>${artDone} / ${artList.length}</td>
         <td><strong style="color:${budget.overBudget ? 'var(--danger)' : 'var(--ok)'};">\$${budget.total}</strong></td>
         <td>${statusBadge(st)}</td>
-        <td style="font-size:0.8rem;">${esc(window.WorkshopStore.formatTime(p.updatedAt))}</td>
+        <td style="font-size:var(--detail);">${esc(window.WorkshopStore.formatTime(p.updatedAt))}</td>
         <td><button type="button" class="btn-sm btn-primary" data-review-id="${esc(p.id)}">審核</button></td>
       </tr>`;
     }).join('');
@@ -149,22 +149,22 @@
 
     const classChips = classes.map(c => {
       const cnt = roster.filter(r => r.className === c).length;
-      return `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hint);border:1.5px solid var(--line);border-radius:99px;padding:4px 10px;font-size:0.88rem;">
+      return `<span style="display:inline-flex;align-items:center;gap:6px;background:var(--hint);border:1.5px solid var(--line);border-radius:99px;padding:4px 10px;font-size:var(--detail);">
         <strong>${esc(c)}</strong>（${cnt} 人）
-        ${classes.length > 1 ? `<button type="button" class="btn-sm btn-danger" style="min-height:24px;padding:0 7px;font-size:0.78rem;border-radius:99px;" data-del-class="${esc(c)}" title="刪除此班別">✕</button>` : ''}
+        ${classes.length > 1 ? `<button type="button" class="btn-sm btn-danger" style="min-height:44px;padding:0 7px;font-size:var(--detail);border-radius:99px;" data-del-class="${esc(c)}" title="刪除此班別">✕</button>` : ''}
       </span>`;
     }).join('');
 
     const rowsHtml = filteredIdx.map(({ r, idx }) => `
       <tr data-roster-row="${idx}">
         <td style="min-width:130px;">
-          <select class="r-in-class" style="min-height:36px;padding:4px 6px;">
+          <select class="r-in-class" style="min-height:44px;padding:4px 6px;">
             ${classes.map(c => `<option value="${esc(c)}" ${r.className === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           </select>
         </td>
-        <td style="min-width:105px;"><input type="text" class="r-in-code" value="${esc(r.code)}" style="min-height:36px;padding:4px 8px;"></td>
-        <td style="min-width:135px;"><input type="text" class="r-in-name" value="${esc(r.displayName)}" style="min-height:36px;padding:4px 8px;"></td>
-        <td style="min-width:110px;"><input type="text" class="r-in-pin" value="${esc(r.pin)}" style="min-height:36px;padding:4px 8px;"></td>
+        <td style="min-width:105px;"><input type="text" class="r-in-code" value="${esc(r.code)}" style="min-height:44px;padding:4px 8px;"></td>
+        <td style="min-width:135px;"><input type="text" class="r-in-name" value="${esc(r.displayName)}" style="min-height:44px;padding:4px 8px;"></td>
+        <td style="min-width:110px;"><input type="text" class="r-in-pin" value="${esc(r.pin)}" style="min-height:44px;padding:4px 8px;"></td>
         <td style="width:72px;text-align:center;"><button type="button" class="btn-sm btn-danger" data-del-student="${idx}">刪除</button></td>
       </tr>`).join('');
 
@@ -182,21 +182,21 @@
         <h3>➕ 二、新增單筆學生</h3>
         <div class="grid-4" style="align-items:end;">
           <div>
-            <label style="font-size:0.86rem;"><strong>所屬班別</strong></label>
+            <label style="font-size:var(--detail);"><strong>所屬班別</strong></label>
             <select id="t-add-st-class">
               ${classes.map(c => `<option value="${esc(c)}" ${rosterClassFilter === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label style="font-size:0.86rem;"><strong>學生代號（如 60101 或 S15）</strong></label>
+            <label style="font-size:var(--detail);"><strong>學生代號（如 60101 或 S15）</strong></label>
             <input type="text" id="t-add-st-code" placeholder="例：S15 或 01">
           </div>
           <div>
-            <label style="font-size:0.86rem;"><strong>學生姓名（輸入代號時顯示）</strong></label>
+            <label style="font-size:var(--detail);"><strong>學生姓名（輸入代號時顯示）</strong></label>
             <input type="text" id="t-add-st-name" placeholder="例：王小明">
           </div>
           <div>
-            <label style="font-size:0.86rem;"><strong>登入密碼</strong></label>
+            <label style="font-size:var(--detail);"><strong>登入密碼</strong></label>
             <input type="text" id="t-add-st-pin" placeholder="例：1115 或生日4碼">
           </div>
         </div>
@@ -207,10 +207,10 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.7rem;">
           <div>
             <h3 style="margin:0;">✏️ 三、編輯現有學生名單（共 ${roster.length} 人）</h3>
-            <p style="font-size:0.84rem;color:var(--muted);margin:2px 0 0;">可直接修改任一學生的班別、代號、姓名或密碼，改完按右側「儲存名單變更」即立刻生效並同步既有作品。</p>
+            <p style="font-size:var(--detail);color:var(--muted);margin:2px 0 0;">可直接修改任一學生的班別、代號、姓名或密碼，改完按右側「儲存名單變更」即立刻生效並同步既有作品。</p>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-            <select id="t-roster-class-filter" style="width:auto;min-height:36px;">
+            <select id="t-roster-class-filter" style="width:auto;min-height:44px;">
               <option value="ALL" ${rosterClassFilter === 'ALL' ? 'selected' : ''}>顯示全部班別（${roster.length}人）</option>
               ${classes.map(c => `<option value="${esc(c)}" ${rosterClassFilter === c ? 'selected' : ''}>僅顯示：${esc(c)}</option>`).join('')}
             </select>
@@ -228,23 +228,23 @@
 
       <div class="panel panel-tint">
         <h3>📥 四、批次匯入正確學生名單（CSV 上傳 或 Excel 直接複製貼上）</h3>
-        <p style="font-size:0.88rem;color:var(--muted);">
+        <p style="font-size:var(--detail);color:var(--muted);">
           欄位順序為 <strong>「班別, 學生代號, 學生姓名, 登入密碼」</strong>（也支援 3 欄「代號, 姓名, 密碼」會自動套用上方所選班別）。匯入名單中若有新班別名稱，系統會自動建立班別！
         </p>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.7rem;">
           <button type="button" class="btn-sm" id="t-dl-roster-template">📄 下載匯入用 CSV 範本</button>
           <label class="btn btn-sm btn-gold" style="margin:0;">📂 選擇 CSV 檔案匯入<input type="file" id="t-import-roster-file" accept=".csv,.txt" style="display:none;"></label>
         </div>
-        <label style="font-size:0.88rem;"><strong>或直接從 Excel / Google 試算表複製 4 欄貼到下方框框：</strong></label>
+        <label style="font-size:var(--detail);"><strong>或直接從 Excel / Google 試算表複製 4 欄貼到下方框框：</strong></label>
         <textarea id="t-import-roster-text" placeholder="範例（可直接貼上 Excel 表格或逗號分隔）：
 601班,01,王小明,1101
 601班,02,林小美,1102
-602班,01,陳大文,2101" style="min-height:110px;font-family:monospace;font-size:0.88rem;"></textarea>
+602班,01,陳大文,2101" style="min-height:110px;font-family:monospace;font-size:var(--detail);"></textarea>
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.6rem;">
-          <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.88rem;cursor:pointer;">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:var(--detail);cursor:pointer;">
             <input type="radio" name="import-mode" value="merge" checked style="width:16px;min-height:16px;"> 合併新增／更新同班同代號學生
           </label>
-          <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.88rem;cursor:pointer;">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:var(--detail);cursor:pointer;">
             <input type="radio" name="import-mode" value="replace" style="width:16px;min-height:16px;"> 取代全部舊名單（匯入正式名單推薦）
           </label>
           <button type="button" class="btn-primary btn-sm" id="t-run-roster-import">🚀 立即匯入名單</button>
@@ -279,7 +279,7 @@
             <button type="button" class="btn-danger btn-sm" id="t-cloud-disconnect">🔌 停用雲端（改回本機模式）</button>
           ` : ''}
         </div>
-        <div id="t-cloud-test-msg" class="alert ${st.configured ? 'alert-ok' : 'alert-info'}" style="font-size:0.88rem;margin:0;">
+        <div id="t-cloud-test-msg" class="alert ${st.configured ? 'alert-ok' : 'alert-info'}" style="font-size:var(--detail);margin:0;">
           目前狀態：<strong>${esc(st.message)}</strong>
         </div>
       </div>
@@ -287,11 +287,11 @@
       ${shareUrl ? `
         <div class="panel" style="border:2px solid var(--teal);">
           <h3>🔗 二、全班 iPad／其他瀏覽器專用連線網址（開一次就永久記住！）</h3>
-          <p style="font-size:0.88rem;color:var(--muted);">
+          <p style="font-size:var(--detail);color:var(--muted);">
             把下方網址傳給學生（或做成教室 QR Code），<strong>其他瀏覽器或學校 iPad 只要點開一次</strong>就會自動連上您的 Google 試算表並看到最新班別，以後開原本網址也能直接同步！（您也可以把上方 <code>/exec</code> 網址交給系統管理員寫入預設值，連這個參數都不需要）
           </p>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-            <input type="text" id="t-cloud-share-url" value="${esc(shareUrl)}" readonly style="flex:1;min-width:240px;font-family:monospace;font-size:0.84rem;background:#f4faf6;">
+            <input type="text" id="t-cloud-share-url" value="${esc(shareUrl)}" readonly style="flex:1;min-width:240px;font-family:monospace;font-size:var(--detail);background:#f4faf6;">
             <button type="button" class="btn-primary btn-sm" id="t-copy-share-url">📋 複製學生連線網址</button>
           </div>
         </div>` : ''}
@@ -340,18 +340,18 @@
             <span class="badge badge-info">版本 ${esc(target.version || 'V1')}</span>
             <span class="badge ${budget.overBudget ? 'badge-err' : 'badge-ok'}">預估費用 \$${budget.total} / \$${budget.limit}</span>
           </div>
-          <div style="max-height:240px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:0.86rem;">
+          <div style="max-height:240px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:var(--detail);">
             ${rb.sections.map(s => `<div style="margin-bottom:5px;"><strong>${s.num}. ${esc(s.title)}：</strong><span style="white-space:pre-line;">${esc(s.content)}</span></div>`).join('')}
           </div>
           <h4 style="margin-top:0.8rem;">🔎 自動檢查結果（通過 ${check.summary.pass}／建議 ${check.summary.warn}／必改 ${check.summary.error}）</h4>
-          <ul style="margin:0;padding-left:1.2rem;font-size:0.86rem;">
+          <ul style="margin:0;padding-left:1.2rem;font-size:var(--detail);">
             ${check.checks.filter(c => c.level !== 'pass').map(c => `<li><strong>[${c.level === 'error' ? '必須修正' : '建議修改'}]</strong> ${esc(c.message)}</li>`).join('') || '<li>所有檢核項目皆已通過！</li>'}
           </ul>
           <h4 style="margin-top:0.8rem;">🧪 試玩紀錄（${(target.playtests || []).length} 筆）</h4>
-          ${(target.playtests || []).map(pt => `<div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:0.84rem;">
+          ${(target.playtests || []).map(pt => `<div style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-bottom:4px;font-size:var(--detail);">
             <strong>${esc(pt.date)}｜試玩者：${esc(pt.tester)}（${esc(pt.version)}・${pt.minutes}分）</strong><br>
             反思修改：${esc(pt.reflection)}
-          </div>`).join('') || '<p style="font-size:0.86rem;color:var(--muted);">尚未填寫試玩紀錄。</p>'}
+          </div>`).join('') || '<p style="font-size:var(--detail);color:var(--muted);">尚未填寫試玩紀錄。</p>'}
         </div>
 
         <div class="panel">
@@ -366,7 +366,7 @@
           </div>
           <div style="margin-bottom:0.6rem;">
             <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;">
-              <input type="checkbox" id="t-approve-custom" style="width:20px;min-height:20px;" ${rev.customRuleApproved ? 'checked' : ''}>
+              <input type="checkbox" id="t-approve-custom" style="width:20px;min-height:44px;" ${rev.customRuleApproved ? 'checked' : ''}>
               <strong>核准此作品的進階／自訂規則</strong>
             </label>
           </div>
@@ -384,7 +384,7 @@
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:170px;overflow:auto;">
             ${artList.map(a => {
               const up = target.artAssets && target.artAssets[a.id];
-              return `<div style="border:1px solid var(--line);border-radius:6px;padding:4px;font-size:0.76rem;text-align:center;">
+              return `<div style="border:1px solid var(--line);border-radius:6px;padding:4px;font-size:var(--detail);text-align:center;">
                 <div style="font-weight:700;">${esc(a.id)}</div>
                 ${up && up.thumbDataUrl ? `<img src="${up.thumbDataUrl}" data-t-art-preview="${esc(a.id)}" data-t-art-name="${esc(a.name)}" data-t-proj-id="${esc(target.id)}" style="width:100%;height:54px;object-fit:cover;border-radius:4px;cursor:zoom-in;" title="點擊放大預覽原稿">` : '<div style="height:54px;display:grid;place-items:center;color:#789;background:#f5f7f6;">未上傳</div>'}
                 <div>${esc(a.name)}</div>
@@ -393,7 +393,7 @@
           </div>
 
           <h4 style="margin-top:0.8rem;">📜 教師修改與審核紀錄</h4>
-          <ul style="margin:0;padding-left:1.2rem;font-size:0.82rem;">
+          <ul style="margin:0;padding-left:1.2rem;font-size:var(--detail);">
             ${(rev.history || []).map(h => `<li>${esc(h.date)}｜<strong>${esc(h.action)}</strong>：${esc(h.note)}</li>`).join('') || '<li>尚無審核紀錄</li>'}
           </ul>
         </div>
@@ -407,16 +407,16 @@
           <h3>🎛️ 開放的桌遊模板與設計自由度</h3>
           ${DATA.templates.map(t => `
             <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;cursor:pointer;">
-              <input type="checkbox" class="t-tpl-toggle" data-tid="${t.id}" style="width:20px;min-height:20px;" ${settings.enabledTemplates[t.id] !== false ? 'checked' : ''}>
+              <input type="checkbox" class="t-tpl-toggle" data-tid="${t.id}" style="width:20px;min-height:44px;" ${settings.enabledTemplates[t.id] !== false ? 'checked' : ''}>
               <strong>${t.icon} 模板 ${t.id}：${esc(t.name)}</strong>（${esc(t.players)}）
             </label>`).join('')}
           <hr style="border:none;border-top:1px solid var(--line);margin:0.8rem 0;">
           <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;cursor:pointer;">
-            <input type="checkbox" id="t-allow-adv" style="width:20px;min-height:20px;" ${settings.allowAdvancedOptions ? 'checked' : ''}>
+            <input type="checkbox" id="t-allow-adv" style="width:20px;min-height:44px;" ${settings.allowAdvancedOptions ? 'checked' : ''}>
             <strong>開放「★進階選項」</strong>（理解基礎規則後開放）
           </label>
           <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;cursor:pointer;">
-            <input type="checkbox" id="t-allow-custom" style="width:20px;min-height:20px;" ${settings.allowCustomRules ? 'checked' : ''}>
+            <input type="checkbox" id="t-allow-custom" style="width:20px;min-height:44px;" ${settings.allowCustomRules ? 'checked' : ''}>
             <strong>開放「10% 自訂創作選項」</strong>（仍須教師核可）
           </label>
           <div style="margin-top:0.7rem;">
@@ -433,7 +433,7 @@
         <div class="panel">
           <h3>👥 班別與學生名單摘要</h3>
           <p style="font-size:0.9rem;color:var(--muted);">目前共設定 <strong>${(settings.classes || []).length} 個班別</strong>、<strong>${(settings.roster || []).length} 位學生</strong>。</p>
-          <p style="font-size:0.88rem;">若要新增班別、新增學生、編輯代號與登入密碼，或批次匯入正式學生名單，請點擊下方按鈕前往管理頁：</p>
+          <p style="font-size:var(--detail);">若要新增班別、新增學生、編輯代號與登入密碼，或批次匯入正式學生名單，請點擊下方按鈕前往管理頁：</p>
           <button type="button" class="btn-gold" id="t-goto-roster-btn">👥 前往「班別與學生名單」管理 →</button>
         </div>
       </div>`;
@@ -475,7 +475,7 @@
         </div>
       </div>
       <div class="grid-3" style="margin-top:0.8rem;">
-        ${fields.map(([k, lbl]) => `<div><label style="font-size:0.86rem;"><strong>${lbl}</strong></label><input type="number" step="0.01" class="p-unit-input" data-pk="${k}" value="${u[k]}"></div>`).join('')}
+        ${fields.map(([k, lbl]) => `<div><label style="font-size:var(--detail);"><strong>${lbl}</strong></label><input type="number" step="0.01" class="p-unit-input" data-pk="${k}" value="${u[k]}"></div>`).join('')}
       </div>
       <button type="button" class="btn-primary" id="t-save-pricing" style="margin-top:0.9rem;">💾 更新單價並重算全班預算</button>`;
   }
@@ -580,7 +580,7 @@
 
       <div class="panel">
         <h3>🖨️ 全班合併送印拼版與 PDF 輸出</h3>
-        <div class="alert alert-warn" style="font-size:0.86rem;">
+        <div class="alert alert-warn" style="font-size:var(--detail);">
           <strong>⚠️ 印刷廠規範透明說明：</strong>${esc(DATA.pricing.printSpecs.colorSpaceWarning)}
         </div>
         <div class="grid-3" style="margin-bottom:0.8rem;">
@@ -596,7 +596,7 @@
             <label><strong>出血設定 (mm)：</strong></label>
             <input type="number" id="t-batch-bleed" min="0" max="5" value="${batchBleed}">
           </div>
-          <div class="alert alert-info" style="margin:0;font-size:0.84rem;">
+          <div class="alert alert-info" style="margin:0;font-size:var(--detail);">
             <strong>自動拼版試算：</strong>每張 ${imp.sheetKey} 可排 <strong>${imp.cols}×${imp.rows}＝${imp.perSheet} 張</strong> 63×88mm 卡牌（${imp.rotated ? '90°橫排最佳化' : '直排'}；${imp.uprightNote}）
           </div>
         </div>
@@ -604,7 +604,7 @@
         <div style="margin-bottom:0.7rem;">
           <strong>勾選要納入本次批次送印的作品：</strong>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.35rem;">
-            ${projects.map(p => `<label style="border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:0.86rem;cursor:pointer;">
+            ${projects.map(p => `<label style="border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:var(--detail);cursor:pointer;">
               <input type="checkbox" class="t-print-pick" value="${esc(p.id)}" ${selectedForPrint.has(p.id) ? 'checked' : ''} style="width:16px;min-height:16px;"> [${esc(p.isDemo ? '示範' : (p.className || '未分班'))}・${esc(p.studentCode)}] ${esc(p.world?.gameName || '未命名')}
             </label>`).join('')}
           </div>

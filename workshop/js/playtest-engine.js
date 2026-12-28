@@ -109,49 +109,13 @@
       if (tc.r < rows && tc.c < cols) terrains[`${tc.r},${tc.c}`] = tc.type;
     });
 
-    const mid = Math.floor(cols / 2);
-    const buildSlotsForRows = (rowOrder) => {
-      const slots = [];
-      rowOrder.forEach(r => {
-        if (r < 0 || r >= rows) return;
-        slots.push([r, mid]);
-        for (let dc = 1; dc < cols; dc++) {
-          if (mid - dc >= 0) slots.push([r, mid - dc]);
-          if (mid + dc < cols) slots.push([r, mid + dc]);
-        }
+    const { sides } = window.RulesEngine.getTemplateAOpening(project);
+    const [blueLineup, orangeLineup] = sides.map(side => side.ordered);
+    sides.forEach(({ owner, placements }) => {
+      placements.forEach(({ piece, r, c }) => {
+        board[r][c] = { owner, defId: piece.id, name: piece.name, isLeader: !!piece.isLeader,
+          dirs: (piece.dirs || ['N']).slice(), evolved: false };
       });
-      return slots;
-    };
-
-    // Blue occupies bottom half rows; Orange occupies top half rows — zero overlap for any 3x3..8x8!
-    const halfRows = Math.max(1, Math.floor(rows / 2));
-    const blueRowOrder = [];
-    const orangeRowOrder = [];
-    for (let i = 0; i < halfRows; i++) {
-      blueRowOrder.push(rows - 1 - i);
-      orangeRowOrder.push(i);
-    }
-    const blueSlots = buildSlotsForRows(blueRowOrder);
-    const orangeSlots = buildSlotsForRows(orangeRowOrder);
-
-    // Put leaders first so leaders always land on the center backline!
-    const orderSide = (pieces) => {
-      const leaders = pieces.filter(p => p.isLeader);
-      const others = pieces.filter(p => !p.isLeader);
-      return [...leaders, ...others];
-    };
-    const blueLineup = orderSide(rA.bluePieces);
-    const orangeLineup = orderSide(rA.orangePieces);
-
-    blueLineup.forEach((def, idx) => {
-      if (!blueSlots[idx]) return;
-      const [br, bc] = blueSlots[idx];
-      board[br][bc] = { owner: 0, defId: def.id, name: def.name, isLeader: !!def.isLeader, dirs: (def.dirs || ['N']).slice(), evolved: false };
-    });
-    orangeLineup.forEach((def, idx) => {
-      if (!orangeSlots[idx]) return;
-      const [or, oc] = orangeSlots[idx];
-      board[or][oc] = { owner: 1, defId: def.id, name: def.name, isLeader: !!def.isLeader, dirs: (def.dirs || ['N']).slice(), evolved: false };
     });
 
     const summarizeUnique = (arr) => {
@@ -828,7 +792,7 @@
     const unsupHtml = (st.unsupported || []).length
       ? `<div class="alert alert-warn"><strong>📝 試玩範圍提示：</strong><br>${st.unsupported.map(esc).join('<br>')}</div>`
       : '';
-    const logHtml = `<div style="max-height:135px;overflow:auto;background:#f4f8f5;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:0.86rem;margin-top:0.7rem;">
+    const logHtml = `<div style="max-height:135px;overflow:auto;background:#f4f8f5;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:var(--detail);margin-top:0.7rem;">
       <strong>📜 試玩紀錄：</strong>
       ${st.log.slice(0, 8).map(l => `<div>• ${esc(l)}</div>`).join('')}
     </div>`;
@@ -853,8 +817,8 @@
           const oName = st.campNames?.orange || '橘方';
           cells += `<button type="button" class="${cls}" data-pt-act="A" data-r="${r}" data-c="${c}">
             ${dirDots}
-            ${tType ? `<span style="font-size:0.66rem;color:#475569;">${esc(tType)}</span>` : ''}
-            ${p ? `<strong style="font-size:0.82rem;line-height:1.15;">${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:0.66rem;opacity:0.85;">${esc(p.owner === 0 ? bName : oName)}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
+            ${tType ? `<span style="font-size:var(--detail);color:#475569;">${esc(tType)}</span>` : ''}
+            ${p ? `<strong style="font-size:var(--detail);line-height:1.15;">${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:var(--detail);opacity:0.85;">${esc(p.owner === 0 ? bName : oName)}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
           </button>`;
         }
       }
@@ -863,21 +827,21 @@
       const renderSideCards = (list, borderCol) => list.map(d => `<div class="piece-roster-item" style="border-color:${borderCol};">
         ${renderMiniDirGridHtml(d.dirs)}
         <div style="min-width:0;">
-          <div style="font-weight:800;font-size:0.86rem;">${d.isLeader ? '👑 ' : ''}${esc(d.name)}${d.count > 1 ? ` ×${d.count}` : ''}</div>
-          <div style="font-size:0.74rem;color:var(--muted);">${esc(d.roleType || '角色')}</div>
-          <div style="font-size:0.74rem;color:var(--teal);font-weight:700;">${(d.dirs || []).map(k => DIR_SYMS[k] || k).join(' ')}</div>
+          <div style="font-weight:800;font-size:var(--detail);">${d.isLeader ? '👑 ' : ''}${esc(d.name)}${d.count > 1 ? ` ×${d.count}` : ''}</div>
+          <div style="font-size:var(--detail);color:var(--muted);">${esc(d.roleType || '角色')}</div>
+          <div style="font-size:var(--detail);color:var(--teal);font-weight:700;">${(d.dirs || []).map(k => DIR_SYMS[k] || k).join(' ')}</div>
         </div>
       </div>`).join('');
 
       const rosterStrip = st.isAsymmetric ? `
         <div style="margin-top:0.7rem;">
-          <div style="font-size:0.84rem;font-weight:700;color:#1d4ed8;margin-bottom:0.3rem;">🔵 ${esc(bName)}（下方）陣容與移動方向：</div>
+          <div style="font-size:var(--detail);font-weight:700;color:#1d4ed8;margin-bottom:0.3rem;">🔵 ${esc(bName)}（下方）陣容與移動方向：</div>
           <div class="piece-roster-strip">${renderSideCards(st.blueDefs || [], '#93c5fd')}</div>
-          <div style="font-size:0.84rem;font-weight:700;color:#c2410c;margin:0.55rem 0 0.3rem;">🟠 ${esc(oName)}（上方，盤面上箭頭上下顛倒對面）陣容與移動方向：</div>
+          <div style="font-size:var(--detail);font-weight:700;color:#c2410c;margin:0.55rem 0 0.3rem;">🟠 ${esc(oName)}（上方，盤面上箭頭上下顛倒對面）陣容與移動方向：</div>
           <div class="piece-roster-strip">${renderSideCards(st.orangeDefs || [], '#fdba74')}</div>
         </div>` : ((st.defs || []).length ? `
         <div style="margin-top:0.7rem;">
-          <div style="font-size:0.84rem;font-weight:700;color:var(--pine);margin-bottom:0.3rem;">🐾 動物棋子移動方向面板（棋片四周箭頭＝此動物可移動的方向；橘方為上下顛倒對面方向）：</div>
+          <div style="font-size:var(--detail);font-weight:700;color:var(--pine);margin-bottom:0.3rem;">🐾 動物棋子移動方向面板（棋片四周箭頭＝此動物可移動的方向；橘方為上下顛倒對面方向）：</div>
           <div class="piece-roster-strip">${renderSideCards(st.defs, 'var(--line)')}</div>
         </div>` : '');
       return `${unsupHtml}
@@ -886,7 +850,9 @@
           <strong>${st.winner !== null ? (st.winner === -1 ? '🤝 和局！' : `🎉 ${esc(st.winner === 0 ? bName : oName)}獲勝！`) : `第 ${st.turnCount} 步｜輪到：${st.turn === 0 ? `🔵 ${esc(bName)}（下方）` : `🟠 ${esc(oName)}（上方）`}`}</strong>
           <span>已捕捉：${esc(bName)} ${st.captured[0]} ｜ ${esc(oName)} ${st.captured[1]}</span>
         </div>
-        <div class="play-grid" style="grid-template-columns:repeat(${st.cols},1fr);max-width:${st.cols >= 6 ? '580px' : '460px'};">${cells}</div>
+        <div class="board-scroll" tabindex="0" aria-label="試玩棋盤，可左右捲動">
+          <div class="play-grid" style="--cols:${st.cols};">${cells}</div>
+        </div>
         ${rosterStrip}
         ${logHtml}`;
     }
@@ -928,13 +894,13 @@
       const arenaHtml = lb ? `
         <div class="battle-arena">
           <div class="battle-card-box anim-clash-left ${lb.roundWin === 0 ? 'is-winner anim-win-pop' : (lb.roundWin === 1 ? 'is-loser anim-hit-shake' : '')}">
-            <div style="font-size:0.78rem;font-weight:700;color:var(--teal);">🔵 玩家 A 出戰 ${lb.roundWin === 0 ? '🏆 勝！' : (lb.roundWin === 1 ? '💥 落敗' : '🤝 平手')}</div>
+            <div style="font-size:var(--detail);font-weight:700;color:var(--teal);">🔵 玩家 A 出戰 ${lb.roundWin === 0 ? '🏆 勝！' : (lb.roundWin === 1 ? '💥 落敗' : '🤝 平手')}</div>
             <div style="font-size:1.1rem;font-weight:800;margin:2px 0;">${esc(lb.c0.name)} ${lb.c0.attr ? `[${esc(lb.c0.attr)}]` : ''}</div>
             <div style="font-size:0.9rem;font-weight:700;">⚔️攻 ${lb.atk0} ｜ 🛡️防 ${lb.def0} ｜ ⚡速 ${lb.spd0}</div>
           </div>
-          <div class="battle-vs">VS<div style="font-size:0.76rem;color:var(--muted);">第 ${lb.roundNo} 回合</div></div>
+          <div class="battle-vs">VS<div style="font-size:var(--detail);color:var(--muted);">第 ${lb.roundNo} 回合</div></div>
           <div class="battle-card-box anim-clash-right ${lb.roundWin === 1 ? 'is-winner anim-win-pop' : (lb.roundWin === 0 ? 'is-loser anim-hit-shake' : '')}">
-            <div style="font-size:0.78rem;font-weight:700;color:var(--amber);">🟠 玩家 B 出戰 ${lb.roundWin === 1 ? '🏆 勝！' : (lb.roundWin === 0 ? '💥 落敗' : '🤝 平手')}</div>
+            <div style="font-size:var(--detail);font-weight:700;color:var(--amber);">🟠 玩家 B 出戰 ${lb.roundWin === 1 ? '🏆 勝！' : (lb.roundWin === 0 ? '💥 落敗' : '🤝 平手')}</div>
             <div style="font-size:1.1rem;font-weight:800;margin:2px 0;">${esc(lb.c1.name)} ${lb.c1.attr ? `[${esc(lb.c1.attr)}]` : ''}</div>
             <div style="font-size:0.9rem;font-weight:700;">⚔️攻 ${lb.atk1} ｜ 🛡️防 ${lb.def1} ｜ ⚡速 ${lb.spd1}</div>
           </div>
@@ -945,7 +911,7 @@
         <button type="button" class="opt-choice anim-card-deal" data-pt-act="C" data-idx="${i}" ${st.winner !== null ? 'disabled' : ''}>
           <span class="opt-title">🃏 ${esc(c.name)} ${c.attr ? `[${esc(c.attr)}]` : ''}</span>
           <span class="opt-eff">⚔️攻 ${c.atk} ｜ 🛡️防 ${c.def} ｜ ⚡速 ${c.spd}</span>
-          <span class="opt-eff" style="font-size:0.78rem;">${esc(c.skillName || '')}</span>
+          <span class="opt-eff" style="font-size:var(--detail);">${esc(c.skillName || '')}</span>
         </button>`).join('');
       return `${unsupHtml}
         <div class="alert alert-info">

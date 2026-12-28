@@ -139,34 +139,26 @@
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
   }
 
-  function wrapText(ctx, text, x, y, maxW, lineH, maxLines) {
-    const chars = Array.from(String(text || ''));
+  function textLines(ctx, text, maxW, maxLines) {
+    const lines = [];
     let line = '';
-    let lines = 0;
-    for (let i = 0; i < chars.length; i++) {
-      const ch = chars[i];
-      if (ch === '\n') {
-        ctx.fillText(line, x, y + lines * lineH);
-        line = '';
-        lines++;
-        if (maxLines && lines >= maxLines) return lines;
-        continue;
-      }
-      const test = line + ch;
-      if (ctx.measureText(test).width > maxW && line.length > 0) {
-        ctx.fillText(line, x, y + lines * lineH);
-        line = ch;
-        lines++;
-        if (maxLines && lines >= maxLines) return lines;
+    for (const ch of String(text || '')) {
+      if (ch === '\n' || (line && ctx.measureText(line + ch).width > maxW)) {
+        lines.push(line);
+        if (maxLines && lines.length >= maxLines) return lines;
+        line = ch === '\n' ? '' : ch;
       } else {
-        line = test;
+        line += ch;
       }
     }
-    if (line && (!maxLines || lines < maxLines)) {
-      ctx.fillText(line, x, y + lines * lineH);
-      lines++;
-    }
+    if (line) lines.push(line);
     return lines;
+  }
+
+  function wrapText(ctx, text, x, y, maxW, lineH, maxLines) {
+    const lines = textLines(ctx, text, maxW, maxLines);
+    lines.forEach((line, i) => ctx.fillText(line, x, y + i * lineH));
+    return lines.length;
   }
 
   // Expand project components into concrete print card list
@@ -606,24 +598,41 @@
     const maxY = pxH - pad - mmToPx(10, d);
     const lineH = mmToPx(5.2, d);
 
-    rb.sections.forEach(sec => {
-      if (y > maxY - mmToPx(22, d)) {
-        pages.push({ widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.9) });
-        pageNum++;
-        startNewPage(pageNum);
-      }
+    const bodyFont = `400 ${mmToPx(3.6, d)}px "PingFang TC",sans-serif`;
+    const titleHeight = mmToPx(5.5, d);
+    const inset = mmToPx(3, d);
+    function savePage() {
+      pages.push({ widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.9) });
+    }
+    function sectionTitle(sec, continued) {
       ctx.fillStyle = '#1b6654';
       ctx.font = `800 ${mmToPx(4.4, d)}px "PingFang TC",sans-serif`;
-      ctx.fillText(`${sec.num}. ${sec.title}`, pad, y);
-      y += mmToPx(5.5, d);
-
+      ctx.fillText(`${sec.num}. ${sec.title}${continued ? '（續）' : ''}`, pad, y);
+      y += titleHeight;
       ctx.fillStyle = '#1c2b26';
-      ctx.font = `400 ${mmToPx(3.6, d)}px "PingFang TC",sans-serif`;
-      const used = wrapText(ctx, sec.content, pad + mmToPx(3, d), y, pxW - pad * 2 - mmToPx(3, d), lineH, 16);
-      y += used * lineH + mmToPx(4, d);
+      ctx.font = bodyFont;
+    }
+    rb.sections.forEach(sec => {
+      ctx.font = bodyFont;
+      const lines = textLines(ctx, sec.content, pxW - pad * 2 - inset);
+      // Keep short sections together and continue longer ones without dropping lines.
+      if (y + titleHeight + Math.min(lines.length, 6) * lineH > maxY) {
+        savePage();
+        startNewPage(++pageNum);
+      }
+      sectionTitle(sec, false);
+      for (const line of lines) {
+        if (y > maxY) {
+          savePage();
+          startNewPage(++pageNum);
+          sectionTitle(sec, true);
+        }
+        ctx.fillText(line, pad + inset, y);
+        y += lineH;
+      }
+      y += mmToPx(4, d);
     });
-
-    pages.push({ widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.9) });
+    savePage();
     return pages;
   }
 

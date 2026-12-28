@@ -420,6 +420,89 @@
     return false;
   }
 
+  // One placement order for the printed instructions and the interactive board.
+  // Coordinates here are zero-based, always viewed from the blue side.
+  function getTemplateAOpening(project) {
+    const roster = getTemplateARosters(project);
+    const { cols, rows, gridLabel } = getBoardConfig(project);
+    const middle = Math.floor(cols / 2);
+    const columns = [middle];
+    for (let offset = 1; offset <= middle; offset++) {
+      columns.push(middle - offset);
+      if (middle + offset < cols) columns.push(middle + offset);
+    }
+    const warnings = [];
+    const sides = ['blue', 'orange'].map((key, owner) => {
+      const pieces = roster[key + 'Pieces'];
+      const name = roster.campNames[key];
+      const saved = project.components.campRosters?.[key];
+      if (roster.isAsymmetric && (!Array.isArray(saved) || saved.length !== pieces.length)) {
+        warnings.push(`${name}的分隊名單不完整，請核對下方暫用配置。`);
+      }
+      if (!pieces.length) warnings.push(`${name}尚未選棋子。`);
+      if (pieces.length > roster.maxPerSide) {
+        warnings.push(`${name}超過每方 ${roster.maxPerSide} 枚的上限，請調整棋盤或名單。`);
+      }
+      const ordered = pieces.filter(p => p.isLeader).concat(pieces.filter(p => !p.isLeader));
+      const placements = ordered.slice(0, cols * Math.floor(rows / 2)).map((piece, i) => {
+        const depth = Math.floor(i / cols);
+        return { piece, r: owner ? depth : rows - 1 - depth, c: columns[i % cols] };
+      });
+      return { name, owner, ordered, placements };
+    });
+    return { gridLabel, sides, warnings };
+  }
+
+  function rulebookSetup(project, tpl, specs) {
+    const a = project.answers || {};
+    const base = tpl.baseGame.setupSteps.slice();
+    const comp = project.components;
+    if (tpl.id === 'A') {
+      const { gridLabel, sides, warnings } = getTemplateAOpening(project);
+      const steps = [`把 ${gridLabel} 棋盤放在兩人中間。從藍方看，由上往下數列，由左往右數欄，都從 1 開始。`];
+      if (warnings.length) steps.push('待確認　' + warnings.join(''));
+      sides.forEach(({ name, owner, ordered, placements }) => {
+        const positions = placements.map(({ piece, r, c }) =>
+          `${piece.name || piece.roleType || '未命名棋子'}${piece.isLeader ? '（首領）' : ''}在${r + 1}列${c + 1}欄`);
+        const label = owner ? '橘色，上方' : '藍色，下方';
+        steps.push(`${name}（${label}）共 ${ordered.length} 枚。${positions.join('、')}${positions.length ? '。' : ''}`);
+      });
+      if (a.A07 && a.A07 !== 'none') {
+        const { rows, cols } = getBoardConfig(project);
+        const cells = (comp.terrainCells || []).filter(t => t.type === a.A07 && t.r >= 0 && t.c >= 0 && t.r < rows && t.c < cols);
+        steps.push(cells.length ? '依第 8 節標出地形格：' + cells.map(t => `${Number(t.r)+1}列${Number(t.c)+1}欄`).join('、') + '。'
+          : '待確認　已選特殊地形，請在棋盤上標出位置。');
+      }
+      if (a.A06 === 'occupy_target') steps.push('先在棋盤中央標出「生態據點」格。');
+      return steps;
+    }
+    if (tpl.id === 'B') {
+      base[0] = `攤開 ${getBoardConfig(project).mapTilesCount} 格地圖，將事件卡洗勻後面朝下放在旁邊。`;
+      if (a.B03 === 'move_cards') base.push('將 12 張移動卡洗勻，每人先抽 3 張。');
+    }
+    if (tpl.id === 'C') {
+      const opt = getOption(tpl, 'C01', a.C01);
+      if (opt) base[0] = `將 ${specs.cardCount} 張角色卡平分，雙方各拿 ${specs.cardCount / 2} 張（${opt.roles} 種角色，每種 ${opt.copiesPerPlayer} 張）。`;
+      if (a.C03 === 'with_hp') base[2] = '雙方各從 10 點生態生命值開始，準備指示物或紙筆記錄。';
+    }
+    if (tpl.id === 'D') {
+      const opt = getOption(tpl, 'D03', a.D03);
+      if (opt) {
+        const extra = specs.cardCount - opt.baseCards;
+        base[0] = `將 ${opt.baseCards} 張生物卡（${opt.species} 種，每種 ${opt.copiesEach} 張）${extra ? '和 ' + extra + ' 張特殊功能卡' : ''}洗勻作為中央牌庫。`;
+      }
+      if (a.D04 === 'pay_resource') base.push('每人先領取 3 枚觀察幣。');
+    }
+    if (tpl.id === 'E') {
+      const resource = getOption(tpl, 'E03', a.E03);
+      base[0] = `將生態健康指示物放在 5，回合標記放在第 1 回合。${resource?.ruleText || '請確認起始資源。'}`;
+      const byNumber = ['scheduled_round', 'dice_crisis'].includes(a.E05);
+      base[1] = `將 ${(comp.crises || []).length} 張危機卡${byNumber ? '依編號排好' : '洗勻後面朝下放在危機區'}。`;
+      base[2] = '每位玩家挑選一位不同的救援角色，依座位輪流主導團隊行動。';
+    }
+    return base;
+  }
+
   // Deterministic 19-section Rulebook Generator
   function generateRulebook(project) {
     const tpl = getTemplate(project.templateId);
@@ -428,9 +511,15 @@
     const a = project.answers || {};
     const specs = getComponentSpecs(project);
 
+    const winKey = { A: 'A06', B: 'B07', C: 'C07', D: 'D07', E: 'E07' }[tpl.id];
+    const winOpt = getOption(tpl, winKey, a[winKey]);
+    const loseOpt = tpl.id === 'E' ? getOption(tpl, 'E06', a.E06) : null;
+    const winText = winOpt?.ruleText || '尚未選定，請確認勝利條件。';
+    const setup = rulebookSetup(project, tpl, specs);
+
     const storySentence = (st.place || st.event || st.role || st.action)
       ? `在「${st.place || '神秘生態區'}」這個地方，發生了「${st.event || '一場特別的生態挑戰'}」。玩家將扮演「${st.role || '小小生態守護者'}」，透過「${st.action || '策略與合作'}」完成任務。`
-      : tpl.baseGame.summary;
+      : `${tpl.players}一起玩《${tpl.name}》。${winText}`;
 
     const selectedRuleLines = [];
     tpl.questions.forEach(q => {
@@ -490,9 +579,30 @@
       specialBlock.push(`・【設計師補充規則（須教師核可）】${project.customRuleNotes}`);
     }
 
-    const winQ = tpl.questions[tpl.questions.length - 1];
-    const winOpt = getOption(tpl, winQ.id, a[winQ.id]);
-    const loseOpt = tpl.id === 'E' ? getOption(tpl, 'E06', a.E06) : null;
+    const turn = tpl.baseGame.turnFlow.slice();
+    let endRule = tpl.baseGame.specialEndRules.roundLimit;
+    let first = '由最近到過大自然觀察動植物的玩家（或猜拳獲勝者）擔任起始玩家，依順時針輪流行動。';
+    if (tpl.id === 'A') {
+      first = '紙本由猜拳贏家先走，之後雙方輪流。網頁試玩固定由藍方先走。';
+      turn[0] = '選一枚自己的棋子，依第 8 節與第 12 節的移動規則走棋。';
+      turn[2] = getOption(tpl, 'A05', a.A05)?.ruleText || '請確認捕捉方式。';
+    } else if (tpl.id === 'B') {
+      turn[0] = getOption(tpl, 'B03', a.B03)?.ruleText || turn[0];
+      if (a.B01 === 'loop') turn[3] = '檢查第 14 節的勝利條件。若未結束，換下一位玩家。';
+      if (a.B07 === 'highest_score') endRule = winText;
+    } else if (tpl.id === 'C') {
+      turn[1] = getOption(tpl, 'C06', a.C06)?.ruleText || turn[1];
+      if (a.C06 === 'single_stat') turn.unshift(turn.splice(1, 1)[0]);
+      turn[2] = '記錄本回合的結果，檢查第 14 節的勝利條件，再把用過的牌放入各自的棄牌堆。';
+    } else if (tpl.id === 'D') {
+      if (a.D07 !== 'fixed_rounds_high_score') endRule = winText;
+    } else if (tpl.id === 'E') {
+      first = '全隊合作，由最常做環保或猜拳贏家擔任第 1 回合主行動隊長，之後順時針輪替。';
+      turn[0] = getOption(tpl, 'E05', a.E05)?.ruleText || turn[0];
+      if (a.E07 === 'clear_all_crises') turn[1] = turn[1].replace('2 次團隊行動', '3 次團隊行動');
+      turn[2] = '【回合結束】若仍有超過 2 回合未解決的持續性危機，生態健康額外減 1。依第 14 節檢查全隊勝負。';
+      endRule = '依第 14 節判定全隊的勝利與失敗，最多進行 6 回合。';
+    }
 
     return {
       sections: [
@@ -502,14 +612,14 @@
         { num: 4, title: '建議年齡', content: tpl.ageRange },
         { num: 5, title: '預計遊戲時間', content: tpl.duration },
         { num: 6, title: '遊戲配件清單', content: specs.items.map((x, i) => `${i + 1}. ${x}`).join('\n') },
-        { num: 7, title: '遊戲準備方式', content: tpl.baseGame.setupSteps.map((s, i) => `${i + 1}. ${s}`).join('\n') },
+        { num: 7, title: '遊戲準備方式', content: setup.map((s, i) => `${i + 1}. ${s}`).join('\n') },
         { num: 8, title: '初始配置與規則設定摘要', content: selectedRuleLines.join('\n') },
-        { num: 9, title: '如何決定起始玩家', content: tpl.id === 'E' ? '本遊戲為全隊合作型，由最常做環保或猜拳贏家擔任第 1 回合主行動隊長，之後順時針輪替。' : '由最近到過大自然觀察動植物的玩家（或猜拳獲勝者）擔任起始玩家，依順時針輪流行動。' },
-        { num: 10, title: '玩家回合可以做什麼', content: tpl.baseGame.turnFlow.map((s, i) => `${i + 1}. ${s}`).join('\n') },
+        { num: 9, title: '如何決定起始玩家', content: first },
+        { num: 10, title: '玩家回合可以做什麼', content: turn.map((s, i) => `${i + 1}. ${s}`).join('\n') },
         { num: 11, title: '回合如何結束', content: '完成上述行動與效果結算、檢查是否達成勝負條件（若有手牌上限則補牌／棄牌至上限）後，回合結束並輪到下一位玩家。' },
         { num: 12, title: '特殊能力、角色與事件說明', content: specialBlock.join('\n') || '無額外特殊項目。' },
-        { num: 13, title: '遊戲如何結束', content: tpl.baseGame.specialEndRules.roundLimit },
-        { num: 14, title: '勝利及失敗條件', content: `【勝利條件】${winOpt ? winOpt.ruleText : (w.playerGoal || '達成遊戲目標即獲勝。')}${loseOpt ? `\n【失敗條件】${loseOpt.ruleText}` : ''}${w.playerGoal ? `\n【設計師目標說明】${w.playerGoal}` : ''}` },
+        { num: 13, title: '遊戲如何結束', content: endRule },
+        { num: 14, title: '勝利及失敗條件', content: `【勝利條件】${winText}${loseOpt ? `\n【失敗條件】${loseOpt.ruleText}` : ''}${w.playerGoal ? `\n【設計師目標說明】${w.playerGoal}` : ''}` },
         { num: 15, title: '平手處理方式', content: tpl.id === 'E' ? '合作型桌遊無平手，全隊共同獲勝或共同失敗。' : (tpl.id === 'A' ? '若重複局面達 3 次或滿 40 回合且捕捉數相同，則判定和局。' : '若結束結算分數或勝場相同，比較剩餘資源或完成組合數，仍相同則並列冠軍！') },
         { num: 16, title: '牌庫或資源耗盡時的處理方式', content: tpl.id === 'A' ? '本遊戲為無牌庫純棋類，不適用。' : (tpl.id === 'D' ? '牌庫抽完後不再重洗，讓每位玩家完成相同回合數後即進入結算。' : '若事件／行動牌庫抽完，將棄牌堆洗勻重新組成牌庫；若資源指示物耗盡，可用紙筆暫記數量。') },
         { num: 17, title: '特殊狀況處理', content: `・無合法行動：${tpl.baseGame.specialEndRules.noLegalMove}\n・防止循環：${tpl.baseGame.specialEndRules.repetition}` },
@@ -710,6 +820,7 @@
     getOption,
     getBoardConfig,
     getTemplateARosters,
+    getTemplateAOpening,
     isOptionAllowed,
     analyzeChangeImpact,
     applySafeCompatibilityFix,

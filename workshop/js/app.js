@@ -273,13 +273,13 @@
     topEl.innerHTML = `
       ${renderCloudPillHtml()}
       ${state.view === 'wizard' ? `<span class="save-badge" id="top-save-badge">💾 ${esc(state.saveStatus)}</span>` : ''}
-      <button type="button" class="btn-sm" id="nav-home">🏠 首頁</button>
-      <button type="button" class="btn-sm" id="nav-templates">🎲 五種模板</button>
+      <button type="button" class="btn-sm" id="nav-home">首頁</button>
+      <button type="button" class="btn-sm" id="nav-templates">五種模板</button>
       ${sess ? `
         <span class="user-pill">🪪 ${sess.role === 'student' && sess.className ? esc(sess.className) + '・' : ''}${esc(sess.displayName)} (${esc(sess.studentCode)})</span>
         ${sess.role === 'teacher' ? `<button type="button" class="btn-sm btn-gold" id="nav-teacher">🏫 教師後台</button>` : `<button type="button" class="btn-sm btn-gold" id="nav-my">📁 我的作品</button>`}
         <button type="button" class="btn-sm" id="nav-logout">登出</button>
-      ` : `<button type="button" class="btn-sm btn-gold" id="nav-login">🔑 登入</button>`}`;
+      ` : `<button type="button" class="btn-sm btn-gold" id="nav-login">登入</button>`}`;
 
     document.getElementById('nav-home').onclick = () => go('home');
     document.getElementById('nav-templates').onclick = () => go('templates');
@@ -331,66 +331,53 @@
     const c = DATA.common.course;
     root.innerHTML = `
       <section class="hero">
-        <div class="eyebrow">🌿 ${esc(c.courseName)}</div>
-        <h1>${esc(c.projectTitle)}${c.projectSubtitle ? '：' + esc(c.projectSubtitle) : ''}</h1>
-        <p class="hero-sub">
-          你將成為一位真正的桌遊設計師！先選擇喜歡的基礎遊戲玩法，一步一步設計自己的生態世界、角色、規則和配件，透過同學試玩不斷改良，再<strong>親手畫出全部插畫</strong>，最後把自己的桌遊印成可以帶回家玩的實體成品！
-        </p>
-        <div class="hero-steps-banner">
-          <div class="hero-mini"><strong>1. 選模板・定規則</strong>60% 可玩模板 + 30% 引導選擇 + 10% 自由創作</div>
-          <div class="hero-mini"><strong>2. 做原型・去試玩</strong>紙本或網頁即時試玩，聽同學回饋升級 V2</div>
-          <div class="hero-mini"><strong>3. 親手畫插畫</strong>全部角色、地圖與封面都由你親自創作，不用 AI 假圖</div>
-          <div class="hero-mini"><strong>4. 實體出版</strong>自動排版與 300 元預算控管，印出專屬桌遊！</div>
+        <div class="hero-copy">
+          <div class="eyebrow">生態桌遊創作工坊</div>
+          <h1>${esc(c.projectTitle)}${c.projectSubtitle ? '：' + esc(c.projectSubtitle) : ''}</h1>
+          <p class="hero-sub">選一種玩法，設計你的生態世界。<br>和同學試玩、親手畫插畫，把桌遊印出來帶回家！</p>
         </div>
       </section>
 
-      <div class="grid-4" style="margin-bottom:1.25rem;">
+      <div class="home-entries">
         <button type="button" class="entry-card" id="entry-start">
-          <div class="entry-icon">🚀</div>
-          <div>
-            <div class="entry-title">1. 開始設計我的桌遊</div>
-            <div class="entry-desc">用學生代號登入，從五種生態模板出發建立你的專屬作品！</div>
-          </div>
-          <span class="badge badge-ok">進入八大創作關卡 →</span>
+          <span class="entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15Z M5 15l4 4M13 20h8"/></svg></span>
+          <span class="entry-title">開始設計我的桌遊</span>
+          <span class="entry-desc">用學生代號登入，選擇模板，開始八個創作關卡。</span>
         </button>
-
         <button type="button" class="entry-card" id="entry-continue">
-          <div class="entry-icon">📂</div>
-          <div>
-            <div class="entry-title">2. 繼續上次的設計</div>
-            <div class="entry-desc">打開你上次自動儲存的草稿、匯入備份檔或下載個人學習單。</div>
-          </div>
-          <span class="badge badge-info">我的作品空間 →</span>
+          <span class="entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M3 18l2.6-7a1.5 1.5 0 0 1 1.5-1H21a1.3 1.3 0 0 1 1.2 1.7L20 18.5A2 2 0 0 1 18 20H5a2 2 0 0 1-2-2Z"/></svg></span>
+          <span class="entry-title">繼續上次的設計</span>
+          <span class="entry-desc">打開已儲存的草稿、匯入備份，或下載個人學習單。</span>
         </button>
-
         <button type="button" class="entry-card" id="entry-templates">
-          <div class="entry-icon">🎮</div>
-          <div>
-            <div class="entry-title">3. 體驗五種桌遊模板</div>
-            <div class="entry-desc">先看看五款完整示範作品並親自試玩，再決定最想做哪一種！</div>
-          </div>
-          <span class="badge badge-warn">附 5 份完整示範 →</span>
+          <span class="entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></svg></span>
+          <span class="entry-title">體驗五種桌遊模板</span>
+          <span class="entry-desc">先看規則、試玩示範作品，再挑出最喜歡的玩法。</span>
         </button>
-
         <button type="button" class="entry-card" id="entry-teacher">
-          <div class="entry-icon">🏫</div>
-          <div>
-            <div class="entry-title">4. 教師管理後台</div>
-            <div class="entry-desc">全班進度總覽、作品審核、單價預算管理與合併送印輸出。</div>
-          </div>
-          <span class="badge badge-adv">教師專用入口 →</span>
+          <span class="entry-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7"/></svg></span>
+          <span class="entry-title">教師管理後台</span>
+          <span class="entry-desc">查看全班進度、審核作品、管理預算與批次送印。</span>
         </button>
       </div>
 
+      <section class="home-guide">
+        <h2>從設計到出版</h2>
+        <ol class="grid-4">
+          <li><strong>選模板，定規則</strong>60% 基礎玩法、30% 引導選擇、10% 自由創作。</li>
+          <li><strong>做原型，找同學試玩</strong>用紙本或網頁試玩，聽聽同學的建議再修改。</li>
+          <li><strong>親手畫插畫</strong>角色、地圖和封面都由你親手畫，保留自己的風格。</li>
+          <li><strong>印出你的桌遊</strong>檢查排版和費用，把每套預算控制在 300 元以內。</li>
+        </ol>
+      </section>
+
       <div class="panel panel-tint">
-        <h3>🔗 課堂雙軌資源（網頁工坊 ＋ 紙本學習單同步使用）</h3>
-        <p style="font-size:0.94rem;">
-          本工坊所有題目編號（W01–W06、A01–E07）與紙本 A4 學習單（WS01–WS10）完全同步。若平板沒電或網路不穩，隨時可切換紙本繼續設計！
-        </p>
-        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
-          <a class="btn btn-sm" href="../">🧪 返回經典「桌遊機制研究所」複習玩法</a>
-          <a class="btn btn-sm btn-gold" href="./worksheets/">📄 線上開啟／列印全套 A4 紙本學習單 (WS01–WS10)</a>
-          <button type="button" class="btn-sm" id="home-open-demos">🌟 直接試玩 5 份完整示範作品</button>
+        <h2>課堂資源</h2>
+        <p>網頁題號（W01–W06、A01–E07）和 A4 學習單（WS01–WS10）相同，沒電或斷網時可以接著在紙上設計。</p>
+        <div class="resource-links">
+          <a class="btn btn-sm" href="../">回桌遊機制研究所複習玩法</a>
+          <a class="btn btn-sm btn-gold" href="./worksheets/">開啟或列印 A4 學習單</a>
+          <button type="button" class="btn-sm" id="home-open-demos">試玩 5 份完整示範作品</button>
         </div>
       </div>`;
 
@@ -414,7 +401,7 @@
             <span>☁️ <strong>已連線學校雲端資料庫</strong>：全班班別與帳號已即時同步，登入後作品會自動雲端備份！</span>
             <button type="button" class="btn-sm" id="login-refresh-classes">🔄 重新整理班別</button>
           </div>`
-        : `<div class="alert alert-info" style="margin-bottom:0.9rem;font-size:0.88rem;">
+        : `<div class="alert alert-info" style="margin-bottom:0.9rem;font-size:var(--detail);">
             💡 <strong>目前為單機本機模式</strong>（僅顯示此瀏覽器內的班別）。若老師希望跨瀏覽器與全班 iPad 都能看到最新班別與名單，請先登入教師後台 → <strong>「☁️ 雲端同步設定」</strong> 貼上 Google Apps Script 網址即可！
           </div>`}
       <div class="grid-2">
@@ -620,9 +607,9 @@
                 <span class="badge ${p.status === 'approved' ? 'badge-ok' : 'badge-warn'}">${esc(p.version || 'V1')}・${p.status === 'approved' ? '已核准' : (p.status === 'submitted' ? '審核中' : (p.status === 'revision' ? '待修正' : '設計中'))}</span>
               </div>
               <h3 style="margin-top:0.5rem;">${esc(p.world?.gameName || '（尚未命名）')}</h3>
-              <p style="font-size:0.88rem;color:var(--muted);">進度：STEP 0${p.currentStep || 1} / 08（${pct}%）｜預估出版費：\$${b.total} 元｜最後更新：${esc(Store.formatTime(p.updatedAt))}</p>
+              <p style="font-size:var(--detail);color:var(--muted);">進度：STEP 0${p.currentStep || 1} / 08（${pct}%）｜預估出版費：\$${b.total} 元｜最後更新：${esc(Store.formatTime(p.updatedAt))}</p>
               <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;"></div></div>
-              ${p.teacherReview?.feedback ? `<div class="alert alert-info" style="font-size:0.86rem;"><strong>👩‍🏫 老師回饋：</strong>${esc(p.teacherReview.feedback)}</div>` : ''}
+              ${p.teacherReview?.feedback ? `<div class="alert alert-info" style="font-size:var(--detail);"><strong>👩‍🏫 老師回饋：</strong>${esc(p.teacherReview.feedback)}</div>` : ''}
               <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem;">
                 <button type="button" class="btn-primary btn-sm" data-open-proj="${esc(p.id)}" data-open-step="${p.currentStep || 1}">✏️ 繼續設計</button>
                 <button type="button" class="btn-sm" data-export-proj="${esc(p.id)}">💾 備份 JSON</button>
@@ -696,16 +683,16 @@
                   <span class="badge badge-info">${esc(t.players)}</span>
                   <span class="badge badge-info">${esc(t.duration)}</span>
                 </div>
-                <p style="font-size:0.88rem;color:var(--muted);">${esc(t.genre)}</p>
+                <p style="font-size:var(--detail);color:var(--muted);">${esc(t.genre)}</p>
                 <p style="font-size:0.9rem;">${esc(t.studentPitch)}</p>
-                <div style="font-size:0.84rem;background:#fff;padding:6px 8px;border-radius:8px;border:1px solid var(--line);">
+                <div style="font-size:var(--detail);background:#fff;padding:6px 8px;border-radius:8px;border:1px solid var(--line);">
                   <strong>基礎玩法：</strong>${esc(t.baseGame.summary)}
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.8rem;">
-                <div style="display:flex;gap:0.4rem;">
-                  <button type="button" class="btn-sm" style="flex:1;" data-gallery-rules="${t.id}">📖 看基本規則</button>
-                  <button type="button" class="btn-gold btn-sm" style="flex:1;" data-gallery-play="${t.id}">🎮 試玩基本版</button>
+                <div class="gallery-actions">
+                  <button type="button" class="btn-sm" data-gallery-rules="${t.id}">📖 看基本規則</button>
+                  <button type="button" class="btn-gold btn-sm" data-gallery-play="${t.id}">🎮 試玩基本版</button>
                 </div>
                 ${demo ? `<button type="button" class="btn-sm" data-try-demo="${esc(demo.id)}">🌟 看成品示範《${esc(demo.world.gameName)}》</button>` : ''}
                 <button type="button" class="btn-primary btn-sm" data-create-tpl="${t.id}">🚀 用模板 ${t.id} 開始設計</button>
@@ -860,9 +847,9 @@
                 ${sel ? '<span class="badge badge-ok">✔ 目前選擇</span>' : (!enabled ? '<span class="badge badge-err">老師暫關閉</span>' : (isPreviewing ? '<span class="badge badge-warn">👀 檢視中</span>' : ''))}
               </div>
               <h3>模板 ${t.id}：${esc(t.name)}</h3>
-              <div style="font-size:0.84rem;color:var(--teal);font-weight:700;">${esc(t.players)} ｜ ${esc(t.duration)}</div>
-              <p style="font-size:0.88rem;color:var(--muted);margin:0.3rem 0;">${esc(t.studentPitch)}</p>
-              <div style="font-size:0.82rem;background:var(--hint);padding:5px 7px;border-radius:7px;">核心機制：${esc(t.coreMechanics.join('・'))}</div>
+              <div style="font-size:var(--detail);color:var(--teal);font-weight:700;">${esc(t.players)} ｜ ${esc(t.duration)}</div>
+              <p style="font-size:var(--detail);color:var(--muted);margin:0.3rem 0;">${esc(t.studentPitch)}</p>
+              <div style="font-size:var(--detail);background:var(--hint);padding:5px 7px;border-radius:7px;">核心機制：${esc(t.coreMechanics.join('・'))}</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.75rem;">
               <div style="display:flex;gap:0.4rem;">
@@ -877,7 +864,7 @@
         }).join('')}
       </div>
       ${renderTemplatePreviewPanel({ currentTemplateId: proj.templateId, selectBtnHtml })}
-      ${!readOnly ? '<p style="font-size:0.86rem;color:var(--muted);margin-top:0.7rem;">提示：如果切換成不同的遊戲模板，系統會先提醒你並備份目前內容，避免不小心遺失！</p>' : ''}`;
+      ${!readOnly ? '<p style="font-size:var(--detail);color:var(--muted);margin-top:0.7rem;">提示：如果切換成不同的遊戲模板，系統會先提醒你並備份目前內容，避免不小心遺失！</p>' : ''}`;
   }
 
   // --- STEP 02: 建立我的遊戲世界 ---
@@ -962,45 +949,45 @@
         <div class="grid-2" style="align-items:start;">
           <div>
             ${isA ? `
-              <div style="font-size:0.84rem;font-weight:700;margin-bottom:0.35rem;">1. 棋盤格數（可自由設定 3～8 欄 × 3～8 列）：</div>
+              <div style="font-size:var(--detail);font-weight:700;margin-bottom:0.35rem;">1. 棋盤格數（可自由設定 3～8 欄 × 3～8 列）：</div>
               <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
                 ${['3x4', '4x4', '5x5'].map(preset => `<button type="button" class="btn-sm ${proj.answers.A01 === preset ? 'btn-primary' : ''}" data-bd-preset-a="${preset}" ${dis}>${preset.replace('x', '×')}</button>`).join('')}
                 <button type="button" class="btn-sm ${proj.answers.A01 === 'custom' ? 'btn-primary' : 'btn-gold'}" data-bd-preset-a="custom" ${dis}>⚡ 自訂格數</button>
               </div>
               <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
                 <div style="display:flex;align-items:center;gap:4px;">
-                  <strong style="font-size:0.84rem;">欄數（寬）：</strong>
-                  <button type="button" class="btn-sm" data-bd-adj="cols" data-bd-d="-1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.cols <= 3) ? 'disabled' : ''}>－</button>
+                  <strong style="font-size:var(--detail);">欄數（寬）：</strong>
+                  <button type="button" class="btn-sm" data-bd-adj="cols" data-bd-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.cols <= 3) ? 'disabled' : ''}>－</button>
                   <strong style="min-width:26px;text-align:center;">${bc.cols}</strong>
-                  <button type="button" class="btn-sm btn-primary" data-bd-adj="cols" data-bd-d="1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.cols >= 8) ? 'disabled' : ''}>＋</button>
+                  <button type="button" class="btn-sm btn-primary" data-bd-adj="cols" data-bd-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.cols >= 8) ? 'disabled' : ''}>＋</button>
                 </div>
                 <div style="display:flex;align-items:center;gap:4px;">
-                  <strong style="font-size:0.84rem;">列數（高）：</strong>
-                  <button type="button" class="btn-sm" data-bd-adj="rows" data-bd-d="-1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.rows <= 3) ? 'disabled' : ''}>－</button>
+                  <strong style="font-size:var(--detail);">列數（高）：</strong>
+                  <button type="button" class="btn-sm" data-bd-adj="rows" data-bd-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.rows <= 3) ? 'disabled' : ''}>－</button>
                   <strong style="min-width:26px;text-align:center;">${bc.rows}</strong>
-                  <button type="button" class="btn-sm btn-primary" data-bd-adj="rows" data-bd-d="1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.rows >= 8) ? 'disabled' : ''}>＋</button>
+                  <button type="button" class="btn-sm btn-primary" data-bd-adj="rows" data-bd-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.rows >= 8) ? 'disabled' : ''}>＋</button>
                 </div>
               </div>
-              <div style="font-size:0.8rem;color:${cellMin < 3.0 ? 'var(--danger)' : 'var(--muted)'};margin-top:0.35rem;">
+              <div style="font-size:var(--detail);color:${cellMin < 3.0 ? 'var(--danger)' : 'var(--muted)'};margin-top:0.35rem;">
                 📏 換算單格約 <strong>${cellCmW} × ${cellCmH} cm</strong>${cellMin < 3.0 ? '（⚠️ 格子偏小，建議把棋盤改大成 A3 或減少格數）' : '（空間充裕，好放動物棋子！）'}
               </div>` : `
-              <div style="font-size:0.84rem;font-weight:700;margin-bottom:0.35rem;">1. 冒險地圖總格數（可自由設定 12～48 格）：</div>
+              <div style="font-size:var(--detail);font-weight:700;margin-bottom:0.35rem;">1. 冒險地圖總格數（可自由設定 12～48 格）：</div>
               <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
                 ${['20', '24', '30'].map(preset => `<button type="button" class="btn-sm ${proj.answers.B02 === preset ? 'btn-primary' : ''}" data-bd-preset-b="${preset}" ${dis}>${preset} 格</button>`).join('')}
                 <button type="button" class="btn-sm ${proj.answers.B02 === 'custom' ? 'btn-primary' : 'btn-gold'}" data-bd-preset-b="custom" ${dis}>⚡ 自訂格數</button>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <strong style="font-size:0.84rem;">總格數：</strong>
-                <button type="button" class="btn-sm" data-bd-adj="tiles" data-bd-d="-2" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount <= 12) ? 'disabled' : ''}>－2</button>
-                <button type="button" class="btn-sm" data-bd-adj="tiles" data-bd-d="-1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount <= 12) ? 'disabled' : ''}>－1</button>
-                <input type="number" id="bd-tiles-input" min="12" max="48" value="${bc.mapTilesCount}" style="width:74px;min-height:34px;text-align:center;font-weight:800;" ${dis}>
-                <button type="button" class="btn-sm btn-primary" data-bd-adj="tiles" data-bd-d="1" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount >= 48) ? 'disabled' : ''}>＋1</button>
-                <button type="button" class="btn-sm btn-primary" data-bd-adj="tiles" data-bd-d="2" style="min-height:32px;padding:0 10px;" ${(readOnly || bc.mapTilesCount >= 48) ? 'disabled' : ''}>＋2</button>
+                <strong style="font-size:var(--detail);">總格數：</strong>
+                <button type="button" class="btn-sm" data-bd-adj="tiles" data-bd-d="-2" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.mapTilesCount <= 12) ? 'disabled' : ''}>－2</button>
+                <button type="button" class="btn-sm" data-bd-adj="tiles" data-bd-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.mapTilesCount <= 12) ? 'disabled' : ''}>－1</button>
+                <input type="number" id="bd-tiles-input" min="12" max="48" value="${bc.mapTilesCount}" style="width:5rem;min-height:44px;padding:0.25rem;text-align:center;font-weight:800;" ${dis}>
+                <button type="button" class="btn-sm btn-primary" data-bd-adj="tiles" data-bd-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.mapTilesCount >= 48) ? 'disabled' : ''}>＋1</button>
+                <button type="button" class="btn-sm btn-primary" data-bd-adj="tiles" data-bd-d="2" style="min-height:44px;padding:0 10px;" ${(readOnly || bc.mapTilesCount >= 48) ? 'disabled' : ''}>＋2</button>
               </div>`}
           </div>
 
           <div>
-            <div style="font-size:0.84rem;font-weight:700;margin-bottom:0.35rem;">2. 棋盤實體印刷大小：</div>
+            <div style="font-size:var(--detail);font-weight:700;margin-bottom:0.35rem;">2. 棋盤實體印刷大小：</div>
             <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem;">
               <button type="button" class="btn-sm ${bc.boardSizeMode === 'A4' ? 'btn-primary' : ''}" data-bd-size="A4" ${dis}>A4 (21×29.7cm)</button>
               <button type="button" class="btn-sm ${bc.boardSizeMode === 'A3' ? 'btn-primary' : ''}" data-bd-size="A3" ${dis}>A3 (29.7×42cm)</button>
@@ -1008,17 +995,17 @@
             </div>
             ${bc.boardSizeMode === 'CUSTOM' ? `
               <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-                <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:4px;">寬度(cm)：
-                  <input type="number" id="bd-cm-w" min="12" max="42" step="1" value="${bc.widthCm}" style="width:72px;min-height:34px;text-align:center;" ${dis}>
+                <label style="font-size:var(--detail);display:inline-flex;align-items:center;gap:4px;">寬度(cm)：
+                  <input type="number" id="bd-cm-w" min="12" max="42" step="1" value="${bc.widthCm}" style="width:5rem;min-height:44px;padding:0.25rem;text-align:center;" ${dis}>
                 </label>
                 <span>×</span>
-                <label style="font-size:0.82rem;display:inline-flex;align-items:center;gap:4px;">高度(cm)：
-                  <input type="number" id="bd-cm-h" min="12" max="42" step="1" value="${bc.heightCm}" style="width:72px;min-height:34px;text-align:center;" ${dis}>
+                <label style="font-size:var(--detail);display:inline-flex;align-items:center;gap:4px;">高度(cm)：
+                  <input type="number" id="bd-cm-h" min="12" max="42" step="1" value="${bc.heightCm}" style="width:5rem;min-height:44px;padding:0.25rem;text-align:center;" ${dis}>
                 </label>
               </div>
-              <div style="font-size:0.78rem;color:var(--teal);margin-top:4px;">
+              <div style="font-size:var(--detail);color:var(--teal);margin-top:4px;">
                 🖨️ 送印 PDF 會依精準尺寸 <strong>${bc.widthCm}×${bc.heightCm} cm</strong> 輸出（可排入 <strong>${bc.printSheetTier}</strong> 厚紙裁切，範圍 12～42 cm）。
-              </div>` : `<div style="font-size:0.8rem;color:var(--muted);">目前使用標準 ${esc(bc.sizeLabel)}；若想做正方形（例如 25×25 cm）或特定尺寸，點「📐 自訂公分大小」即可設定！</div>`}
+              </div>` : `<div style="font-size:var(--detail);color:var(--muted);">目前使用標準 ${esc(bc.sizeLabel)}；若想做正方形（例如 25×25 cm）或特定尺寸，點「📐 自訂公分大小」即可設定！</div>`}
           </div>
         </div>
       </div>`;
@@ -1039,7 +1026,7 @@
             <div><span class="q-code">${esc(q.id)}</span> <strong>${esc(q.title)}</strong></div>
             <span class="badge badge-info">${q.type === 'multi' ? '可複選' : '單選'}</span>
           </div>
-          <div class="q-hint">💡 ${esc(q.studentHint)} <span style="display:block;font-size:0.8rem;margin-top:2px;">📦 配件影響：${esc(q.componentImpact)} ｜ 💰 預算影響：${esc(q.budgetImpact)}</span></div>
+          <div class="q-hint">💡 ${esc(q.studentHint)} <span style="display:block;font-size:var(--detail);margin-top:2px;">📦 配件影響：${esc(q.componentImpact)} ｜ 💰 預算影響：${esc(q.budgetImpact)}</span></div>
           <div class="opt-cards">
             ${q.options.map(opt => {
               const chk = Rules.isOptionAllowed(tpl, q, opt, a, settings);
@@ -1092,15 +1079,15 @@
               <span class="badge ${rA.bluePieces.length >= 1 && rA.bluePieces.length <= rA.maxPerSide ? 'badge-ok' : 'badge-err'}">目前 ${rA.bluePieces.length} / 上限 ${rA.maxPerSide} 枚</span>
             </div>
             <div style="margin-bottom:0.5rem;">
-              <label style="font-size:0.8rem;">藍方陣營名稱：</label>
-              <input type="text" id="a-camp-blue-name" value="${esc(rA.campNames.blue)}" placeholder="例：藍方 或 臺灣原生隊" style="min-height:36px;padding:4px 8px;" ${dis}>
+              <label style="font-size:var(--detail);">藍方陣營名稱：</label>
+              <input type="text" id="a-camp-blue-name" value="${esc(rA.campNames.blue)}" placeholder="例：藍方 或 臺灣原生隊" style="min-height:44px;padding:4px 8px;" ${dis}>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px;">
               ${rA.bluePieces.map((bp, bi) => `
-                <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #2563eb;border-radius:99px;padding:3px 9px;font-size:0.82rem;font-weight:700;">
+                <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #2563eb;border-radius:99px;padding:3px 9px;font-size:var(--detail);font-weight:700;">
                   ${bp.isLeader ? '👑' : '♟️'} ${esc(bp.name)}
-                  ${!readOnly ? `<button type="button" class="btn-sm btn-danger" data-rem-camp="blue" data-rem-i="${bi}" style="min-height:20px;padding:0 6px;font-size:0.72rem;border-radius:99px;" title="從藍方移除">✕</button>` : ''}
-                </span>`).join('') || '<span style="color:var(--danger);font-size:0.84rem;">⚠️ 尚未加入任何棋子，請在下方角色庫按「＋」加入藍方！</span>'}
+                  ${!readOnly ? `<button type="button" class="btn-sm btn-danger" data-rem-camp="blue" data-rem-i="${bi}" style="min-height:44px;padding:0 6px;font-size:var(--detail);border-radius:99px;" title="從藍方移除">✕</button>` : ''}
+                </span>`).join('') || '<span style="color:var(--danger);font-size:var(--detail);">⚠️ 尚未加入任何棋子，請在下方角色庫按「＋」加入藍方！</span>'}
             </div>
           </div>
 
@@ -1110,15 +1097,15 @@
               <span class="badge ${rA.orangePieces.length >= 1 && rA.orangePieces.length <= rA.maxPerSide ? 'badge-ok' : 'badge-err'}">目前 ${rA.orangePieces.length} / 上限 ${rA.maxPerSide} 枚</span>
             </div>
             <div style="margin-bottom:0.5rem;">
-              <label style="font-size:0.8rem;">橘方陣營名稱：</label>
-              <input type="text" id="a-camp-orange-name" value="${esc(rA.campNames.orange)}" placeholder="例：橘方 或 外來種軍團" style="min-height:36px;padding:4px 8px;" ${dis}>
+              <label style="font-size:var(--detail);">橘方陣營名稱：</label>
+              <input type="text" id="a-camp-orange-name" value="${esc(rA.campNames.orange)}" placeholder="例：橘方 或 外來種軍團" style="min-height:44px;padding:4px 8px;" ${dis}>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:5px;">
               ${rA.orangePieces.map((op, oi) => `
-                <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #ea580c;border-radius:99px;padding:3px 9px;font-size:0.82rem;font-weight:700;">
+                <span style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1.5px solid #ea580c;border-radius:99px;padding:3px 9px;font-size:var(--detail);font-weight:700;">
                   ${op.isLeader ? '👑' : '♟️'} ${esc(op.name)}
-                  ${!readOnly ? `<button type="button" class="btn-sm btn-danger" data-rem-camp="orange" data-rem-i="${oi}" style="min-height:20px;padding:0 6px;font-size:0.72rem;border-radius:99px;" title="從橘方移除">✕</button>` : ''}
-                </span>`).join('') || '<span style="color:var(--danger);font-size:0.84rem;">⚠️ 尚未加入任何棋子，請在下方角色庫按「＋」加入橘方！</span>'}
+                  ${!readOnly ? `<button type="button" class="btn-sm btn-danger" data-rem-camp="orange" data-rem-i="${oi}" style="min-height:44px;padding:0 6px;font-size:var(--detail);border-radius:99px;" title="從橘方移除">✕</button>` : ''}
+                </span>`).join('') || '<span style="color:var(--danger);font-size:var(--detail);">⚠️ 尚未加入任何棋子，請在下方角色庫按「＋」加入橘方！</span>'}
             </div>
           </div>
         </div>` : '';
@@ -1129,14 +1116,14 @@
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.55rem;">
             <div>
               <strong>⚖️ 陣營棋子配置模式：</strong>
-              <span style="font-size:0.88rem;color:var(--muted);">目前為「<strong>${rA.isAsymmetric ? `⚡ 非對稱自由配置（${esc(rA.campNames.blue)} ${rA.bluePieces.length} 枚 vs ${esc(rA.campNames.orange)} ${rA.orangePieces.length} 枚）` : `對稱模式（雙方各 ${rA.bluePieces.length} 枚相同）`}</strong>」</span>
+              <span style="font-size:var(--detail);color:var(--muted);">目前為「<strong>${rA.isAsymmetric ? `⚡ 非對稱自由配置（${esc(rA.campNames.blue)} ${rA.bluePieces.length} 枚 vs ${esc(rA.campNames.orange)} ${rA.orangePieces.length} 枚）` : `對稱模式（雙方各 ${rA.bluePieces.length} 枚相同）`}</strong>」</span>
             </div>
             ${!readOnly ? `<div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
               <button type="button" class="btn-sm ${!rA.isAsymmetric ? 'btn-primary' : ''}" id="a-mode-sym">⚖️ 對稱模式</button>
               <button type="button" class="btn-sm ${rA.isAsymmetric ? 'btn-primary' : 'btn-gold'}" id="a-mode-asym">⚡ 非對稱自由配置（自訂誰在藍／橘方與幾枚！）</button>
             </div>` : ''}
           </div>
-          ${rA.isAsymmetric ? `<div style="font-size:0.84rem;color:var(--pine);margin-top:0.4rem;">💡 <strong>非對稱玩法小點子：</strong>你可以設計「1 隻強大猛獸 vs 4 隻森林小隊」、或「藍方原生動物 vs 橘方外來入侵種」，也能讓同一種小兵在同一陣營放多枚！</div>` : ''}
+          ${rA.isAsymmetric ? `<div style="font-size:var(--detail);color:var(--pine);margin-top:0.4rem;">💡 <strong>非對稱玩法小點子：</strong>你可以設計「1 隻強大猛獸 vs 4 隻森林小隊」、或「藍方原生動物 vs 橘方外來入侵種」，也能讓同一種小兵在同一陣營放多枚！</div>` : ''}
         </div>
 
         ${asymRosterBoard}
@@ -1156,60 +1143,60 @@
                 <strong>${esc(p.id)}・${esc(p.roleType || '自訂角色')}</strong>
                 <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
                   ${rA.isAsymmetric
-                    ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:0.8rem;cursor:pointer;background:var(--amber-bg);padding:2px 7px;border-radius:99px;font-weight:700;">
+                    ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:var(--detail);cursor:pointer;background:var(--amber-bg);padding:2px 7px;border-radius:99px;font-weight:700;">
                         <input type="checkbox" data-pa-leader="${idx}" ${p.isLeader ? 'checked' : ''} style="width:15px;min-height:15px;" ${dis}> 👑 首領
                       </label>`
                     : (p.isLeader ? '<span class="badge badge-warn">👑 首領</span>' : '')}
                   <span class="badge badge-ok">方向：${esc(formatDirsArrows(p.dirs))}</span>
-                  ${rA.isAsymmetric && !readOnly && idx >= 4 ? `<button type="button" class="btn-sm btn-danger" data-del-piece="${idx}" style="min-height:26px;padding:0 8px;">🗑️ 刪除</button>` : ''}
+                  ${rA.isAsymmetric && !readOnly && idx >= 4 ? `<button type="button" class="btn-sm btn-danger" data-del-piece="${idx}" style="min-height:44px;padding:0 8px;">🗑️ 刪除</button>` : ''}
                 </div>
               </div>
 
               ${rA.isAsymmetric ? `
                 <div style="display:flex;gap:0.6rem;flex-wrap:wrap;background:#f4faf6;border:1.5px solid var(--line);border-radius:10px;padding:0.45rem 0.6rem;margin-bottom:0.55rem;align-items:center;justify-content:space-between;">
                   <div style="display:flex;align-items:center;gap:5px;">
-                    <strong style="color:#1d4ed8;font-size:0.84rem;">🔵 ${esc(rA.campNames.blue)}：</strong>
-                    <button type="button" class="btn-sm" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:30px;padding:0 10px;" ${(readOnly || bCnt <= 0) ? 'disabled' : ''}>－</button>
+                    <strong style="color:#1d4ed8;font-size:var(--detail);">🔵 ${esc(rA.campNames.blue)}：</strong>
+                    <button type="button" class="btn-sm" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || bCnt <= 0) ? 'disabled' : ''}>－</button>
                     <strong style="min-width:20px;text-align:center;">${bCnt}</strong>
-                    <button type="button" class="btn-sm btn-primary" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:30px;padding:0 10px;" ${(readOnly || rA.bluePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
+                    <button type="button" class="btn-sm btn-primary" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || rA.bluePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
                   </div>
                   <div style="display:flex;align-items:center;gap:5px;">
-                    <strong style="color:#c2410c;font-size:0.84rem;">🟠 ${esc(rA.campNames.orange)}：</strong>
-                    <button type="button" class="btn-sm" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:30px;padding:0 10px;" ${(readOnly || oCnt <= 0) ? 'disabled' : ''}>－</button>
+                    <strong style="color:#c2410c;font-size:var(--detail);">🟠 ${esc(rA.campNames.orange)}：</strong>
+                    <button type="button" class="btn-sm" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || oCnt <= 0) ? 'disabled' : ''}>－</button>
                     <strong style="min-width:20px;text-align:center;">${oCnt}</strong>
-                    <button type="button" class="btn-sm btn-gold" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:30px;padding:0 10px;" ${(readOnly || rA.orangePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
+                    <button type="button" class="btn-sm btn-gold" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || rA.orangePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
                   </div>
                 </div>` : ''}
 
               <div class="grid-2" style="margin-bottom:0.5rem;">
-                <div><label style="font-size:0.84rem;">角色名稱</label><input type="text" data-pa-idx="${idx}" data-pa-f="name" value="${esc(p.name)}" ${dis}></div>
-                <div><label style="font-size:0.84rem;">動物／生物種類</label><input type="text" data-pa-idx="${idx}" data-pa-f="species" value="${esc(p.species)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">角色名稱</label><input type="text" data-pa-idx="${idx}" data-pa-f="name" value="${esc(p.name)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">動物／生物種類</label><input type="text" data-pa-idx="${idx}" data-pa-f="species" value="${esc(p.species)}" ${dis}></div>
               </div>
               <div style="display:flex;gap:0.9rem;align-items:center;flex-wrap:wrap;margin-bottom:0.5rem;">
                 <div>
-                  <div style="font-size:0.82rem;font-weight:700;margin-bottom:3px;">點選 3×3 移動方向：</div>
-                  <div class="dir-picker" style="grid-template-columns:repeat(3,38px);">
+                  <div style="font-size:var(--detail);font-weight:700;margin-bottom:3px;">點選 3×3 移動方向：</div>
+                  <div class="dir-picker">
                     ${dirKeys3.map(dk => dk === 'C'
                       ? '<button type="button" class="dir-cell center" disabled>★</button>'
                       : `<button type="button" class="dir-cell ${(p.dirs || []).includes(dk) ? 'active' : ''}" data-dir-idx="${idx}" data-dir-k="${dk}" ${dis}>${dirSyms[dk]}</button>`).join('')}
                   </div>
                 </div>
                 <div style="text-align:center;">
-                  <div style="font-size:0.8rem;font-weight:700;color:var(--pine);margin-bottom:3px;">動物棋片面板預覽：</div>
+                  <div style="font-size:var(--detail);font-weight:700;color:var(--pine);margin-bottom:3px;">動物棋片面板預覽：</div>
                   <div class="piece-token-preview ${previewCampCls}" style="margin:0 auto;">
                     ${renderPieceDirDots(p.dirs)}
                     ${artThumb ? `<img src="${artThumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.4rem;line-height:1;">${p.isLeader ? '👑' : '🐾'}</div>`}
-                    <strong data-pa-preview-name="${idx}" style="font-size:0.78rem;line-height:1.15;">${esc(p.name || '未命名')}</strong>
+                    <strong data-pa-preview-name="${idx}" style="font-size:var(--detail);line-height:1.15;">${esc(p.name || '未命名')}</strong>
                   </div>
                 </div>
                 ${extended ? `<div>
-                  <div style="font-size:0.82rem;font-weight:700;margin-bottom:3px;">進階 2 格延伸：</div>
+                  <div style="font-size:var(--detail);font-weight:700;margin-bottom:3px;">進階 2 格延伸：</div>
                   <div style="display:flex;gap:4px;flex-wrap:wrap;">
                     ${['N2', 'S2', 'W2', 'E2'].map(dk => `<button type="button" class="btn-sm ${(p.dirs || []).includes(dk) ? 'btn-primary' : ''}" data-dir-idx="${idx}" data-dir-k="${dk}" ${dis}>${dirSyms[dk]}</button>`).join('')}
                   </div>
                 </div>` : ''}
               </div>
-              <label style="font-size:0.84rem;">設計理由與生態特色：</label>
+              <label style="font-size:var(--detail);">設計理由與生態特色：</label>
               <input type="text" data-pa-idx="${idx}" data-pa-f="reason" value="${esc(p.reason || '')}" ${dis}>
             </div>`;
           }).join('')}
@@ -1217,7 +1204,8 @@
         ${a.A07 && a.A07 !== 'none' ? `
           <div class="q-block">
             <h4>🏞️ 棋盤特殊地形放置器（${bc.gridLabel}，點選格子切換「${esc(a.A07)}」地形，建議勿封死通道）</h4>
-            <div class="play-grid" style="grid-template-columns:repeat(${cols},1fr);max-width:${cols >= 6 ? '500px' : '360px'};">
+            <div class="board-scroll" tabindex="0" aria-label="棋盤地形，可左右捲動">
+            <div class="play-grid terrain-grid" style="--cols:${cols};">
               ${Array.from({ length: rows * cols }).map((_, i) => {
                 const r = Math.floor(i / cols), c = i % cols;
                 const has = !!tMap[`${r},${c}`];
@@ -1225,7 +1213,7 @@
                   ${has ? `<strong>${esc(a.A07)}</strong>` : `<span style="color:#89a;">(${r + 1},${c + 1})</span>`}
                 </button>`;
               }).join('')}
-            </div>
+            </div></div>
           </div>` : ''}`;
     }
 
@@ -1254,18 +1242,18 @@
             <div class="q-block">
               <div class="q-header"><strong>${esc(ev.id)}</strong>${!readOnly && events.length > 6 ? `<button type="button" class="btn-sm btn-danger" data-del-ev="${idx}">刪除</button>` : ''}</div>
               <div class="grid-2" style="margin-bottom:0.4rem;">
-                <div><label style="font-size:0.82rem;">事件名稱</label><input type="text" data-ev-i="${idx}" data-ev-f="name" value="${esc(ev.name)}" ${dis}></div>
-                <div><label style="font-size:0.82rem;">效果類型</label>
+                <div><label style="font-size:var(--detail);">事件名稱</label><input type="text" data-ev-i="${idx}" data-ev-f="name" value="${esc(ev.name)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">效果類型</label>
                   <select data-ev-i="${idx}" data-ev-f="effectType" ${dis}>
                     ${[['gain_resource', '獲得資源'], ['lose_resource', '失去資源'], ['move_forward', '前進格數'], ['move_backward', '後退格數'], ['roll_again', '再擲一次'], ['help_player', '互助共享']].map(([v, l]) => `<option value="${v}" ${ev.effectType === v ? 'selected' : ''}>${l}</option>`).join('')}
                   </select>
                 </div>
               </div>
-              <label style="font-size:0.82rem;">發生什麼事情？</label>
+              <label style="font-size:var(--detail);">發生什麼事情？</label>
               <input type="text" data-ev-i="${idx}" data-ev-f="story" value="${esc(ev.story)}" ${dis}>
               <div class="grid-2" style="margin-top:0.4rem;">
-                <div><label style="font-size:0.82rem;">遊戲效果文字</label><input type="text" data-ev-i="${idx}" data-ev-f="effectText" value="${esc(ev.effectText)}" ${dis}></div>
-                <div><label style="font-size:0.82rem;">生態意義</label><input type="text" data-ev-i="${idx}" data-ev-f="ecoMeaning" value="${esc(ev.ecoMeaning)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">遊戲效果文字</label><input type="text" data-ev-i="${idx}" data-ev-f="effectText" value="${esc(ev.effectText)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">生態意義</label><input type="text" data-ev-i="${idx}" data-ev-f="ecoMeaning" value="${esc(ev.ecoMeaning)}" ${dis}></div>
               </div>
             </div>`).join('')}
         </div>`;
@@ -1291,8 +1279,8 @@
                 <span class="badge ${rem === 0 ? 'badge-ok' : 'badge-err'}">總和 ${sum}/${budgetPts}（剩餘 ${rem} 點）</span>
               </div>
               <div class="grid-2" style="margin-bottom:0.5rem;">
-                <div><label style="font-size:0.82rem;">角色名稱</label><input type="text" data-cc-i="${idx}" data-cc-f="name" value="${esc(c.name)}" ${dis}></div>
-                <div><label style="font-size:0.82rem;">屬性</label>
+                <div><label style="font-size:var(--detail);">角色名稱</label><input type="text" data-cc-i="${idx}" data-cc-f="name" value="${esc(c.name)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">屬性</label>
                   <select data-cc-i="${idx}" data-cc-f="attr" ${dis}>
                     ${attrTags.map(tg => `<option value="${esc(tg)}" ${c.attr === tg ? 'selected' : ''}>${esc(tg)}</option>`).join('')}
                   </select>
@@ -1307,8 +1295,8 @@
                   <input type="range" min="1" max="${budgetPts - 2}" value="${c[k]}" data-stat-range-i="${idx}" data-stat-range-k="${k}" ${dis}>
                 </div>`).join('')}
               <div class="grid-2" style="margin-top:0.5rem;">
-                <div><label style="font-size:0.82rem;">技能名稱</label><input type="text" data-cc-i="${idx}" data-cc-f="skillName" value="${esc(c.skillName || '')}" ${dis}></div>
-                <div><label style="font-size:0.82rem;">生態特性理由</label><input type="text" data-cc-i="${idx}" data-cc-f="ecoNote" value="${esc(c.ecoNote || '')}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">技能名稱</label><input type="text" data-cc-i="${idx}" data-cc-f="skillName" value="${esc(c.skillName || '')}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">生態特性理由</label><input type="text" data-cc-i="${idx}" data-cc-f="ecoNote" value="${esc(c.ecoNote || '')}" ${dis}></div>
               </div>
             </div>`;
           }).join('')}
@@ -1329,16 +1317,16 @@
             <div class="q-block">
               <div class="q-header"><strong>${esc(c.id)}</strong><span class="badge badge-info">${esc(c.category)}</span></div>
               <div class="grid-2" style="margin-bottom:0.4rem;">
-                <div><label style="font-size:0.82rem;">生物名稱</label><input type="text" data-dc-i="${idx}" data-dc-f="name" value="${esc(c.name)}" ${dis}></div>
-                <div><label style="font-size:0.82rem;">所屬類別</label>
+                <div><label style="font-size:var(--detail);">生物名稱</label><input type="text" data-dc-i="${idx}" data-dc-f="name" value="${esc(c.name)}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">所屬類別</label>
                   <select data-dc-i="${idx}" data-dc-f="category" ${dis}>
                     ${cats.map(ct => `<option value="${esc(ct)}" ${c.category === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
                   </select>
                 </div>
               </div>
               <div class="grid-2">
-                <div><label style="font-size:0.82rem;">棲地</label><input type="text" data-dc-i="${idx}" data-dc-f="habitat" value="${esc(c.habitat || '')}" ${dis}></div>
-                <div><label style="font-size:0.82rem;">生態特性</label><input type="text" data-dc-i="${idx}" data-dc-f="ecoNote" value="${esc(c.ecoNote || '')}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">棲地</label><input type="text" data-dc-i="${idx}" data-dc-f="habitat" value="${esc(c.habitat || '')}" ${dis}></div>
+                <div><label style="font-size:var(--detail);">生態特性</label><input type="text" data-dc-i="${idx}" data-dc-f="ecoNote" value="${esc(c.ecoNote || '')}" ${dis}></div>
               </div>
             </div>`).join('')}
         </div>`;
@@ -1351,9 +1339,9 @@
         ${(proj.components.roles || []).map((r, idx) => `
           <div class="q-block">
             <div class="q-header"><strong>${esc(r.id)}</strong></div>
-            <label style="font-size:0.82rem;">角色名稱</label>
+            <label style="font-size:var(--detail);">角色名稱</label>
             <input type="text" data-er-i="${idx}" data-er-f="name" value="${esc(r.name)}" ${dis}>
-            <label style="font-size:0.82rem;margin-top:0.35rem;display:block;">特殊能力</label>
+            <label style="font-size:var(--detail);margin-top:0.35rem;display:block;">特殊能力</label>
             <input type="text" data-er-i="${idx}" data-er-f="ability" value="${esc(r.ability)}" ${dis}>
           </div>`).join('')}
       </div>
@@ -1363,10 +1351,10 @@
           <div class="q-block">
             <div class="q-header"><strong>${esc(cr.id)}</strong><span class="badge badge-warn">解除需 ${cr.resolveCost} 資源</span></div>
             <div class="grid-2">
-              <div><label style="font-size:0.82rem;">危機名稱</label><input type="text" data-ec-i="${idx}" data-ec-f="name" value="${esc(cr.name)}" ${dis}></div>
-              <div><label style="font-size:0.82rem;">解除資源數 (1–4)</label><input type="number" min="1" max="4" data-ec-i="${idx}" data-ec-f="resolveCost" value="${cr.resolveCost}" ${dis}></div>
+              <div><label style="font-size:var(--detail);">危機名稱</label><input type="text" data-ec-i="${idx}" data-ec-f="name" value="${esc(cr.name)}" ${dis}></div>
+              <div><label style="font-size:var(--detail);">解除資源數 (1–4)</label><input type="number" min="1" max="4" data-ec-i="${idx}" data-ec-f="resolveCost" value="${cr.resolveCost}" ${dis}></div>
             </div>
-            <label style="font-size:0.82rem;margin-top:0.35rem;display:block;">登場影響與生態衝擊</label>
+            <label style="font-size:var(--detail);margin-top:0.35rem;display:block;">登場影響與生態衝擊</label>
             <input type="text" data-ec-i="${idx}" data-ec-f="immediateEffect" value="${esc(cr.immediateEffect)}" ${dis}>
           </div>`).join('')}
       </div>`;
@@ -1408,18 +1396,18 @@
         <div class="q-block">
           <h3>📝 填寫試玩紀錄與五分量表（對應學習單 05）</h3>
           <div class="grid-2" style="margin-bottom:0.4rem;">
-            <div><label style="font-size:0.84rem;">試玩同學</label><input type="text" id="pt-tester" placeholder="例如：設計師 03 號" ${dis}></div>
-            <div><label style="font-size:0.84rem;">遊玩時間（分鐘）</label><input type="number" id="pt-mins" value="10" ${dis}></div>
+            <div><label style="font-size:var(--detail);">試玩同學</label><input type="text" id="pt-tester" placeholder="例如：設計師 03 號" ${dis}></div>
+            <div><label style="font-size:var(--detail);">遊玩時間（分鐘）</label><input type="number" id="pt-mins" value="10" ${dis}></div>
           </div>
           <div class="grid-4" style="margin-bottom:0.4rem;">
-            <div><label style="font-size:0.8rem;">規則清楚(1-5)</label><input type="number" min="1" max="5" id="pt-s1" value="4" ${dis}></div>
-            <div><label style="font-size:0.8rem;">有趣程度(1-5)</label><input type="number" min="1" max="5" id="pt-s2" value="5" ${dis}></div>
-            <div><label style="font-size:0.8rem;">公平程度(1-5)</label><input type="number" min="1" max="5" id="pt-s3" value="4" ${dis}></div>
-            <div><label style="font-size:0.8rem;">想再玩(1-5)</label><input type="number" min="1" max="5" id="pt-s4" value="5" ${dis}></div>
+            <div><label style="font-size:var(--detail);">規則清楚(1-5)</label><input type="number" min="1" max="5" id="pt-s1" value="4" ${dis}></div>
+            <div><label style="font-size:var(--detail);">有趣程度(1-5)</label><input type="number" min="1" max="5" id="pt-s2" value="5" ${dis}></div>
+            <div><label style="font-size:var(--detail);">公平程度(1-5)</label><input type="number" min="1" max="5" id="pt-s3" value="4" ${dis}></div>
+            <div><label style="font-size:var(--detail);">想再玩(1-5)</label><input type="number" min="1" max="5" id="pt-s4" value="5" ${dis}></div>
           </div>
-          <label style="font-size:0.84rem;">最好玩與最不清楚的地方／同學建議：</label>
+          <label style="font-size:var(--detail);">最好玩與最不清楚的地方／同學建議：</label>
           <textarea id="pt-suggest" placeholder="記下同學試玩時卡住的地方或建議..." ${dis}></textarea>
-          <label style="font-size:0.84rem;">我的反思與 V1→V2 修改內容（必填）：</label>
+          <label style="font-size:var(--detail);">我的反思與 V1→V2 修改內容（必填）：</label>
           <textarea id="pt-reflect" placeholder="我決定修改什麼規則或數值？為什麼？" ${dis}></textarea>
           <div style="display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;">
             <button type="button" class="btn-primary btn-sm" id="btn-add-playtest" ${dis}>💾 儲存試玩紀錄</button>
@@ -1429,15 +1417,15 @@
 
         <div class="q-block">
           <h3>📜 版本演進歷史（目前：${esc(proj.version || 'V1')}）</h3>
-          ${(proj.versions || []).map(v => `<div style="border-left:3px solid var(--teal);padding-left:8px;margin-bottom:6px;font-size:0.88rem;">
+          ${(proj.versions || []).map(v => `<div style="border-left:3px solid var(--teal);padding-left:8px;margin-bottom:6px;font-size:var(--detail);">
             <strong>${esc(v.version)}</strong>（${esc(v.date)}）：${esc(v.summary)}
           </div>`).join('')}
           <h4 style="margin-top:0.8rem;">已紀錄的試玩回饋（${(proj.playtests || []).length} 筆）</h4>
-          ${(proj.playtests || []).map(pt => `<div style="background:var(--hint);padding:6px 8px;border-radius:8px;margin-bottom:5px;font-size:0.84rem;">
+          ${(proj.playtests || []).map(pt => `<div style="background:var(--hint);padding:6px 8px;border-radius:8px;margin-bottom:5px;font-size:var(--detail);">
             <strong>${esc(pt.date)}｜${esc(pt.tester)}（${esc(pt.version)}・${pt.minutes}分）</strong>
             ｜ 清楚${pt.scores?.clarity} 有趣${pt.scores?.fun} 公平${pt.scores?.fairness} 再玩${pt.scores?.replay}<br>
             反思修改：${esc(pt.reflection)}
-          </div>`).join('') || '<p style="font-size:0.86rem;color:var(--muted);">尚未紀錄試玩，快找同學一起試玩吧！</p>'}
+          </div>`).join('') || '<p style="font-size:var(--detail);color:var(--muted);">尚未紀錄試玩，快找同學一起試玩吧！</p>'}
         </div>
       </div>
 
@@ -1473,9 +1461,9 @@
               </div>
               <div class="lightbox-img-frame">
                 <img id="art-lb-img" src="${up.thumbDataUrl || ''}" alt="${esc(meta.name)}">
-                <div id="art-lb-loading" style="font-size:0.8rem;color:var(--muted);margin-top:4px;">⏳ 載入高解析圖片中...</div>
+                <div id="art-lb-loading" style="font-size:var(--detail);color:var(--muted);margin-top:4px;">⏳ 載入高解析圖片中...</div>
               </div>
-              <div style="font-size:0.84rem;color:var(--muted);margin-bottom:0.75rem;">
+              <div style="font-size:var(--detail);color:var(--muted);margin-bottom:0.75rem;">
                 檔案：${esc(up.fileName || aid)} ｜ 原圖尺寸：${esc(dimTxt)} ｜ 更新時間：${esc(Store.formatTime(up.updatedAt))}
               </div>
               <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:space-between;align-items:center;">
@@ -1514,7 +1502,7 @@
                   <img id="art-edit-preview" src="${thumb}" alt="裁切預覽">
                   <div class="crop-grid-overlay"></div>
                 </div>
-                <div id="art-crop-status" style="font-size:0.82rem;color:var(--teal);font-weight:700;margin-bottom:0.45rem;">
+                <div id="art-crop-status" style="font-size:var(--detail);color:var(--teal);font-weight:700;margin-bottom:0.45rem;">
                   👆 可直接在圖片上用手指拖曳位置，或用右側滑桿微調！
                 </div>
                 <div style="display:flex;gap:0.4rem;justify-content:center;flex-wrap:wrap;">
@@ -1598,7 +1586,7 @@
                 <span class="badge ${up ? 'badge-ok' : 'badge-warn'}">${up ? '✔ 已上傳' : '待繪製'}</span>
               </div>
               <div style="font-weight:700;font-size:0.94rem;">${esc(a.name)}</div>
-              <div style="font-size:0.8rem;color:var(--muted);margin-bottom:6px;">${esc(a.prompt)}</div>
+              <div style="font-size:var(--detail);color:var(--muted);margin-bottom:6px;">${esc(a.prompt)}</div>
               <div class="preview-art-box ${hasImg ? 'clickable' : ''}" ${hasImg ? `data-art-preview="${esc(a.id)}" role="button" tabindex="0" title="點擊放大預覽照片"` : ''} style="height:122px;margin-bottom:6px;">
                 ${hasImg ? `<img src="${up.thumbDataUrl}" alt="${esc(a.name)}"><span class="preview-zoom-hint">🔍 點擊預覽</span>` : `<span>尚未上傳手繪原稿<br>（${esc(a.sizeHint)}）</span>`}
               </div>
@@ -1625,22 +1613,22 @@
       <div class="grid-2">
         <div class="q-block">
           <h3>💰 出版預算即時試算（目標 ≤ \$${budget.limit} 元）</h3>
-          <p style="font-size:0.82rem;color:var(--muted);">${esc(budget.disclaimer)}</p>
+          <p style="font-size:var(--detail);color:var(--muted);">${esc(budget.disclaimer)}</p>
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.7rem;">
             ${budget.specs.boardNeeded ? (() => {
               const bc = Rules.getBoardConfig(proj);
-              return `<label style="font-size:0.86rem;">棋盤尺寸：
-                <select id="po-board" style="width:auto;min-height:34px;padding:2px 8px;" ${dis}>
+              return `<label style="font-size:var(--detail);">棋盤尺寸：
+                <select id="po-board" style="width:auto;min-height:44px;padding:2px 8px;" ${dis}>
                   <option value="A4" ${bc.boardSizeMode === 'A4' ? 'selected' : ''}>A4 (21×29.7cm, \$${settings.unitPrices.boardA4})</option>
                   <option value="A3" ${bc.boardSizeMode === 'A3' ? 'selected' : ''}>A3 (29.7×42cm, \$${settings.unitPrices.boardA3})</option>
                   <option value="CUSTOM" ${bc.boardSizeMode === 'CUSTOM' ? 'selected' : ''}>自訂公分 (${bc.widthCm}×${bc.heightCm}cm)</option>
                 </select></label>
-                ${bc.boardSizeMode === 'CUSTOM' ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:0.84rem;">
-                  寬 <input type="number" id="po-cm-w" min="12" max="42" value="${bc.widthCm}" style="width:62px;min-height:32px;text-align:center;" ${dis}> ×
-                  高 <input type="number" id="po-cm-h" min="12" max="42" value="${bc.heightCm}" style="width:62px;min-height:32px;text-align:center;" ${dis}> cm
+                ${bc.boardSizeMode === 'CUSTOM' ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:var(--detail);">
+                  寬 <input type="number" id="po-cm-w" min="12" max="42" value="${bc.widthCm}" style="width:5rem;min-height:44px;padding:0.25rem;text-align:center;" ${dis}> ×
+                  高 <input type="number" id="po-cm-h" min="12" max="42" value="${bc.heightCm}" style="width:5rem;min-height:44px;padding:0.25rem;text-align:center;" ${dis}> cm
                 </span>` : ''}`;
             })() : ''}
-            ${budget.specs.cardCount > 0 ? `<label style="font-size:0.86rem;display:inline-flex;align-items:center;gap:4px;">
+            ${budget.specs.cardCount > 0 ? `<label style="font-size:var(--detail);display:inline-flex;align-items:center;gap:4px;">
               <input type="checkbox" id="po-corner" style="width:18px;min-height:18px;" ${po.cornerRounding ? 'checked' : ''} ${dis}> 卡牌導圓角加工
             </label>` : ''}
           </div>
@@ -1661,15 +1649,15 @@
         <div class="q-block">
           <h3>📦 遊戲盒封面預覽</h3>
           <div style="border:4px solid var(--pine);border-radius:14px;padding:1rem;background:var(--paper);text-align:center;">
-            <div style="font-size:0.8rem;color:var(--teal);font-weight:700;">${esc(DATA.common.course.courseName)}</div>
+            <div style="font-size:var(--detail);color:var(--teal);font-weight:700;">${esc(DATA.common.course.courseName)}</div>
             <h2 style="font-size:1.5rem;margin:0.2rem 0;">${esc(proj.world?.gameName || '我的生態桌遊')}</h2>
-            <p style="font-size:0.88rem;color:var(--muted);">${esc(proj.world?.tagline || proj.world?.ecoTopic || '')}</p>
+            <p style="font-size:var(--detail);color:var(--muted);">${esc(proj.world?.tagline || proj.world?.ecoTopic || '')}</p>
             <div class="preview-art-box ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl ? 'clickable' : ''}" ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl ? `data-art-preview="${esc(proj.templateId + '-COVER-01')}" role="button" tabindex="0"` : ''} style="height:170px;margin:0.6rem 0;">
               ${proj.artAssets?.[`${proj.templateId}-COVER-01`]?.thumbDataUrl
                 ? `<img src="${proj.artAssets[`${proj.templateId}-COVER-01`].thumbDataUrl}"><span class="preview-zoom-hint">🔍 點擊預覽</span>`
                 : '<span>[封面手繪原稿待上傳：COVER-01]</span>'}
             </div>
-            <div style="font-size:0.84rem;font-weight:700;">設計師：${esc(proj.designerName || proj.studentCode)} ｜ ${esc(Rules.getTemplate(proj.templateId).players)} ｜ ${esc(proj.version || 'V1')}</div>
+            <div style="font-size:var(--detail);font-weight:700;">設計師：${esc(proj.designerName || proj.studentCode)} ｜ ${esc(Rules.getTemplate(proj.templateId).players)} ｜ ${esc(proj.version || 'V1')}</div>
           </div>
         </div>
       </div>
@@ -1680,11 +1668,11 @@
           ${cards.length > 0 ? cards.slice(0, 6).map(c => {
             const thumb = proj.artAssets?.[c.assetId]?.thumbDataUrl;
             return `<div class="preview-card-shell" style="border-color:${c.accent};">
-              <div style="background:${c.accent};color:#fff;padding:3px 7px;border-radius:6px;font-size:0.76rem;font-weight:700;">${esc(c.badge)}</div>
+              <div style="background:${c.accent};color:#fff;padding:3px 7px;border-radius:6px;font-size:var(--detail);font-weight:700;">${esc(c.badge)}</div>
               <div style="font-weight:800;font-size:1.05rem;margin-top:4px;">${esc(c.title)}</div>
               <div class="preview-art-box ${thumb ? 'clickable' : ''}" ${thumb ? `data-art-preview="${esc(c.assetId)}" role="button" tabindex="0"` : ''}>${thumb ? `<img src="${thumb}"><span class="preview-zoom-hint">🔍</span>` : `<span>[待手繪 ${esc(c.assetId)}]</span>`}</div>
-              <div style="font-size:0.82rem;font-weight:700;">${esc(c.subtitle)}</div>
-              <div style="font-size:0.78rem;color:var(--teal);">${esc(c.footer)}</div>
+              <div style="font-size:var(--detail);font-weight:700;">${esc(c.subtitle)}</div>
+              <div style="font-size:var(--detail);color:var(--teal);">${esc(c.footer)}</div>
             </div>`;
           }).join('') : (() => {
             const rA = Rules.getTemplateARosters(proj);
@@ -1695,11 +1683,11 @@
                 <div class="piece-token-preview ${campCls} ${thumb ? 'clickable' : ''}" ${thumb ? `data-art-preview="${esc(p.id)}" role="button" tabindex="0" style="cursor:zoom-in;" title="點擊放大預覽原稿"` : ''}>
                   ${renderPieceDirDots(p.dirs)}
                   ${thumb ? `<img src="${thumb}" alt="${esc(p.name)}">` : `<div style="font-size:1.45rem;">${p.isLeader ? '👑' : '🐾'}</div>`}
-                  <strong style="font-size:0.78rem;">${esc(p.name)}</strong>
+                  <strong style="font-size:var(--detail);">${esc(p.name)}</strong>
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
                   ${renderMiniDirGrid(p.dirs)}
-                  <div style="font-size:0.74rem;text-align:left;color:var(--teal);font-weight:700;">方向：<br>${esc(formatDirsArrows(p.dirs))}</div>
+                  <div style="font-size:var(--detail);text-align:left;color:var(--teal);font-weight:700;">方向：<br>${esc(formatDirsArrows(p.dirs))}</div>
                 </div>
               </div>`;
             };
@@ -1744,10 +1732,10 @@
 
         <div class="q-block">
           <h3>🖨️ 精準毫米 300 DPI 送印 PDF 輸出</h3>
-          <div class="alert alert-warn" style="font-size:0.84rem;">${esc(DATA.pricing.printSpecs.colorSpaceWarning)}</div>
+          <div class="alert alert-warn" style="font-size:var(--detail);">${esc(DATA.pricing.printSpecs.colorSpaceWarning)}</div>
           <div class="grid-2" style="margin-bottom:0.6rem;">
             <div>
-              <label style="font-size:0.84rem;"><strong>拼版紙張：</strong></label>
+              <label style="font-size:var(--detail);"><strong>拼版紙張：</strong></label>
               <select id="s8-sheet">
                 <option value="A4" ${state.printSheet === 'A4' ? 'selected' : ''}>A4 (210×297 mm)</option>
                 <option value="A3" ${state.printSheet === 'A3' ? 'selected' : ''}>A3 (297×420 mm)</option>
@@ -1755,11 +1743,11 @@
               </select>
             </div>
             <div>
-              <label style="font-size:0.84rem;"><strong>四周出血 (mm)：</strong></label>
+              <label style="font-size:var(--detail);"><strong>四周出血 (mm)：</strong></label>
               <input type="number" id="s8-bleed" min="0" max="5" value="${state.printBleed}">
             </div>
           </div>
-          <p style="font-size:0.84rem;color:var(--teal);font-weight:700;">📐 拼版試算：每張 ${imp.sheetKey} 可精準排入 ${imp.cols}×${imp.rows}＝${imp.perSheet} 張 63×88mm 卡牌（含裁切線與 ${imp.bleedMm}mm 出血；${imp.uprightNote}）。</p>
+          <p style="font-size:var(--detail);color:var(--teal);font-weight:700;">📐 拼版試算：每張 ${imp.sheetKey} 可精準排入 ${imp.cols}×${imp.rows}＝${imp.perSheet} 張 63×88mm 卡牌（含裁切線與 ${imp.bleedMm}mm 出血；${imp.uprightNote}）。</p>
           <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
             ${specs.cardCount > 0 ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="cards_front">🎴 遊戲卡牌正面 PDF</button>
             <button type="button" class="btn-sm" data-s8-pdf="cards_back">🔁 卡牌背面 PDF（鏡射）</button>` : ''}
@@ -2495,6 +2483,12 @@
   }
 
   document.getElementById('brand-home').onclick = () => go('home');
+  document.getElementById('brand-home').onkeydown = event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      go('home');
+    }
+  };
   if (Cloud) {
     Cloud.absorbUrlParam();
     Cloud.onStatusChange(() => {
