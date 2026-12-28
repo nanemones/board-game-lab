@@ -866,7 +866,7 @@
       const tilesHtml = st.tiles.map((t, i) => {
         const who = st.players.filter(p => p.pos === i).map(p => p.name.includes('1') ? '🔵' : '🟠').join('');
         const hopped = !st.rolling && st.lastLandedPos === i ? 'anim-pawn-hop' : '';
-        return `<div class="map-tile-btn t-${esc(t.type)} ${hopped}" style="border:1.5px solid #9db6a8;cursor:default;">
+        return `<div class="map-tile-btn t-${esc(t.type)} ${hopped}">
           <div style="display:flex;justify-content:space-between;width:100%;"><strong>#${t.index}</strong><span>${who}</span></div>
           <div>${esc(t.label)}</div>
         </div>`;
@@ -892,7 +892,7 @@
     if (st.tpl === 'C') {
       const lb = st.lastBattle;
       const arenaHtml = lb ? `
-        <div class="battle-arena">
+        <div class="battle-arena card-table">
           <div class="battle-card-box anim-clash-left ${lb.roundWin === 0 ? 'is-winner anim-win-pop' : (lb.roundWin === 1 ? 'is-loser anim-hit-shake' : '')}">
             <div style="font-size:var(--detail);font-weight:700;color:var(--teal);">🔵 玩家 A 出戰 ${lb.roundWin === 0 ? '🏆 勝！' : (lb.roundWin === 1 ? '💥 落敗' : '🤝 平手')}</div>
             <div style="font-size:1.1rem;font-weight:800;margin:2px 0;">${esc(lb.c0.name)} ${lb.c0.attr ? `[${esc(lb.c0.attr)}]` : ''}</div>
@@ -922,7 +922,7 @@
         </div>
         ${arenaHtml}
         <p><strong>點選一張手牌翻開出戰：</strong></p>
-        <div class="opt-cards">${handHtml || '<p>手牌已用完。</p>'}</div>
+        <div class="opt-cards card-table">${handHtml || '<p>手牌已用完。</p>'}</div>
         ${logHtml}`;
     }
 
@@ -936,7 +936,7 @@
           收藏家1：${st.players[0].score}分(${st.players[0].sets}組) ｜ 收藏家2：${st.players[1].score}分(${st.players[1].sets}組) ｜ 牌庫剩 ${st.deck.length} 張
         </div>
         <div style="margin-bottom:0.5rem;"><strong>🛒 公開生態市場（${st.pickedThisTurn ? '本回合已拿牌' : '請選 1 張或盲抽'}）：</strong></div>
-        <div class="grid-3" style="margin-bottom:0.7rem;">
+        <div class="grid-3 card-table" style="margin-bottom:0.7rem;">
           ${st.market.map((c, i) => `<button type="button" class="opt-choice ${st.lastMarketRefillUid === c.uid ? 'anim-card-flip' : ''}" data-pt-act="D" data-sub="take_market" data-idx="${i}" ${st.pickedThisTurn || st.winner !== null ? 'disabled' : ''}>
             <span class="badge badge-info">${esc(c.category)}</span>
             <span class="opt-title">${esc(c.name)}</span>

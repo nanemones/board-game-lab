@@ -903,25 +903,25 @@ button.fix-warn, button.fix-warn:hover { color:#7b4b00; background:#fff3c7; }
 #fix-back { position:sticky; top:6rem; margin-bottom:.7rem; z-index:4; background:var(--pine); color:#fff; }
 @media(max-width:650px){ button.fix-link { flex-wrap:wrap; gap:.25rem; } .fix-arrow { margin-left:auto; } #fix-back {top:.4rem;} }
 
-/* Tile transparency affects the paper fill only. Keep labels and game
-   indicators fully opaque, including on touch devices. */
+/* Independent fill and grid opacity. Keep labels and game indicators visible. */
 .tile-tools { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:1rem 1.5rem;background:#f2f8f3;border:1.5px solid #b1d2bf;border-radius:16px;padding:1rem 1.2rem;margin-bottom:1rem; }
-.tile-settings { min-width:0; }
-.tile-title,.tile-range,.tile-footer { display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap; }
+.board-controls,.tile-settings { min-width:0; }
+.tile-settings + .tile-settings { margin-top:.75rem;border-top:1px solid #b1d2bf;padding-top:.75rem; }
+.tile-title,.tile-range { display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap; }
 .tile-title label { margin:0;font-size:1.22rem;font-weight:800;color:var(--pine); }
 .tile-percent { display:inline-flex;align-items:center;gap:.35rem;font-size:1.2rem;font-weight:800;color:var(--pine); }
-#tile-value { width:5rem;min-height:44px;margin:0;padding:.25rem;color:var(--pine);background:white;border:2px solid var(--teal);border-radius:10px;font-size:1.2rem;font-weight:800;text-align:center; }
-#tile-value[aria-invalid="true"] { border-color:#9b231e; }
-#tile-warning { color:#9b231e;margin:.5rem 0; }
-#tile-help { margin:.5rem 0 .15rem; }
-#tileTransparency { display:block;min-height:44px;width:100%;margin:0;padding:0;cursor:pointer;accent-color:var(--teal); }
-.tile-range,.tile-footer,.tile-tools figcaption { font-size:var(--detail);color:#335a50; }
-.tile-footer { margin-top:1rem;justify-content:flex-start;gap:.75rem; }
-#tile-info { flex:1 1 11rem; }
+.tile-percent input[type="number"] { width:5rem;min-height:44px;margin:0;padding:.25rem;color:var(--pine);background:white;border:2px solid var(--teal);border-radius:10px;font-size:1.2rem;font-weight:800;text-align:center; }
+.tile-percent input[type="number"][aria-invalid="true"] { border-color:#9b231e; }
+.percent-warning { color:#9b231e;margin:.5rem 0; }
+#tile-help { margin:0 0 .85rem; }
+.tile-settings input[type="range"] { display:block;min-height:44px;width:100%;margin:0;padding:0;cursor:pointer;accent-color:var(--teal); }
+.tile-range,.tile-tools figcaption { font-size:var(--detail);color:#335a50; }
+#tile-info { display:block; }
 .tile-tools figure { margin:0;text-align:center;min-width:0; }
-#tile-preview { display:block;width:auto;max-width:100%;max-height:14rem;margin:0 auto .4rem;box-shadow:0 2px 8px #143f302b; }
+#tile-preview { display:block;width:auto;max-width:100%;max-height:18rem;margin:0 auto .5rem;box-shadow:0 2px 8px #143f302b; }
 .with-board-art { background-position:center;background-size:100% 100%;background-repeat:no-repeat; }
-.with-board-art .play-cell,.with-board-art .map-tile-btn {
+.with-board-art .play-cell,.with-board-art .map-tile-btn,
+.with-board-art.card-table :is(.opt-choice,.battle-card-box) {
   background-color:color-mix(in srgb,var(--paper-color,#fff) var(--fill,var(--tile-fill)),transparent);
   text-shadow:0 1px 2px white,0 -1px 2px white,1px 0 2px white,-1px 0 2px white;
 }
@@ -938,8 +938,38 @@ button.fix-warn, button.fix-warn:hover { color:#7b4b00; background:#fff3c7; }
 .with-board-art .piece-dir-dot { text-shadow:none; }
 .with-board-art .map-tile-btn:disabled { opacity:1; }
 .with-board-art.mission-board { background-color:white;box-shadow:inset 0 0 0 100vmax color-mix(in srgb,#ebf6ff var(--tile-fill),transparent);text-shadow:0 0 3px #fff,0 0 4px #fff; }
-@media(max-width:700px) {
+.with-board-art.card-table { background-size:cover; }
+.with-board-art .is-winner { --paper-color:var(--ok-bg); }
+.with-board-art .is-loser { --paper-color:var(--danger-bg); }
+.with-board-art .battle-vs { text-shadow:0 0 3px white,0 0 5px white; }
+
+/* Fade just the ordinary border. Keep focus, selection, legal moves and
+   collaboration indicators independent from the artwork controls. */
+.map-editor-grid div.map-tile-btn { border:1.5px solid #9db6a8;cursor:default; }
+.faded-grid .p0 { --edge:#2563eb; }
+.faded-grid .p1 { --edge:#ea580c; }
+.faded-grid .t-start,.faded-grid .t-finish { --edge:#16a34a; }
+.faded-grid .t-event { --edge:#0284c7; }
+.faded-grid :is(.t-reward,.t-forward,.t-resource) { --edge:#059669; }
+.faded-grid :is(.t-crisis,.t-backward) { --edge:#dc2626; }
+.faded-grid :is(.t-rest,.t-shop,.t-portal) { --edge:#ca8a04; }
+.faded-grid .opt-choice { --edge:#b6cbc0; }
+.faded-grid .battle-card-box { --edge:var(--pine); }
+.faded-grid .is-winner { --edge:var(--ok); }
+.faded-grid .is-loser { --edge:var(--danger); }
+.faded-grid.mission-board { --edge:#9ec5b1; }
+.faded-grid.battle-arena { --edge:var(--line); }
+.faded-grid.mission-board,.faded-grid.battle-arena,
+.faded-grid:is(.play-grid,.map-editor-grid,.card-table) > :is(.play-cell,.map-tile-btn,.opt-choice,.battle-card-box) {
+  border-color:color-mix(in srgb,var(--edge,#9db6a8) var(--grid-ink),transparent);
+  background-clip:padding-box;
+}
+@media(max-width:800px) {
   .tile-tools {grid-template-columns:1fr;padding:.8rem;gap:.8rem;}
-  .tile-footer { margin-top:.6rem; }
-  #tile-preview { max-height:11rem; }
+  .tile-title label { font-size:1.05rem; }
+  .tile-percent input[type="number"] { width:4.2rem; }
+  #tile-preview { max-height:13rem; }
+}
+@media(max-width:480px) {
+  .tile-range button { order:1;flex-basis:100%; }
 }

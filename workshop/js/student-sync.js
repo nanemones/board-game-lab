@@ -3,7 +3,8 @@
 (function () {
   const Cloud = window.CloudSync, Store = window.WorkshopStore;
   const fieldNames = {
-    tileTransparency:'板塊透明度', gameName:'桌遊名稱', ecoConnection:'生態連結', playerGoal:'遊戲目標', tagline:'封面標語',
+    tileTransparency:'板塊透明度', gridLineTransparency:'棋盤格線透明度',
+    gameName:'桌遊名稱', ecoConnection:'生態連結', playerGoal:'遊戲目標', tagline:'封面標語',
     themeCustom:'自訂場景', ecoTopicCustom:'自訂議題', theme:'主題場景', ecoTopic:'生態議題',
     place:'故事地點', event:'故事事件', role:'故事角色', action:'故事任務',
     diffFromTemplate:'與模板的差別', rulesChanged:'修改的規則', whyChanged:'修改原因', ecoConcept:'生態概念',
@@ -35,6 +36,7 @@
   function keyFor(el) {
     const d = el.dataset;
     if (el.id==='tile-value') return 'tileTransparency';
+    if (el.id==='grid-value') return 'gridLineTransparency';
     if (d.wField || d.story || d.feat || d.wPill) return d.wField || d.story || d.feat || d.wPill;
     if (d.qid) return 'rule:' + d.qid;
     if (d.terrR != null) return 'cell:' + d.terrR + ':' + d.terrC;
@@ -108,7 +110,7 @@
       tag.className = 'peer-tag' + (same ? ' peer-overlap' : '');
       tag.textContent = here.get(key).join('、') + (same ? ' 也在這一格，請先協調' : ' 正在編輯');
       // Do not insert siblings into a board grid or into select controls.
-      if (key==='tileTransparency') target.closest('.tile-settings').prepend(tag);
+      if (target.closest('.tile-settings')) target.closest('.tile-settings').prepend(tag);
       else if (target.matches('input,select,textarea')) target.insertAdjacentElement('beforebegin',tag);
       else if (target.matches('.q-block,[data-art-slot]')) target.prepend(tag);
       else {
@@ -167,7 +169,7 @@
         const v=local ? mine : theirs;
         const row=document.createElement('div');
         const text=document.createElement('span');
-        const pretty = path[1]==='tileTransparency' ? (v==null?'預設':v+'%') : path[0]==='answers' && path.length===2 ?
+        const pretty = ['tileTransparency','gridLineTransparency'].includes(path[1]) ? (v==null?'預設':v+'%') : path[0]==='answers' && path.length===2 ?
           window.RulesEngine.getOption(window.RulesEngine.getTemplate(project.templateId),path[1],v)?.label : null;
         text.textContent=pretty || (typeof v==='object' && v!==null ?
           (v.fileName || (Array.isArray(v) ? v.map(x=>x?.name||x?.label||x?.version||(typeof x==='string'?x:'配件')).join('、') : '一組設定')) :

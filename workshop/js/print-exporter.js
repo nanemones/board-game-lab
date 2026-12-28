@@ -434,21 +434,30 @@
     return project.templateId==='A' ? (special ? 15 : 22) : project.templateId==='B' ? 14 : 12;
   }
 
+  function gridLineTransparency(project) {
+    const value=project.printOptions?.gridLineTransparency;
+    return Number.isFinite(value) ? Math.min(100,Math.max(0,Math.round(value))) : 0;
+  }
+
+  // Optional mats reuse the cover without adding a required board or art slot.
+  const usesCardMat = p => p.templateId==='C' || p.templateId==='D';
+  const boardAssetId = p => p.templateId+(usesCardMat(p)?'-COVER-01':'-BOARD-01');
+
   // Fetch just this board via the authorized local / Drive path. The previous
   // bulk cache path missed original art uploaded on another student's device.
   async function boardImage(project) {
-    const id=project.templateId+'-BOARD-01';
+    const id=boardAssetId(project);
     const rec=await window.WorkshopStore.getArtBlob(project.id,id);
     const src=rec?.editedDataUrl || rec?.originalDataUrl;
     if (!src) return null;
     return window.ArtManager.loadImage(src);
   }
 
-  // Both preview and PDF use the same dimensions and layer order. Never
-  // change the opacity of grid lines, game text or the original image file.
+  // Preview and PDF share the same layers. Only the grid uses lineAlpha.
   function drawBoard(canvas,project,dpi,bgImg,preview=false) {
     const bc = window.RulesEngine.getBoardConfig(project);
-    const sheet = { widthMm: bc.widthMm || 210, heightMm: bc.heightMm || 297 };
+    const mat=usesCardMat(project);
+    const sheet = mat ? {widthMm:297,heightMm:210} : { widthMm: bc.widthMm || 210, heightMm: bc.heightMm || 297 };
     const d = dpi || 200; // 200-300 DPI safe memory on iPad for A3 / custom large boards
     const pxW = mmToPx(sheet.widthMm, d);
     const pxH = mmToPx(sheet.heightMm, d);
@@ -460,10 +469,35 @@
     const custom=Number.isFinite(project.printOptions?.tileTransparency);
     const alpha=1-tileTransparency(project)/100;
     const terrainAlpha=1-tileTransparency(project,true)/100;
+    const lineAlpha=1-gridLineTransparency(project)/100;
+    // Stroke shared edges only once so inner lines stay as light as outer ones.
+    const grid=(x,y,w,h,cols,rows,color,weight)=>{
+      if (!lineAlpha) return;
+      ctx.save();
+      ctx.globalAlpha=lineAlpha;
+      ctx.strokeStyle=color;
+      ctx.lineWidth=weight;
+      ctx.beginPath();
+      ctx.rect(x,y,w,h);
+      for (let i=1;i<cols;i++) {
+        const cx=x+w*i/cols;
+        ctx.moveTo(cx,y); ctx.lineTo(cx,y+h);
+      }
+      for (let i=1;i<rows;i++) {
+        const cy=y+h*i/rows;
+        ctx.moveTo(x,cy); ctx.lineTo(x+w,cy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
     if (bgImg) {
       ctx.save();
       ctx.globalAlpha = custom ? 1 : 0.82;
-      ctx.drawImage(bgImg, 0, 0, pxW, pxH);
+      if (mat) {
+        const scale=Math.max(pxW/bgImg.width,pxH/bgImg.height);
+        const w=bgImg.width*scale, h=bgImg.height*scale;
+        ctx.drawImage(bgImg,(pxW-w)/2,(pxH-h)/2,w,h);
+      } else ctx.drawImage(bgImg, 0, 0, pxW, pxH);
       ctx.restore();
     } else if (preview) {
       // Neutral transparency checker. Never included in an exported page.
@@ -480,7 +514,8 @@
     ctx.fillRect(pad, pad, pxW - pad * 2, hdrH);
     ctx.fillStyle = '#ffdf88';
     ctx.font = `800 ${mmToPx(Math.min(8, Math.max(5, sheet.widthMm * 0.032)), d)}px ${printFont}`;
-    ctx.fillText(`${project.world?.gameName || '我的生態桌遊棋盤'}（${project.templateId === 'A' ? bc.gridLabel : `${bc.mapTilesCount}格`}・${bc.widthCm}×${bc.heightCm}cm）`, pad + mmToPx(5, d), pad + hdrH * 0.68);
+    const layout={A:bc.gridLabel,B:bc.mapTilesCount+'格',C:'對戰放牌墊',D:'市場放牌墊',E:'任務紀錄板'}[project.templateId];
+    ctx.fillText(`${project.world?.gameName || '我的生態桌遊'}（${layout}・${sheet.widthMm/10}×${sheet.heightMm/10}cm）`, pad + mmToPx(5, d), pad + hdrH * 0.68,pxW-2*pad-mmToPx(10,d));
 
     const label=(text,x,y)=>{
       if (custom && alpha<.65) {
@@ -508,9 +543,6 @@
         for (let c = 0; c < cols; c++) {
           ctx.fillStyle = tMap[`${r},${c}`] ? `rgba(219,234,254,${terrainAlpha})` : `rgba(255,255,255,${alpha})`;
           ctx.fillRect(gx + c * cellS, gy + r * cellS, cellS, cellS);
-          ctx.strokeStyle = '#153e34';
-          ctx.lineWidth = Math.max(3, mmToPx(0.8, d));
-          ctx.strokeRect(gx + c * cellS, gy + r * cellS, cellS, cellS);
           if (tMap[`${r},${c}`]) {
             ctx.fillStyle = '#1d4e89';
             ctx.font = `700 ${Math.min(mmToPx(6, d), Math.round(cellS * 0.22))}px ${printFont}`;
@@ -518,6 +550,7 @@
           }
         }
       }
+      grid(gx,gy,cellS*cols,cellS*rows,cols,rows,'#153e34',Math.max(1,mmToPx(.8,d)));
     } else if (project.templateId === 'B') {
       const tiles = (project.components.mapTiles || []).slice(0, bc.mapTilesCount);
       const cols = tiles.length <= 16 ? 4 : (tiles.length <= 30 ? 6 : 8);
@@ -529,28 +562,40 @@
         const tx = pad + c * cw, ty = areaY + r * ch;
         ctx.fillStyle = `rgba(255,255,255,${alpha})`;
         ctx.fillRect(tx + 4, ty + 4, cw - 8, ch - 8);
-        ctx.strokeStyle = '#1b6654';
-        ctx.lineWidth = Math.max(2, mmToPx(0.5, d));
-        ctx.strokeRect(tx + 4, ty + 4, cw - 8, ch - 8);
+        grid(tx+4,ty+4,cw-8,ch-8,1,1,'#1b6654',Math.max(1,mmToPx(.5,d)));
         ctx.fillStyle = '#142f2a';
         ctx.font = `800 ${mmToPx(4.2, d)}px ${printFont}`;
         label(`${t.index}. ${t.label}`, tx + 12, ty + mmToPx(8, d));
         ctx.font = `500 ${mmToPx(3.2, d)}px ${printFont}`;
         textLines(ctx,t.desc,cw-24,3).forEach((line,n)=>label(line,tx+12,ty+mmToPx(14,d)+n*mmToPx(4.5,d)));
       });
+    } else if (mat) {
+      const slots=project.templateId==='C' ? ['玩家 A 出戰','玩家 B 出戰'] : ['市場 1','市場 2','市場 3'];
+      const w=mmToPx(69,d), h=mmToPx(94,d);
+      const gap=(areaW-w*slots.length)/(slots.length+1);
+      const y=areaY+(areaH-h)/2;
+      ctx.textAlign='center';
+      ctx.font=`800 ${mmToPx(6,d)}px ${printFont}`;
+      slots.forEach((name,i)=>{
+        const x=pad+gap+(w+gap)*i;
+        ctx.fillStyle=`rgba(255,255,255,${alpha})`;
+        ctx.fillRect(x,y,w,h);
+        grid(x,y,w,h,1,1,'#153e34',mmToPx(.8,d));
+        ctx.fillStyle='#153e34';
+        label(name,x+w/2,y+h/2);
+      });
     } else {
       // Template E eco mission board
       ctx.fillStyle = `rgba(255,255,255,${alpha})`;
       ctx.fillRect(pad, areaY, areaW, areaH);
-      ctx.strokeStyle = '#1d4e89';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(pad, areaY, areaW, areaH);
+      const weight=Math.max(1,mmToPx(.5,d));
+      grid(pad,areaY,areaW,areaH,1,1,'#1d4e89',weight);
       ctx.fillStyle = '#142f2a';
       ctx.font = `800 ${mmToPx(6, d)}px ${printFont}`;
       label('🌿 生態健康值軌道 (0 失敗 ← 5 起始 → 8 滿分)', pad + mmToPx(8, d), areaY + mmToPx(16, d));
       const bw = (areaW - mmToPx(16, d)) / 9;
+      grid(pad+mmToPx(8,d),areaY+mmToPx(22,d),bw*9,mmToPx(24,d),9,1,'#1d4e89',weight);
       for (let i = 0; i <= 8; i++) {
-        ctx.strokeRect(pad + mmToPx(8, d) + i * bw, areaY + mmToPx(22, d), bw, mmToPx(24, d));
         label(String(i), pad + mmToPx(14, d) + i * bw, areaY + mmToPx(37, d));
       }
       label('⏱️ 6 回合救援軌道與危機擺放區', pad + mmToPx(8, d), areaY + mmToPx(66, d));
@@ -772,6 +817,9 @@
       const chosen = type === 'cards_front' ? frontPages : backPages;
       if (!chosen.length) { alert('所選作品不包含卡牌（例如純棋類模板 A），無須輸出卡牌 PDF。'); return false; }
       pages.push(...chosen);
+    } else if (type === 'playmat') {
+      if (list.length!==1 || !usesCardMat(list[0])) return false;
+      pages.push(await renderBoardPage(list[0],opts?.dpi || 200));
     } else if (type === 'board') {
       for (const p of list) {
         if (window.RulesEngine.getComponentSpecs(p).boardNeeded) {
@@ -805,7 +853,7 @@
   }
 
   window.PrintExporter = {
-    tileTransparency, boardImage, drawBoard,
+    tileTransparency, gridLineTransparency, usesCardMat, boardAssetId, boardImage, drawBoard,
     computeImposition,
     buildCardListForProject,
     exportPdf,

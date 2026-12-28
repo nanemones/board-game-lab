@@ -835,7 +835,7 @@
     const html=state.step===2 ? renderStep2(proj,false) :
       state.step===3 ? renderStep3(proj,Store.loadTeacherSettings(),false) :
       state.step===4 ? renderStep4(proj,false) : null;
-    document.getElementById('tileTransparency')?.refreshBoard?.();
+    document.getElementById('tile-preview')?.refreshBoard?.();
     repaintAfterInput=true;
     if (!html) return;
     const template=document.createElement('template');
@@ -851,64 +851,83 @@
   });
   Cloud?.onDraft(applyDraft);
 
-  // One setting per project for all board views and the exported board.
+  const boardControls=[
+    {key:'tileTransparency',id:'tile',label:'板塊透明度',end:'露出底圖'},
+    {key:'gridLineTransparency',id:'grid',label:'棋盤格線透明度',end:'隱藏格線'}
+  ];
   function tileControls(proj,readOnly) {
-    if (![4,7,8].includes(state.step) || !Rules.getComponentSpecs(proj).boardNeeded) return '';
-    const t=Exporter.tileTransparency(proj);
+    if (![4,7,8].includes(state.step)) return '';
+    const mat=Exporter.usesCardMat(proj);
+    const caption=mat ? (proj.templateId==='C'?'對戰放牌墊':'市場放牌墊') : '棋盤';
+    const disabled=readOnly?'disabled':'';
     return `<section class="tile-tools" aria-label="棋盤外觀">
-      <div class="tile-settings">
-        <div class="tile-title"><label for="tileTransparency">板塊透明度</label>
-          <span class="tile-percent"><input type="number" id="tile-value" inputmode="numeric"
-            min="0" max="100" step="1" value="${t}" aria-label="自訂板塊透明度，百分比"
-            aria-describedby="tile-help tile-warning" ${readOnly?'disabled':''}>%</span></div>
-        <p id="tile-help">輸入 0 到 100 的整數，或拖動滑桿。數字越大，底圖越清楚，格線和文字會保留。</p>
-        <p id="tile-warning" role="status" hidden>請填 0 到 100 的整數，例如 37。這次輸入還沒套用。</p>
-        <input type="range" min="0" max="100" step="1" value="${t}" id="tileTransparency"
-          aria-describedby="tile-help" aria-valuetext="${t}%" ${readOnly?'disabled':''}>
-        <div class="tile-range"><span>0%　不透明</span><span>完全透明　100%</span></div>
-        <div class="tile-footer">
-          ${readOnly?'':'<button type="button" id="tile-reset" class="btn-sm">還原預設</button>'}
-          <span id="tile-info">正在載入底圖…</span>
-        </div>
+      <div class="board-controls">
+        <p id="tile-help">輸入 0 到 100 的整數，或拖動滑桿。數字越大，底色或格線越淡，文字一樣清楚。</p>
+        ${boardControls.map(({key,id,label,end})=>{
+          const t=Exporter[key](proj);
+          return `<div class="tile-settings">
+            <div class="tile-title"><label for="${key}">${label}</label>
+              <span class="tile-percent"><input type="number" id="${id}-value" inputmode="numeric"
+                min="0" max="100" step="1" value="${t}" aria-label="自訂${label}，百分比"
+                aria-describedby="tile-help ${id}-warning" ${disabled}>%</span></div>
+            <p id="${id}-warning" class="percent-warning" role="status" hidden>請填 0 到 100 的整數，例如 37。這次輸入還沒套用。</p>
+            <input type="range" min="0" max="100" step="1" value="${t}" id="${key}"
+              aria-describedby="tile-help" aria-valuetext="${t}%" ${disabled}>
+            <div class="tile-range"><span>0% 不透明</span>
+              ${readOnly?'':`<button type="button" id="${id}-reset" class="btn-sm" aria-label="還原${label}預設值">還原預設</button>`}
+              <span>${end} 100%</span></div>
+          </div>`;
+        }).join('')}
       </div>
-      <figure><canvas id="tile-preview" aria-label="棋盤與底圖預覽"></canvas>
-        <figcaption>棋盤預覽</figcaption></figure>
+      <figure><canvas id="tile-preview" aria-label="${caption}與底圖預覽"></canvas>
+        <figcaption><strong>${caption}預覽</strong><span id="tile-info">正在載入底圖…</span>
+          ${mat?'第 8 關可另存 A4 放牌墊，裁切線不變。':''}</figcaption>
+      </figure>
     </section>`;
   }
 
   function decorateBoard(proj) {
-    const grid=document.querySelector('#wizard-step-body .play-grid, #wizard-step-body .map-editor-grid, #playtest-stage .mission-board');
-    if (!grid) return;
-    const src=proj.artAssets?.[proj.templateId+'-BOARD-01']?.thumbDataUrl;
+    const grids=document.querySelectorAll('#wizard-step-body :is(.play-grid,.map-editor-grid,.mission-board,.card-table)');
+    const src=proj.artAssets?.[Exporter.boardAssetId(proj)]?.thumbDataUrl;
     const valid=typeof src==='string' && /^data:image\/(png|webp|jpe?g);base64,[a-z0-9+/=]+$/i.test(src);
-    grid.classList.toggle('with-board-art',valid);
-    grid.style.backgroundImage=valid ? 'url("'+src+'")' : '';
-    grid.style.setProperty('--tile-fill',(100-Exporter.tileTransparency(proj))+'%');
-    grid.style.setProperty('--special-fill',(100-Exporter.tileTransparency(proj,true))+'%');
+    const lines=Exporter.gridLineTransparency(proj);
+    for (const grid of grids) {
+      grid.classList.toggle('with-board-art',valid);
+      grid.classList.toggle('faded-grid',lines>0);
+      grid.style.backgroundImage=valid ? 'url("'+src+'")' : '';
+      grid.style.setProperty('--grid-ink',(100-lines)+'%');
+      grid.style.setProperty('--tile-fill',(100-Exporter.tileTransparency(proj))+'%');
+      grid.style.setProperty('--special-fill',(100-Exporter.tileTransparency(proj,true))+'%');
+    }
   }
 
   function bindTiles(root,proj,readOnly) {
-    const input=root.querySelector('#tileTransparency');
-    if ([4,5].includes(state.step)) decorateBoard(proj);
-    if (!input) return;
-    const canvas=root.querySelector('#tile-preview'), value=root.querySelector('#tile-value');
-    const reset=root.querySelector('#tile-reset'), info=root.querySelector('#tile-info');
-    const warning=root.querySelector('#tile-warning');
-    const asset=proj.templateId+'-BOARD-01';
+    if (state.step===5) decorateBoard(proj);
+    const canvas=root.querySelector('#tile-preview');
+    if (!canvas) return;
+    const controls=boardControls.map(({key,id})=>({
+      key,input:root.querySelector('#'+key),value:root.querySelector('#'+id+'-value'),
+      reset:root.querySelector('#'+id+'-reset'),warning:root.querySelector('#'+id+'-warning')
+    }));
+    const info=root.querySelector('#tile-info');
+    const asset=Exporter.boardAssetId(proj);
+    const mat=Exporter.usesCardMat(proj);
     let img=null, frame=0, stamp;
     const draw=()=>{
       frame=0;
       if (!canvas.isConnected) return;
       const bc=Rules.getBoardConfig(proj);
-      const dpi=25.4*960/Math.max(bc.widthMm,bc.heightMm,120);
+      const dpi=25.4*960/(mat ? 297 : Math.max(bc.widthMm,bc.heightMm,120));
       Exporter.drawBoard(canvas,proj,dpi,img,true);
     };
     const refresh=()=>{
-      const t=Exporter.tileTransparency(proj);
-      input.value=t;
-      if (warning.hidden && value.valueAsNumber!==t) value.value=t;
-      input.setAttribute('aria-valuetext',t+'%');
-      if (reset) reset.disabled=!Number.isFinite(proj.printOptions?.tileTransparency);
+      for (const {key,input,value,warning,reset} of controls) {
+        const t=Exporter[key](proj);
+        input.value=t;
+        if (warning.hidden && value.valueAsNumber!==t) value.value=t;
+        input.setAttribute('aria-valuetext',t+'%');
+        if (reset) reset.disabled=!Number.isFinite(proj.printOptions?.[key]);
+      }
       decorateBoard(proj);
       if (!frame) frame=requestAnimationFrame(draw);
     };
@@ -920,18 +939,20 @@
       try { image=await Exporter.boardImage(proj); } catch (_) {}
       if (!canvas.isConnected || stamp!==key) return;
       img=image;
-      info.textContent=img ? '這個設定會套用到棋盤 PDF。' : proj.artAssets?.[asset] ?
-        '底圖未載入。請確認連線與第 6 關原圖，格紋不會印出。' : '可在第 6 關上傳底圖。預覽格紋不會印出。';
+      info.textContent=img ? (mat?'使用封面作為背景。':'設定會套用到棋盤 PDF。') : proj.artAssets?.[asset] ?
+        '底圖未載入。請確認連線與第 6 關原圖，格紋不會印出。' :
+        `可在第 6 關上傳${mat?'封面當背景':'底圖'}。預覽格紋不會印出。`;
       refresh();
     }
-    input.refreshBoard=()=>{
+    canvas.refreshBoard=()=>{
       if (stamp!==(proj.artAssets?.[asset]?.updatedAt || '')) load();
       refresh();
     };
-    if (!readOnly) {
+    if (!readOnly) for (const {key,input,value,warning,reset} of controls) {
       const setPercent=t=>{
         proj.printOptions ||= {};
-        proj.printOptions.tileTransparency=t;
+        if (t==null) delete proj.printOptions[key];
+        else proj.printOptions[key]=t;
         refresh();
         autoSave(proj);
       };
@@ -945,7 +966,7 @@
       value.onblur=()=>{
         warning.hidden=true;
         value.removeAttribute('aria-invalid');
-        value.value=Exporter.tileTransparency(proj);
+        value.value=Exporter[key](proj);
       };
       value.onkeydown=e=>{
         if (e.key==='Enter') {
@@ -954,11 +975,7 @@
           else value.select();
         }
       };
-      reset.onclick=()=>{
-        if (proj.printOptions) delete proj.printOptions.tileTransparency;
-        refresh();
-        autoSave(proj);
-      };
+      reset.onclick=()=>setPercent(null);
     }
     refresh();
     load();
@@ -2073,6 +2090,7 @@
             ${specs.cardCount > 0 ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="cards_front">🎴 遊戲卡牌正面 PDF</button>
             <button type="button" class="btn-sm" data-s8-pdf="cards_back">🔁 卡牌背面 PDF（鏡射）</button>` : ''}
             ${specs.boardNeeded ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="board">🗺️ 棋盤／地圖 PDF</button>` : ''}
+            ${Exporter.usesCardMat(proj) ? '<button type="button" class="btn-sm" data-s8-pdf="playmat">A4 放牌墊 PDF（選用）</button>' : ''}
             ${proj.templateId === 'A' ? `<button type="button" class="btn-primary btn-sm" data-s8-pdf="tokens">♟️ 棋片 PDF</button>` : ''}
             <button type="button" class="btn-sm" data-s8-pdf="rulebook">📖 遊戲規則書 PDF</button>
             <button type="button" class="btn-sm" data-s8-pdf="cover">📦 遊戲盒封面 PDF</button>
