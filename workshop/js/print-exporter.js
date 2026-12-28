@@ -559,7 +559,7 @@
     const tpl = window.RulesEngine.getTemplate(project.templateId);
     ctx.fillStyle = '#153e34';
     ctx.font = `700 ${mmToPx(5.5, d)}px ${printFont}`;
-    ctx.fillText(`設計師：${project.designerName || project.studentCode} ｜ ${tpl.players} ｜ ${tpl.duration} ｜ ${project.version || 'V1'}`, pxW / 2, mmToPx(242, d));
+    ctx.fillText(`設計師：${window.WorkshopStore?.designers?.(project) || project.designerName || project.studentCode} ｜ ${tpl.players} ｜ ${tpl.duration} ｜ ${project.version || 'V1'}`, pxW / 2, mmToPx(242, d), pxW * 0.9);
     ctx.fillStyle = '#4a665d';
     ctx.font = `600 ${mmToPx(4.5, d)}px ${printFont}`;
     ctx.fillText(`${DATA.common.course.courseName}・${DATA.common.course.projectTitle}`, pxW / 2, mmToPx(260, d));

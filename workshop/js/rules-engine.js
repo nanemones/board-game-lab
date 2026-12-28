@@ -623,7 +623,7 @@
         { num: 15, title: '平手處理方式', content: tpl.id === 'E' ? '合作型桌遊無平手，全隊共同獲勝或共同失敗。' : (tpl.id === 'A' ? '若重複局面達 3 次或滿 40 回合且捕捉數相同，則判定和局。' : '若結束結算分數或勝場相同，比較剩餘資源或完成組合數，仍相同則並列冠軍！') },
         { num: 16, title: '牌庫或資源耗盡時的處理方式', content: tpl.id === 'A' ? '本遊戲為無牌庫純棋類，不適用。' : (tpl.id === 'D' ? '牌庫抽完後不再重洗，讓每位玩家完成相同回合數後即進入結算。' : '若事件／行動牌庫抽完，將棄牌堆洗勻重新組成牌庫；若資源指示物耗盡，可用紙筆暫記數量。') },
         { num: 17, title: '特殊狀況處理', content: `・無合法行動：${tpl.baseGame.specialEndRules.noLegalMove}\n・防止循環：${tpl.baseGame.specialEndRules.repetition}` },
-        { num: 18, title: '設計者名稱', content: `${project.designerName || project.studentCode}（${DATA.common.course.courseName}）` },
+        { num: 18, title: '設計者名稱', content: `${window.WorkshopStore?.designers?.(project) || project.designerName || project.studentCode}（${DATA.common.course.courseName}）` },
         { num: 19, title: '遊戲版本編號', content: `${project.version || 'V1'}（最後更新：${(project.updatedAt || '').slice(0, 10)}）` }
       ]
     };

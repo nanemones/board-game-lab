@@ -849,3 +849,18 @@ button.entry-card {
 @media (max-width: 375px) {
   .hero::before { display: none; }
 }
+
+/* Teacher collaboration */
+.team-select { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,3fr); gap:1rem; }
+.team-select select { width:100%; min-width:0; margin-top:.35rem; }
+.team-select label { min-width:0; }
+.team-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:.6rem; }
+.team-grid label { display:flex; align-items:center; gap:.6rem; cursor:pointer; border:1.5px solid var(--line); border-radius:12px; padding:.7rem; margin:0; }
+.team-grid label:has(:checked) { color:var(--teal); border-color:var(--teal); background:#edf7f0; }
+.team-grid input[type=checkbox] { width:1.25rem; height:1.25rem; accent-color:var(--teal); flex:none; margin:0; }
+.team-actions,.team-row { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; }
+.team-row { justify-content:space-between; border-top:1px solid var(--line); padding:.75rem 0; }
+#team-panel { overflow-wrap:anywhere; }
+#team-panel .alert { margin:.75rem 0; }
+#team-panel h3 { margin:1.1rem 0 .5rem; }
+@media (max-width:760px) { .team-select { grid-template-columns:minmax(0,1fr); } }

@@ -77,9 +77,14 @@
 
   async function getArtBlob(projectId, assetId) {
     const key = `${projectId}::${assetId}`;
+    const project = getProjectById(projectId);
+    const actor = getSession();
+    if (actor?.role === 'student' && project && !project.isDemo && !canEdit(project, actor)) return null;
+    const stamp = project?.team && window.CloudSync?.isConfigured() && project.artAssets?.[assetId]?.updatedAt;
+    const fresh = rec => !stamp || rec.assetStamp === stamp;
     if (memoryArtCache.has(key)) {
       const cached = memoryArtCache.get(key);
-      if (cached && (cached.originalDataUrl || cached.editedDataUrl)) return cached;
+      if (cached && fresh(cached) && (cached.originalDataUrl || cached.editedDataUrl)) return cached;
     }
     const db = await openArtDb();
     let local = null;
@@ -95,7 +100,7 @@
         }
       });
     }
-    if (local && (local.originalDataUrl || local.editedDataUrl)) {
+    if (local && fresh(local) && (local.originalDataUrl || local.editedDataUrl)) {
       memoryArtCache.set(key, local);
       return local;
     }
@@ -111,7 +116,7 @@
         }
       }
     }
-    return local;
+    return local && fresh(local) ? local : null;
   }
 
   async function deleteArtBlob(projectId, assetId) {
@@ -307,16 +312,54 @@
     return loadAllProjects().find(p => p.id === id) || null;
   }
 
+  const norm = value => String(value || '').trim().toUpperCase();
+  const shared = p => !!p?.team?.members?.length;
+  function designers(p) {
+    return [p.designerName || p.studentCode, ...(p.team?.members || []).map(m => m.displayName || m.code)].join('、');
+  }
+  function canEdit(p, session) {
+    if (!session || !p || p.isDemo) return false;
+    if (session.role === 'teacher') return true;
+    if (session.role !== 'student' || !session.studentCode || p.className !== session.className) return false;
+    if (p.team && window.CloudSync?.isConfigured() && !session.teamIds?.includes(p.id)) return false;
+    const code = norm(session.studentCode);
+    return norm(p.studentCode) === code || !!p.team?.members?.some(m => norm(m.code) === code);
+  }
+
+  // Only advance an open form through acknowledgements received in this tab.
+  const accepted = new Map();
+  function advanceRevision(p, result) {
+    if (!result.rev || !p.team) return;
+    const list = loadAllProjects();
+    const local = list.find(x => x.id === p.id);
+    if (local?.team?.rev !== p.team.rev) return;
+    accepted.set(p.team.rev, result.rev);
+    local.team.rev = result.rev;
+    if (result.updatedAt && local.updatedAt === p.updatedAt) local.updatedAt = result.updatedAt;
+    saveAllProjects(list);
+    p.team.rev = result.rev;
+  }
   function upsertProject(project, actorSession) {
     const list = loadAllProjects();
-    // Enforce access isolation: student cannot overwrite another student's project or demo
-    if (actorSession && actorSession.role === 'student') {
-      if (project.isDemo || project.studentCode !== actorSession.studentCode) {
-        throw new Error('權限不足：學生不能修改其他同學或系統示範的作品。');
+    const idx = list.findIndex(p => p.id === project.id);
+    const prev = list[idx];
+    if (actorSession?.role === 'student') {
+      if (!canEdit(prev || project, actorSession) || (!prev && project.team)) {
+        throw new Error('你沒有這份作品的編輯權限，請重新登入。');
+      }
+      if (prev) {
+        project.studentCode = prev.studentCode;
+        project.className = prev.className;
+        project.designerName = prev.designerName;
       }
     }
+    if (prev?.team || project.team) {
+      let rev = project.team?.rev;
+      while (accepted.has(rev) && accepted.get(rev) !== rev) rev = accepted.get(rev);
+      if (!prev?.team || rev !== prev.team.rev) throw new Error('另一個分頁已更新，請先載入最新版。');
+      project.team = prev.team;
+    }
     project.updatedAt = nowIso();
-    const idx = list.findIndex(p => p.id === project.id);
     if (idx >= 0) list[idx] = project;
     else list.push(project);
     saveAllProjects(list);
@@ -328,8 +371,8 @@
     const target = list.find(p => p.id === projectId);
     if (!target) return false;
     if (target.isDemo) throw new Error('系統示範作品不可刪除。');
-    if (actorSession && actorSession.role === 'student' && target.studentCode !== actorSession.studentCode) {
-      throw new Error('權限不足：只能刪除自己的草稿作品。');
+    if (actorSession && actorSession.role === 'student' && (!canEdit(target, actorSession) || shared(target))) {
+      throw new Error('只能刪除自己的個人草稿，共同作品請先找老師。');
     }
     saveAllProjects(list.filter(p => p.id !== projectId));
     return true;
@@ -339,8 +382,7 @@
     const all = loadAllProjects();
     if (!session) return [];
     if (session.role === 'teacher') return all;
-    // Students only see their own projects (NOT other students' private works!)
-    return all.filter(p => !p.isDemo && p.studentCode === session.studentCode);
+    return all.filter(p => canEdit(p, session));
   }
 
   function listDemoProjects() {
@@ -429,7 +471,7 @@
       }
     });
     projects.forEach(p => {
-      if (p.isDemo) return;
+      if (p.isDemo || p.team) return;
       const hit = byOldKey.get(`${p.className || ''}::${String(p.studentCode || '').toUpperCase()}`)
         || byOldKey.get(`::${String(p.studentCode || '').toUpperCase()}`);
       if (hit) {
@@ -531,6 +573,10 @@
     const copy = deepClone(proj);
     copy.isDemo = false;
     if (session && session.role === 'student') {
+      delete copy.team;
+      copy.status = 'draft';
+      copy.teacherReview = { status: 'draft', history: [] };
+      copy.className = session.className;
       copy.studentCode = session.studentCode;
       copy.designerName = session.displayName;
       copy.id = `proj-${session.studentCode}-${Date.now()}`;
@@ -556,6 +602,7 @@
     loadAllProjects,
     saveAllProjects,
     getProjectById,
+    shared, designers, canEdit, advanceRevision,
     upsertProject,
     deleteProject,
     listProjectsForSession,

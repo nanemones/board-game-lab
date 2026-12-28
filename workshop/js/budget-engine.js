@@ -138,7 +138,7 @@
       stats.rows.push({
         className: p.className || (p.isDemo ? '示範作品' : '未分班'),
         studentCode: p.studentCode,
-        designerName: p.designerName || p.studentCode,
+        designerName: window.WorkshopStore?.designers?.(p) || p.designerName || p.studentCode,
         gameName: p.world?.gameName || '未命名',
         templateId: p.templateId,
         version: p.version || 'V1',

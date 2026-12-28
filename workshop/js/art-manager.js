@@ -73,7 +73,7 @@
         <div class="hdr">
           <div style="display:flex;justify-content:space-between;font-size:8.5pt;color:#1b6654;font-weight:700;">
             <span>115冬生態好好玩｜桌遊出版計劃・個人化專屬美術繪製學習單</span>
-            <span>設計師：${esc(project.designerName || project.studentCode)}｜第 ${Math.floor(i / perPage) + 1} 頁</span>
+            <span>設計師：${esc(window.WorkshopStore.designers(project))}｜第 ${Math.floor(i / perPage) + 1} 頁</span>
           </div>
           <div style="font-size:13pt;font-weight:800;margin-top:2px;">🎨 《${esc(gameName)}》手繪插畫原稿單（請親手繪製，切勿使用網路或 AI 圖片）</div>
         </div>
@@ -104,7 +104,7 @@
       <div class="hdr">
         <div style="font-size:9pt;color:#1b6654;font-weight:700;">115冬生態好好玩｜桌遊出版計劃・個人化簡易試玩原型（版本 ${esc(project.version || 'V1')}）</div>
         <div style="font-size:14pt;font-weight:800;">✂️ 《${esc(gameName)}》快速試玩原型包</div>
-        <div style="font-size:9pt;">設計師：${esc(project.designerName || project.studentCode)}｜直接列印黑白剪裁，立刻和同學試玩！</div>
+        <div style="font-size:9pt;">設計師：${esc(window.WorkshopStore.designers(project))}｜直接列印黑白剪裁，立刻和同學試玩！</div>
       </div>`;
 
     if (project.templateId === 'A') {
@@ -280,7 +280,8 @@
     const editedDataUrl = await renderEditedImage(originalDataUrl, defaultEdit, 900, 900);
     const thumbDataUrl = await renderEditedImage(originalDataUrl, defaultEdit, 280, 280);
 
-    await window.WorkshopStore.saveArtBlob(project.id, assetId, {
+    const assetStamp = window.WorkshopStore.nowIso();
+    await window.WorkshopStore.saveArtBlob(project.id, assetId, { assetStamp,
       originalDataUrl,
       editedDataUrl,
       editParams: defaultEdit,
@@ -297,7 +298,7 @@
       naturalHeight: img.naturalHeight,
       thumbDataUrl,
       editParams: defaultEdit,
-      updatedAt: window.WorkshopStore.nowIso()
+      updatedAt: assetStamp
     };
     window.WorkshopStore.upsertProject(project, actorSession);
     if (window.CloudSync && window.CloudSync.isConfigured()) {
@@ -309,6 +310,10 @@
         naturalWidth: img.naturalWidth,
         naturalHeight: img.naturalHeight
       });
+      if (project.team && !up?.ok) {
+        window.CloudSync.remember(actorSession, project);
+        throw new Error(up?.error || '共作圖片未同步，請保留原圖，載入最新版後再上傳。');
+      }
       if (up && up.ok) {
         project.artAssets[assetId].driveOriginalId = up.originalFileId || '';
         project.artAssets[assetId].driveEditedId = up.editedFileId || '';
@@ -327,12 +332,13 @@
     if (!rec) rec = { originalDataUrl: sourceUrl, fileName: project.artAssets?.[assetId]?.fileName || `${assetId}.jpg` };
     const editedDataUrl = await renderEditedImage(sourceUrl, editParams, 900, 900);
     const thumbDataUrl = await renderEditedImage(sourceUrl, editParams, 280, 280);
-    await window.WorkshopStore.saveArtBlob(project.id, assetId, { ...rec, originalDataUrl: sourceUrl, editedDataUrl, editParams });
+    const assetStamp = window.WorkshopStore.nowIso();
+    await window.WorkshopStore.saveArtBlob(project.id, assetId, { ...rec, assetStamp, originalDataUrl: sourceUrl, editedDataUrl, editParams });
     project.artAssets[assetId] = {
       ...(project.artAssets[assetId] || {}),
       editParams,
       thumbDataUrl,
-      updatedAt: window.WorkshopStore.nowIso()
+      updatedAt: assetStamp
     };
     window.WorkshopStore.upsertProject(project, actorSession);
     if (window.CloudSync && window.CloudSync.isConfigured()) {
@@ -344,6 +350,10 @@
         naturalWidth: rec.naturalWidth || 0,
         naturalHeight: rec.naturalHeight || 0
       });
+      if (project.team && !up?.ok) {
+        window.CloudSync.remember(actorSession, project);
+        throw new Error(up?.error || '共作圖片未同步，請保留原圖，載入最新版後再上傳。');
+      }
       if (up && up.ok && up.editedFileId) {
         project.artAssets[assetId].driveEditedId = up.editedFileId;
         window.WorkshopStore.upsertProject(project, actorSession);

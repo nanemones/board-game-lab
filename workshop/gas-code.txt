@@ -2,7 +2,10 @@
  * ============================================================================
  * 115冬生態好好玩｜桌遊出版計劃 — Google 試算表＋雲端硬碟同步後端 (Apps Script)
  * ============================================================================
- * 使用方式：
+ * 115/12/28 V4　共同創作
+ * 已有工坊請沿用原試算表與原部署，備份並核對自訂設定後更新程式。
+ * 使用「部署 → 管理部署作業 → 編輯 → 新版本」，保留原 /exec 與存取權限。
+ * 以下僅供全新安裝使用：
  * 1. 在您的 Google 雲端硬碟建立一份新的「Google 試算表」（例：115冬生態桌遊雲端資料庫）。
  * 2. 點選試算表上方選單「擴充功能」→「Apps Script」。
  * 3. 將編輯器原本的程式碼全部清空，完整貼上這份程式碼並按「儲存」。
@@ -54,12 +57,13 @@ function doPost(e) {
       if (action === 'saveStudentProject') return jsonOut(handleSaveStudentProject(body));
       if (action === 'deleteStudentProject') return jsonOut(handleDeleteStudentProject(body));
       if (action === 'uploadArt') return jsonOut(handleUploadArt(body));
+      if (action === 'teacherSetCollaborators') return jsonOut(handleSetCollaborators(body));
       if (action === 'teacherSaveSettings') return jsonOut(handleTeacherSaveSettings(body));
       if (action === 'teacherSaveProject') return jsonOut(handleTeacherSaveProject(body));
       if (action === 'teacherDeleteProject') return jsonOut(handleTeacherDeleteProject(body));
       return jsonOut({ ok: false, error: '未知的 POST 指令：' + action });
     } finally {
-      lock.releaseLock();
+      try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
     }
   } catch (err) {
     return jsonOut({ ok: false, error: String(err && err.message ? err.message : err) });
@@ -340,7 +344,8 @@ function handlePing() {
   return {
     ok: true,
     service: 'eco-boardgame-workshop-gas',
-    version: '1.0',
+    version: '1.1',
+    collaborationEnabled: true,
     spreadsheetName: getSS().getName(),
     classesCount: classes.length,
     rosterCount: roster.length,
@@ -404,18 +409,78 @@ function handleLookupStudent(body) {
   return { ok: true, found: false };
 }
 
+// Membership lives on the selected project, never on the public class list.
+// Writes are serialized by doPost. A damaged row must never look like a new ID.
+function storedProject(id) {
+  const sh = ensureSheet(SHEET_PROJECTS, ['projectId', '班別', '學生代號', '設計者', '桌遊名稱', '模板', '版本', '狀態', 'updatedAt', 'jsonPayload']);
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return null;
+  const ids = sh.getRange(2, 1, n, 1).getValues();
+  let found = null;
+  ids.forEach(function (row, i) {
+    if (String(row[0]).trim() !== id) return;
+    if (found) throw new Error('作品編號重複，請老師核對。');
+    let raw = String(sh.getRange(i + 2, 10).getValue()).trim();
+    if (raw.indexOf('DRIVE_JSON:') === 0) raw = DriveApp.getFileById(raw.slice(11).trim()).getBlob().getDataAsString('UTF-8');
+    found = JSON.parse(raw);
+    if (!found || found.id !== id) throw new Error('作品資料不完整，請老師核對。');
+  });
+  return found;
+}
+
+function normCode(code) { return String(code || '').trim().toUpperCase(); }
+function teamRev(p) { return p && p.team && p.team.rev || ''; }
+function canWorkOn(p, st) {
+  if (!p || p.isDemo || !st || !normCode(st.code)) return false;
+  if (String(p.className || '').trim() !== st.className) return false;
+  return normCode(p.studentCode) === normCode(st.code) ||
+    !!(teamRev(p) && p.team.members.some(function (m) { return normCode(m.code) === normCode(st.code); }));
+}
+function teamConflict() {
+  return { ok: false, conflict: true, error: '作品或成員已更新，請先備份再載入最新版。' };
+}
+function handleSetCollaborators(body) {
+  if (!verifyTeacherPin(body.teacherPin)) return { ok: false, error: '需要教師權限。' };
+  const p = storedProject(body.projectId);
+  if (!p || p.isDemo || !p.className || !Array.isArray(body.memberCodes)) return { ok: false, error: '請先同步作品與班別。' };
+  if (teamRev(p) !== body.rev || (p.updatedAt || '') !== body.updatedAt) return teamConflict();
+  const roster = readRoster().filter(function (r) { return r.className === p.className; });
+  const codes = [normCode(p.studentCode)].concat(body.memberCodes.map(normCode));
+  const members = [];
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i];
+    const match = roster.filter(function (r) { return normCode(r.code) === code; });
+    if (!code || match.length !== 1 || codes.indexOf(code) !== i) return { ok: false, error: '請核對同班名單，代號不能重複。' };
+    if (i) members.push({ code: match[0].code, displayName: match[0].displayName });
+  }
+  // Keep a revision even after all collaborators are removed, to reject old devices.
+  p.team = { rev: Utilities.getUuid(), members: members };
+  p.updatedAt = new Date().toISOString();
+  upsertProjectRow(p);
+  return { ok: true, project: p };
+}
+
+function persistDraft(proj, prev) {
+  if (teamRev(prev) !== teamRev(proj)) return teamConflict();
+  delete proj.team;
+  if (prev && teamRev(prev)) {
+    proj.team = { rev: Utilities.getUuid(), members: prev.team.members };
+    proj.studentCode = prev.studentCode;
+    proj.className = prev.className;
+    proj.designerName = prev.designerName;
+    proj.updatedAt = new Date().toISOString();
+  }
+  const ts = upsertProjectRow(proj);
+  return { ok: true, updatedAt: ts, rev: teamRev(proj) };
+}
+
 function handleStudentLogin(body) {
   const st = authenticateStudent(body.className, body.code, body.pin);
   if (!st) {
     return { ok: false, error: '班別、學生代號或登入密碼不正確，請確認後再試一次！' };
   }
   const all = readAllProjectsRaw();
-  const mine = all.filter(function (p) {
-    if (p.isDemo) return false;
-    const sameCode = String(p.studentCode || '').trim().toUpperCase() === String(st.code || '').trim().toUpperCase();
-    const sameCls = !p.className || String(p.className).trim() === String(st.className).trim();
-    return sameCode && sameCls;
-  });
+  const mine = all.filter(function (p) { return canWorkOn(p, st); });
   const boot = handleGetPublicBootstrap();
   return {
     ok: true,
@@ -436,24 +501,31 @@ function handleSaveStudentProject(body) {
   if (!st) return { ok: false, error: '學生登入驗證失敗，請重新登入後再存檔。' };
   const proj = body.project;
   if (!proj || !proj.id || proj.isDemo) return { ok: false, error: '無效的作品資料。' };
-  if (String(proj.studentCode || '').trim().toUpperCase() !== String(st.code || '').trim().toUpperCase()) {
-    return { ok: false, error: '權限不足：學生只能儲存自己的作品。' };
+  if (typeof proj.id !== 'string' || proj.id !== proj.id.trim()) return { ok: false, error: '作品編號錯誤。' };
+  const prev = storedProject(proj.id);
+  if (!prev && !/^proj-[^/\\]+-[0-9]+$/.test(proj.id)) return { ok:false, error:'請使用工坊建立新草稿。' };
+  if (prev ? !canWorkOn(prev, st) : normCode(proj.studentCode) !== normCode(st.code)) {
+    return { ok: false, conflict: true, error: '你沒有這份作品的編輯權限，請重新登入。' };
   }
   proj.className = st.className;
   proj.studentCode = st.code;
   proj.designerName = st.displayName;
-  const ts = upsertProjectRow(proj);
-  return { ok: true, updatedAt: ts };
+  proj.teacherReview = prev && prev.teacherReview || { status: 'draft', history: [] };
+  if (proj.status === 'submitted' && (!prev || prev.status !== 'approved')) {
+    proj.teacherReview.status = 'submitted';
+  } else {
+    proj.status = prev && prev.status || 'draft';
+  }
+  return persistDraft(proj, prev);
 }
 
 function handleDeleteStudentProject(body) {
   const st = authenticateStudent(body.className, body.code, body.pin);
   if (!st) return { ok: false, error: '學生登入驗證失敗。' };
-  const all = readAllProjectsRaw();
-  const target = all.find(function (p) { return p.id === body.projectId; });
+  const target = storedProject(body.projectId);
   if (!target) return { ok: true, deleted: false };
-  if (String(target.studentCode || '').trim().toUpperCase() !== String(st.code || '').trim().toUpperCase()) {
-    return { ok: false, error: '權限不足：只能刪除自己的作品。' };
+  if (!canWorkOn(target, st) || (target.team && target.team.members.length)) {
+    return { ok: false, error: '只能刪除自己的個人草稿。' };
   }
   deleteProjectRow(body.projectId);
   return { ok: true, deleted: true };
@@ -482,7 +554,7 @@ function handleTeacherLoadAll(body) {
     unitPrices: cfg.unitPrices || null,
     printSpecs: cfg.printSpecs || null
   };
-  return { ok: true, isEmptyCloud: isEmptyCloud, settings: settings, projects: projects };
+  return { ok: true, collaborationEnabled: true, isEmptyCloud: isEmptyCloud, settings: settings, projects: projects };
 }
 
 function handleTeacherSaveSettings(body) {
@@ -518,8 +590,7 @@ function handleTeacherSaveProject(body) {
     return { ok: false, error: '教師切換碼驗證失敗！' };
   }
   if (!body.project || !body.project.id) return { ok: false, error: '缺少作品資料。' };
-  const ts = upsertProjectRow(body.project);
-  return { ok: true, updatedAt: ts };
+  return persistDraft(body.project, storedProject(body.project.id));
 }
 
 function handleTeacherDeleteProject(body) {
@@ -574,14 +645,9 @@ function handleUploadArt(body) {
   const assetId = String(body.assetId || '').trim();
   if (!projectId || !assetId) return { ok: false, error: '缺少作品或素材編號。' };
 
-  // Verify student owns this project
-  if (who.role === 'student') {
-    const all = readAllProjectsRaw();
-    const proj = all.find(function (p) { return p.id === projectId; });
-    if (proj && String(proj.studentCode || '').toUpperCase() !== String(who.student.code || '').toUpperCase()) {
-      return { ok: false, error: '權限不足：不能上傳圖片到其他同學的作品。' };
-    }
-  }
+  const proj = storedProject(projectId);
+  if (who.role === 'student' && !canWorkOn(proj, who.student)) return { ok: false, error: '請先同步作品並確認共作權限。' };
+  if (teamRev(proj) !== (body.rev || '')) return teamConflict();
 
   const rootFolder = getOrCreateRootDriveFolder();
   const subName = String(projectId).replace(/[^a-zA-Z0-9_\u4e00-\u9fff-]/g, '_');
@@ -589,8 +655,10 @@ function handleUploadArt(body) {
   const projFolder = subIt.hasNext() ? subIt.next() : rootFolder.createFolder(subName);
 
   const safeAsset = assetId.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const origId = body.originalDataUrl ? saveDataUrlToDrive(projFolder, safeAsset + '_original.jpg', body.originalDataUrl) : '';
-  const editId = body.editedDataUrl ? saveDataUrlToDrive(projFolder, safeAsset + '_edited.jpg', body.editedDataUrl) : origId;
+  // Shared uploads keep previous Drive files intact, even if a later write fails.
+  const stem = teamRev(proj) ? safeAsset + '_' + Utilities.getUuid() : safeAsset;
+  const origId = body.originalDataUrl ? saveDataUrlToDrive(projFolder, stem + '_original.jpg', body.originalDataUrl) : '';
+  const editId = body.editedDataUrl ? saveDataUrlToDrive(projFolder, stem + '_edited.jpg', body.editedDataUrl) : origId;
 
   const sh = ensureSheet(SHEET_ART, ['projectId', 'assetId', 'fileName', 'originalFileId', 'editedFileId', 'editParamsJson', 'naturalWidth', 'naturalHeight', 'updatedAt']);
   const ts = new Date().toISOString();
@@ -622,7 +690,21 @@ function handleUploadArt(body) {
   }
   if (!updated) sh.appendRow(rowVals);
 
-  return { ok: true, originalFileId: rowVals[3], editedFileId: rowVals[4], updatedAt: ts };
+  if (teamRev(proj)) {
+    proj.team.rev = Utilities.getUuid();
+    // Keep the shared thumbnail and the Drive index in the same edit.
+    if (body.assetMeta) {
+      proj.artAssets = proj.artAssets || {};
+      proj.artAssets[assetId] = {
+        status: 'uploaded', fileName: rowVals[2], driveOriginalId: rowVals[3], driveEditedId: rowVals[4],
+        editParams: body.editParams || {}, naturalWidth: rowVals[6], naturalHeight: rowVals[7],
+        thumbDataUrl: String(body.assetMeta.thumbDataUrl || ''), updatedAt: body.assetMeta.updatedAt || ts
+      };
+    }
+    proj.updatedAt = ts;
+    upsertProjectRow(proj);
+  }
+  return { ok: true, rev: teamRev(proj), originalFileId: rowVals[3], editedFileId: rowVals[4], updatedAt: ts };
 }
 
 function handleGetArt(body) {
@@ -630,6 +712,9 @@ function handleGetArt(body) {
   if (!who) return { ok: false, error: '讀取圖片權限驗證失敗。' };
   const projectId = String(body.projectId || '').trim();
   const assetId = String(body.assetId || '').trim();
+  if (who.role === 'student' && !canWorkOn(storedProject(projectId), who.student)) {
+    return { ok: false, error: '無法讀取這份作品的素材。' };
+  }
   const sh = ensureSheet(SHEET_ART, ['projectId', 'assetId', 'fileName', 'originalFileId', 'editedFileId', 'editParamsJson', 'naturalWidth', 'naturalHeight', 'updatedAt']);
   const lastRow = sh.getLastRow();
   if (lastRow <= 1) return { ok: false, error: '雲端找不到此素材原稿。' };

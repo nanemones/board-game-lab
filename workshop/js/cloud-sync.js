@@ -23,6 +23,65 @@
   };
   const listeners = new Set();
   const projectPushTimers = new Map();
+  const writes = new Map();
+  let teamEndpoint = '';
+  const supportsTeams = () => !isConfigured() || teamEndpoint === getEndpoint();
+
+  // Serialize autosave and image updates on each device. Other devices use server revisions.
+  function serialize(id, fn) {
+    const task = (writes.get(id) || Promise.resolve()).then(fn, fn);
+    writes.set(id, task);
+    const done = () => { if (writes.get(id) === task) writes.delete(id); };
+    task.then(done, done);
+    return task;
+  }
+
+  function recoveryKey(session) {
+    return 'eco_bgw_recovery_v1_' + JSON.stringify([getEndpoint(), session.className, session.studentCode]);
+  }
+  function recoveries(session) {
+    return JSON.parse(localStorage.getItem(recoveryKey(session)) || '[]');
+  }
+  function remember(session, project, clear = false) {
+    const list = recoveries(session);
+    const kept = list.filter(p => p.id !== project.id || (clear && p.updatedAt !== project.updatedAt));
+    if (!clear) kept.push(project);
+    if (kept.length) localStorage.setItem(recoveryKey(session), JSON.stringify(kept));
+    else localStorage.removeItem(recoveryKey(session));
+  }
+  async function finishSaves(session) {
+    for (const [id, timer] of projectPushTimers) {
+      clearTimeout(timer);
+      projectPushTimers.delete(id);
+      const p = window.WorkshopStore.getProjectById(id);
+      if (p) pushProjectNow(session, p);
+    }
+    await Promise.allSettled([...writes.values()]);
+  }
+
+  async function setCollaborators(p, members) {
+    const Store = window.WorkshopStore;
+    const list = Store.loadAllProjects();
+    const target = list.find(x => x.id === p.id);
+    if (Store.getSession()?.role !== 'teacher' || !target || target.isDemo || target.team?.rev !== p.team?.rev || target.updatedAt !== p.updatedAt)
+      throw new Error('請由老師同步最新進度後再設定。');
+    let next;
+    if (isConfigured()) {
+      if (loadPendingIds().includes(p.id)) throw new Error('此裝置還有未同步的草稿，請原作者先確認。');
+      const auth = getAuthSecret();
+      if (!supportsTeams() || auth?.role !== 'teacher') throw new Error('請先更新雲端程式，再重新登入教師後台。');
+      const result = await postAction('teacherSetCollaborators', {
+        teacherPin: auth.teacherPin, projectId: p.id, memberCodes: members.map(m => m.code),
+        rev: p.team?.rev || '', updatedAt: p.updatedAt || ''
+      });
+      if (!result.ok || !result.project) throw new Error(result.error || '無法設定，請同步最新進度。');
+      next = result.project;
+    } else {
+      next = { ...target, updatedAt: Store.nowIso(), team: { rev: 'local-' + Date.now(), members } };
+    }
+    Store.saveAllProjects(Store.loadAllProjects().map(x => x.id === p.id ? next : x));
+    return next;
+  }
 
   function notify() {
     listeners.forEach(fn => {
@@ -267,7 +326,11 @@
       if (!cp || !cp.id || cp.isDemo) return;
       seenCloudIds.add(cp.id);
       const lp = byId.get(cp.id);
-      if (!lp) {
+      if (!lp || cp.team || lp.team) {
+        if (lp && !lp.team && cp.team && loadPendingIds().includes(lp.id)) {
+          remember(lp, lp);
+          savePendingIds(loadPendingIds().filter(id => id !== lp.id));
+        }
         byId.set(cp.id, cp);
       } else {
         const ct = Date.parse(cp.updatedAt || '') || 0;
@@ -282,7 +345,7 @@
 
     // Also keep local non-demo projects not yet uploaded to cloud
     localAll.forEach(lp => {
-      if (!lp.isDemo && scopeFn(lp) && !seenCloudIds.has(lp.id)) {
+      if (!lp.isDemo && !lp.team && scopeFn(lp) && !seenCloudIds.has(lp.id)) {
         newerLocalToPush.push(lp);
       }
     });
@@ -307,11 +370,12 @@
       }
       if (res.publicConfig) applyPublicConfig(res.publicConfig);
       const sess = res.session;
+      sess.teamIds = (res.projects || []).filter(p => p.team).map(p => p.id);
       window.WorkshopStore.setSession(sess);
       setAuthSecret({ role: 'student', className: sess.className, code: sess.studentCode, pin });
 
       const toPush = mergeCloudProjectsIntoLocal(res.projects || [], p =>
-        String(p.studentCode || '').toUpperCase() === String(sess.studentCode || '').toUpperCase()
+        p.className === sess.className && String(p.studentCode || '').toUpperCase() === String(sess.studentCode || '').toUpperCase()
       );
       for (const lp of toPush) {
         queueAndSaveProject(sess, lp);
@@ -344,6 +408,7 @@
         return { ok: false, error: res?.error || '教師切換碼不正確！' };
       }
       const Store = window.WorkshopStore;
+      teamEndpoint = res.collaborationEnabled ? getEndpoint() : '';
       if (res.isEmptyCloud) {
         // Brand-new Google Sheet! Automatically upload teacher's existing local classes/roster so nothing is lost!
         const localSettings = Store.loadTeacherSettings();
@@ -428,6 +493,7 @@
     try {
       const res = await postAction('teacherSaveProject', { teacherPin: pin, project });
       if (res && res.ok) {
+        window.WorkshopStore.advanceRevision(project, res);
         setStatus('synced', '已同步審核結果至雲端');
         return res;
       }
@@ -447,7 +513,16 @@
     try { localStorage.setItem(LS_PENDING, JSON.stringify(Array.from(new Set(arr)))); } catch (_) {}
   }
 
-  async function pushProjectNow(session, project) {
+  function pushProjectNow(session, project) {
+    if (!project) return Promise.resolve({ ok: true, skipped: true });
+    return serialize(project.id, () => {
+      const latest = window.WorkshopStore.getProjectById(project.id);
+      if (!latest || !window.WorkshopStore.canEdit(latest, session)) return { ok: false };
+      return sendProject(session, latest);
+    });
+  }
+
+  async function sendProject(session, project) {
     if (!isConfigured() || !project || project.isDemo) return { ok: true, skipped: true };
     const auth = getAuthSecret();
     setStatus('syncing', '正在同步作品至雲端...');
@@ -457,7 +532,7 @@
         const pin = (auth && auth.role === 'teacher' ? auth.teacherPin : '') || window.WorkshopStore.loadTeacherSettings().teacherPin || 'admin';
         res = await postAction('teacherSaveProject', { teacherPin: pin, project });
       } else {
-        if (!auth || auth.role !== 'student' || !auth.pin) {
+        if (!auth || auth.role !== 'student' || auth.code !== session.studentCode || auth.className !== session.className || !auth.pin) {
           setStatus('offline', '已存本機（重新登入即可恢復雲端同步）');
           return { ok: false, needsRelogin: true };
         }
@@ -469,14 +544,24 @@
         });
       }
       if (res && res.ok) {
+        window.WorkshopStore.advanceRevision(project, res);
+        if (project.team) remember(session, project, true);
         const rest = loadPendingIds().filter(id => id !== project.id);
         savePendingIds(rest);
         setStatus('synced', `已同步雲端 ${new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' })}`);
         return res;
       }
+      if (res?.conflict) {
+        remember(session, project);
+        alert(res.error + ' 這次修改已留在「我的作品」的備份區。');
+      }
       setStatus('error', res?.error || '雲端同步失敗');
       return res || { ok: false };
     } catch (err) {
+      if (project.team) {
+        setStatus('offline', '共作未同步，請到「我的作品」下載備份。');
+        return { ok: false, offline: true, error: err.message };
+      }
       const q = loadPendingIds();
       q.push(project.id);
       savePendingIds(q);
@@ -487,6 +572,10 @@
 
   function queueAndSaveProject(session, project) {
     if (!isConfigured() || !project || project.isDemo) return;
+    if (project.team) {
+      try { remember(session, project); }
+      catch (_) { setStatus('error', '本機空間不足，請下載備份。'); }
+    }
     if (projectPushTimers.has(project.id)) clearTimeout(projectPushTimers.get(project.id));
     setStatus('syncing', '準備同步至雲端...');
     const t = setTimeout(() => {
@@ -551,7 +640,21 @@
     }
   }
 
-  async function uploadArt(session, projectId, assetId, rec) {
+  function uploadArt(session, projectId, assetId, rec) {
+    return serialize(projectId, async () => {
+      const p = window.WorkshopStore.getProjectById(projectId);
+      if (!window.WorkshopStore.canEdit(p, session)) return { ok: false };
+      if (!p.team && projectPushTimers.has(projectId)) {
+        const saved = await sendProject(session, p);
+        if (!saved.ok) return saved;
+      }
+      const result = await sendArt(session, projectId, assetId, rec, p.team?.rev || '', p.team ? p.artAssets?.[assetId] : undefined);
+      if (result.ok) window.WorkshopStore.advanceRevision(p, result);
+      return result;
+    });
+  }
+
+  async function sendArt(session, projectId, assetId, rec, rev, assetMeta) {
     if (!isConfigured()) return { ok: true, skipped: true };
     const auth = buildAuthForArt(session);
     if (!auth) return { ok: false, needsRelogin: true };
@@ -559,7 +662,7 @@
     try {
       const uploadOrig = rec.originalDataUrl ? await prepareUploadDataUrl(rec.originalDataUrl) : '';
       const res = await postAction('uploadArt', {
-        auth,
+        auth, rev, assetMeta,
         projectId,
         assetId,
         fileName: rec.fileName || `${assetId}.jpg`,
@@ -589,6 +692,7 @@
       const res = await postAction('getArt', { auth, projectId, assetId });
       if (res && res.ok && (res.originalDataUrl || res.editedDataUrl)) {
         const rec = {
+          assetStamp: window.WorkshopStore.getProjectById(projectId)?.artAssets?.[assetId]?.updatedAt,
           originalDataUrl: res.originalDataUrl || res.editedDataUrl,
           editedDataUrl: res.editedDataUrl || res.originalDataUrl,
           editParams: res.editParams || {},
@@ -613,7 +717,7 @@
     if (!sess) return;
     for (const id of ids) {
       const proj = window.WorkshopStore.getProjectById(id);
-      if (proj) await pushProjectNow(sess, proj);
+      if (proj && !proj.team && sess.role === 'student' && window.WorkshopStore.canEdit(proj, sess)) await pushProjectNow(sess, proj);
     }
   }
 
@@ -622,6 +726,7 @@
   });
 
   window.CloudSync = {
+    supportsTeams, setCollaborators, recoveries, remember, finishSaves,
     DEFAULT_CLOUD_URL,
     absorbUrlParam,
     getEndpoint,

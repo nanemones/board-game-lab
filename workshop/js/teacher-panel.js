@@ -40,6 +40,7 @@
 
     const tabBtns = [
       ['overview', '📋 學生進度總覽'],
+      ['collaboration', '🤝 共同創作'],
       ['roster', '👥 班別與學生名單'],
       ['cloud', '☁️ 雲端同步設定'],
       ['review', '🔍 作品審核區'],
@@ -50,6 +51,7 @@
 
     let body = '';
     if (activeTab === 'overview') body = renderOverview(allProjects, settings);
+    else if (activeTab === 'collaboration') body = '<section id="team-panel"></section>';
     else if (activeTab === 'roster') body = renderRosterManager(settings);
     else if (activeTab === 'cloud') body = renderCloudConfig(settings);
     else if (activeTab === 'review') body = renderReview(allProjects, settings);
@@ -104,7 +106,7 @@
       const clsLabel = p.isDemo ? '<span class="badge badge-adv">示範</span>' : `<span class="badge badge-info">${esc(p.className || '未分班')}</span>`;
       return `<tr>
         <td>${clsLabel}</td>
-        <td><strong>${esc(p.studentCode)}</strong><br><span style="font-size:var(--detail);color:var(--muted);">${esc(p.designerName)}</span></td>
+        <td><strong>${esc(p.studentCode)}</strong><br><span style="font-size:var(--detail);color:var(--muted);">${esc(window.WorkshopStore.designers(p))}</span></td>
         <td><strong>${esc(p.world?.gameName || '未命名')}</strong><br><span style="font-size:var(--detail);">版本 ${esc(p.version || 'V1')}</span></td>
         <td>模板 ${esc(p.templateId)}</td>
         <td>STEP 0${p.currentStep || 1}</td>
@@ -328,7 +330,7 @@
       <div style="margin-bottom:0.8rem;">
         <label><strong>選擇要審核的學生作品：</strong></label>
         <select id="t-review-select">
-          ${projects.map(p => `<option value="${esc(p.id)}" ${p.id === target.id ? 'selected' : ''}>[${esc(p.isDemo ? '示範' : (p.className || '未分班'))}・${esc(p.studentCode)} ${esc(p.designerName)}] ${esc(p.world?.gameName || '未命名')}（模板${esc(p.templateId)}）</option>`).join('')}
+          ${projects.map(p => `<option value="${esc(p.id)}" ${p.id === target.id ? 'selected' : ''}>[${esc(p.isDemo ? '示範' : (p.className || '未分班'))}・${esc(p.studentCode)} ${esc(window.WorkshopStore.designers(p))}] ${esc(p.world?.gameName || '未命名')}（模板${esc(p.templateId)}）</option>`).join('')}
         </select>
       </div>
 
@@ -625,6 +627,7 @@
   function bindEvents(container, session, settings, allProjects, onExit) {
     const Store = window.WorkshopStore;
     const Cloud = window.CloudSync;
+    if (activeTab === 'collaboration') window.WorkshopTeams.mount(container.querySelector('#team-panel'), settings, allProjects, PRECREATED_SHEET_URL);
     const syncSettingsToCloud = async (prevPin) => {
       if (Cloud && Cloud.isConfigured()) {
         await Cloud.teacherSaveSettings(settings, prevPin);
@@ -752,7 +755,7 @@
         copyGasBtn.disabled = true;
         copyGasBtn.textContent = '⏳ 讀取程式碼中...';
         try {
-          const resp = await fetch('./gas-code.txt?v=20261217e');
+          const resp = await fetch('./gas-code.txt?v=20261228d');
           if (!resp.ok) throw new Error('無法讀取 gas-code.txt');
           const code = await resp.text();
           await navigator.clipboard.writeText(code);
@@ -977,7 +980,7 @@
       };
     });
 
-    const applyReview = (newStatus, actionLabel) => {
+    const applyReview = async (newStatus, actionLabel) => {
       const target = allProjects.find(p => p.id === reviewingId);
       if (!target) return;
       const newName = container.querySelector('#t-fix-name').value.trim();
@@ -1006,8 +1009,12 @@
         action: actionLabel,
         note: [changes.join('、'), fb || '無補充'].filter(Boolean).join('｜')
       });
+      if (Cloud && Cloud.isConfigured() && target.team) {
+        const result = await Cloud.teacherSaveProject(target);
+        if (!result.ok) { alert(result.error || '同步失敗，請同步最新進度。'); return; }
+      }
       Store.upsertProject(target, session);
-      if (Cloud && Cloud.isConfigured()) Cloud.teacherSaveProject(target);
+      if (Cloud && Cloud.isConfigured() && !target.team) Cloud.teacherSaveProject(target);
       alert(`已儲存：${actionLabel}！`);
       render(container, session, onExit);
     };

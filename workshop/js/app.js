@@ -237,7 +237,7 @@
   function isReadOnly(proj) {
     if (!proj) return true;
     if (state.session?.role === 'teacher') return false;
-    return proj.isDemo || !state.session || proj.studentCode !== state.session.studentCode;
+    return !Store.canEdit(proj, state.session);
   }
 
   function autoSave(proj, msg) {
@@ -287,7 +287,8 @@
     if (document.getElementById('nav-teacher')) document.getElementById('nav-teacher').onclick = () => go('teacher');
     if (document.getElementById('nav-login')) document.getElementById('nav-login').onclick = () => go('login');
     if (document.getElementById('nav-logout')) {
-      document.getElementById('nav-logout').onclick = () => {
+      document.getElementById('nav-logout').onclick = async () => {
+        if (Cloud?.isConfigured()) await Cloud.finishSaves(state.session);
         Store.setSession(null);
         if (Cloud) Cloud.setAuthSecret(null);
         state.session = null;
@@ -571,10 +572,28 @@
   // ========================================================
   // 3. 我的桌遊作品空間 (Section 十六)
   // ========================================================
+  async function reloadWorks() {
+    const auth = Cloud?.getAuthSecret();
+    if (!auth || auth.role !== 'student') { alert('請先登出再登入，以取得最新作品。'); return; }
+    await Cloud.finishSaves(state.session);
+    const result = await Cloud.studentLogin(auth.className, auth.code, auth.pin);
+    if (result.ok) {
+      state.session = result.session;
+      state.playSession = null;
+      go('my_projects');
+    }
+    if (result.source !== 'cloud') alert(result.error || '暫時無法載入雲端最新版，請確認網路。');
+  }
+
+  function teamBanner(p) {
+    return Store.shared(p) ? `<div class="alert alert-info"><strong>🤝 共同創作 · ${1+p.team.members.length} 人</strong><br>${esc(Store.designers(p))}</div>` : '';
+  }
+
   function renderMyProjects(root) {
     if (!state.session) { go('login'); return; }
     const settings = Store.loadTeacherSettings();
     const myList = Store.listProjectsForSession(state.session);
+    const backups = Cloud?.isConfigured() ? Cloud.recoveries(state.session) : [];
 
     root.innerHTML = `
       <div class="panel">
@@ -584,12 +603,15 @@
             <p style="color:var(--muted);margin:0;">預設目標完成 1 款正式出版作品，也可以保留其他草稿構想；所有變更自動儲存在這台裝置中。</p>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            ${Cloud?.isConfigured() ? '<button id="team-refresh">載入最新版</button>' : ''}
             <button type="button" class="btn-primary" id="btn-new-project">➕ 建立新桌遊作品</button>
             <label class="btn btn-sm" style="margin:0;">📥 匯入備份 JSON<input type="file" id="import-json-input" accept=".json" style="display:none;"></label>
           </div>
         </div>
       </div>
 
+      ${backups.map((p, i) => `<div class="alert alert-warn">《${esc(p.world?.gameName || '未命名')}》有尚未同步的修改。${esc(Store.formatTime(p.updatedAt))}
+        <button data-backup="${i}">下載本機備份</button> <button data-forget="${i}">移除備份</button></div>`).join('')}
       ${myList.length === 0 ? `
         <div class="panel panel-tint" style="text-align:center;padding:2rem;">
           <h3>🌱 你還沒有建立自己的桌遊喔！</h3>
@@ -607,18 +629,29 @@
                 <span class="badge ${p.status === 'approved' ? 'badge-ok' : 'badge-warn'}">${esc(p.version || 'V1')}・${p.status === 'approved' ? '已核准' : (p.status === 'submitted' ? '審核中' : (p.status === 'revision' ? '待修正' : '設計中'))}</span>
               </div>
               <h3 style="margin-top:0.5rem;">${esc(p.world?.gameName || '（尚未命名）')}</h3>
+              ${teamBanner(p)}
               <p style="font-size:var(--detail);color:var(--muted);">進度：STEP 0${p.currentStep || 1} / 08（${pct}%）｜預估出版費：\$${b.total} 元｜最後更新：${esc(Store.formatTime(p.updatedAt))}</p>
               <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;"></div></div>
               ${p.teacherReview?.feedback ? `<div class="alert alert-info" style="font-size:var(--detail);"><strong>👩‍🏫 老師回饋：</strong>${esc(p.teacherReview.feedback)}</div>` : ''}
               <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem;">
                 <button type="button" class="btn-primary btn-sm" data-open-proj="${esc(p.id)}" data-open-step="${p.currentStep || 1}">✏️ 繼續設計</button>
                 <button type="button" class="btn-sm" data-export-proj="${esc(p.id)}">💾 備份 JSON</button>
-                <button type="button" class="btn-danger btn-sm" data-del-proj="${esc(p.id)}">🗑️ 刪除草稿</button>
+                ${Store.shared(p) ? '' : `<button type="button" class="btn-danger btn-sm" data-del-proj="${esc(p.id)}">🗑️ 刪除草稿</button>`}
               </div>
             </div>`;
           }).join('')}
         </div>`}`;
 
+    if (root.querySelector('#team-refresh')) root.querySelector('#team-refresh').onclick = reloadWorks;
+    root.querySelectorAll('[data-backup]').forEach(btn => btn.onclick = async () => {
+      const bundle = await Store.exportProjectBundle(backups[Number(btn.dataset.backup)]);
+      Exporter.triggerDownload(new Blob([JSON.stringify(bundle)], { type:'application/json' }), '共作修改備份.json');
+    });
+    root.querySelectorAll('[data-forget]').forEach(btn => btn.onclick = () => {
+      if (!confirm('已確認不再需要這份本機修改備份？')) return;
+      Cloud.remember(state.session, backups[Number(btn.dataset.forget)], true);
+      render();
+    });
     const startNew = () => {
       const enabledTpl = DATA.templates.find(t => settings.enabledTemplates[t.id] !== false) || DATA.templates[0];
       const proj = Store.buildBlankProject(state.session.studentCode, state.session.displayName, enabledTpl.id, state.session.className);
@@ -744,7 +777,7 @@
   // ========================================================
   function renderWizard(root) {
     const proj = currentProject();
-    if (!proj) { go('my_projects'); return; }
+    if (!proj || (!proj.isDemo && !Store.canEdit(proj, state.session))) { go('my_projects'); return; }
     const settings = Store.loadTeacherSettings();
     const readOnly = isReadOnly(proj);
     const stepMeta = DATA.common.wizardSteps[state.step - 1];
@@ -770,6 +803,8 @@
 
     root.innerHTML = `
       ${readOnly ? `<div class="alert alert-warn">👀 <strong>示範作品唯讀檢視模式：</strong>你正在體驗《${esc(proj.world?.gameName)}》（所有步驟、規則書、試玩與預算皆可自由探索）。若要建立自己的作品，請登入學生代號！</div>` : ''}
+      ${teamBanner(proj)}
+      ${Store.shared(proj) && Cloud?.isConfigured() && state.session?.role === 'student' ? '<div class="alert alert-warn">請輪流編輯。等上方顯示「已同步雲端」，再換下一位同學載入。 <button id="team-refresh">載入最新版</button></div>' : ''}
       <div class="stepper">${stepperHtml}</div>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem;">
@@ -797,6 +832,7 @@
       </div>
       ${renderArtModals(proj, readOnly)}`;
 
+    if (root.querySelector('#team-refresh')) root.querySelector('#team-refresh').onclick = reloadWorks;
     // Bind stepper & footer
     root.querySelectorAll('[data-go-step]').forEach(b => {
       b.onclick = () => {
@@ -1657,7 +1693,7 @@
                 ? `<img src="${proj.artAssets[`${proj.templateId}-COVER-01`].thumbDataUrl}"><span class="preview-zoom-hint">🔍 點擊預覽</span>`
                 : '<span>[封面手繪原稿待上傳：COVER-01]</span>'}
             </div>
-            <div style="font-size:var(--detail);font-weight:700;">設計師：${esc(proj.designerName || proj.studentCode)} ｜ ${esc(Rules.getTemplate(proj.templateId).players)} ｜ ${esc(proj.version || 'V1')}</div>
+            <div style="font-size:var(--detail);font-weight:700;">設計師：${esc(Store.designers(proj))} ｜ ${esc(Rules.getTemplate(proj.templateId).players)} ｜ ${esc(proj.version || 'V1')}</div>
           </div>
         </div>
       </div>
