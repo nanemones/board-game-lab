@@ -239,7 +239,7 @@
         <textarea id="t-import-roster-text" placeholder="範例（可直接貼上 Excel 表格或逗號分隔）：
 601班,01,王小明,1101
 601班,02,林小美,1102
-602班,01,陳大文,2101" style="min-height:110px;font-family:monospace;font-size:var(--detail);"></textarea>
+602班,01,陳大文,2101" style="min-height:110px;font-size:var(--detail);"></textarea>
         <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;margin-top:0.6rem;">
           <label style="display:inline-flex;align-items:center;gap:4px;font-size:var(--detail);cursor:pointer;">
             <input type="radio" name="import-mode" value="merge" checked style="width:16px;min-height:16px;"> 合併新增／更新同班同代號學生
@@ -291,7 +291,7 @@
             把下方網址傳給學生（或做成教室 QR Code），<strong>其他瀏覽器或學校 iPad 只要點開一次</strong>就會自動連上您的 Google 試算表並看到最新班別，以後開原本網址也能直接同步！（您也可以把上方 <code>/exec</code> 網址交給系統管理員寫入預設值，連這個參數都不需要）
           </p>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-            <input type="text" id="t-cloud-share-url" value="${esc(shareUrl)}" readonly style="flex:1;min-width:240px;font-family:monospace;font-size:var(--detail);background:#f4faf6;">
+            <input type="text" id="t-cloud-share-url" value="${esc(shareUrl)}" readonly style="flex:1;min-width:240px;font-size:var(--detail);background:#f4faf6;">
             <button type="button" class="btn-primary btn-sm" id="t-copy-share-url">📋 複製學生連線網址</button>
           </div>
         </div>` : ''}

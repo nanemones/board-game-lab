@@ -11,6 +11,7 @@
 (function () {
   const MM_TO_PT = 72 / 25.4;
   const DATA = window.WORKSHOP_DATA;
+  const printFont = '"Iansui", serif';
 
   function mmToPx(mm, dpi) {
     return Math.round((mm / 25.4) * dpi);
@@ -250,12 +251,12 @@
     ctx.fillStyle = card.accent || '#1b6654';
     ctx.fillRect(x + pad, y + pad, trimW - pad * 2, Math.round(trimH * 0.11));
     ctx.fillStyle = '#ffffff';
-    ctx.font = `700 ${Math.round(trimW * 0.062)}px "PingFang TC","Noto Sans TC",sans-serif`;
+    ctx.font = `700 ${Math.round(trimW * 0.062)}px ${printFont}`;
     ctx.fillText(card.badge || '', x + pad * 1.4, y + pad + Math.round(trimH * 0.075));
 
     // Title
     ctx.fillStyle = '#142f2a';
-    ctx.font = `800 ${Math.round(trimW * 0.095)}px "PingFang TC","Noto Sans TC",sans-serif`;
+    ctx.font = `800 ${Math.round(trimW * 0.095)}px ${printFont}`;
     ctx.fillText(card.title || '', x + pad, y + Math.round(trimH * 0.23));
 
     // Art window
@@ -273,23 +274,23 @@
       ctx.strokeRect(artX, artY, artW, artH);
       ctx.setLineDash([]);
       ctx.fillStyle = '#6b8479';
-      ctx.font = `600 ${Math.round(trimW * 0.055)}px "PingFang TC",sans-serif`;
+      ctx.font = `600 ${Math.round(trimW * 0.055)}px ${printFont}`;
       ctx.fillText(`[待上傳手繪圖 ${card.assetId}]`, artX + 12, artY + artH / 2);
     }
 
     // Stats / subtitle
     ctx.fillStyle = '#142f2a';
-    ctx.font = `700 ${Math.round(trimW * 0.064)}px "PingFang TC","Noto Sans TC",sans-serif`;
+    ctx.font = `700 ${Math.round(trimW * 0.064)}px ${printFont}`;
     wrapText(ctx, card.subtitle, x + pad, y + Math.round(trimH * 0.72), trimW - pad * 2, Math.round(trimH * 0.055), 2);
 
     // Footer effect
     ctx.fillStyle = '#1b6654';
-    ctx.font = `700 ${Math.round(trimW * 0.056)}px "PingFang TC","Noto Sans TC",sans-serif`;
+    ctx.font = `700 ${Math.round(trimW * 0.056)}px ${printFont}`;
     wrapText(ctx, card.footer, x + pad, y + Math.round(trimH * 0.84), trimW - pad * 2, Math.round(trimH * 0.048), 2);
 
     // Small eco footer
     ctx.fillStyle = '#5a736a';
-    ctx.font = `500 ${Math.round(trimW * 0.045)}px "PingFang TC","Noto Sans TC",sans-serif`;
+    ctx.font = `500 ${Math.round(trimW * 0.045)}px ${printFont}`;
     ctx.fillText(`${gameName || ''}｜${card.assetId}`, x + pad, y + trimH - pad * 0.9);
     ctx.restore();
   }
@@ -371,10 +372,10 @@
 
       // Small outside-bleed sheet slug info
       fCtx.fillStyle = '#445550';
-      fCtx.font = `600 ${Math.round(dpi * 0.08)}px "PingFang TC",sans-serif`;
+      fCtx.font = `600 ${Math.round(dpi * 0.08)}px ${printFont}`;
       fCtx.fillText(`115冬生態好好玩｜桌遊出版計劃・卡牌正面拼版 第${Math.floor(i / imp.perSheet) + 1}頁｜${imp.sheetKey} ${imp.cols}×${imp.rows}｜出血 ${imp.bleedMm}mm｜300 DPI sRGB`, 36, 40);
       bCtx.fillStyle = '#445550';
-      bCtx.font = `600 ${Math.round(dpi * 0.08)}px "PingFang TC",sans-serif`;
+      bCtx.font = `600 ${Math.round(dpi * 0.08)}px ${printFont}`;
       bCtx.fillText(`115冬生態好好玩｜桌遊出版計劃・卡牌背面鏡射對位 第${Math.floor(i / imp.perSheet) + 1}頁（長邊翻轉對位）`, 36, 40);
 
       for (let idx = 0; idx < slice.length; idx++) {
@@ -412,7 +413,7 @@
           bCtx.lineWidth = 6;
           bCtx.strokeRect(bx + bleedPx + 24, by + bleedPx + 24, cellWpx - bleedPx * 2 - 48, cellHpx - bleedPx * 2 - 48);
           bCtx.fillStyle = '#ffdf88';
-          bCtx.font = `800 ${Math.round(dpi * 0.14)}px "PingFang TC",sans-serif`;
+          bCtx.font = `800 ${Math.round(dpi * 0.14)}px ${printFont}`;
           bCtx.textAlign = 'center';
           bCtx.fillText(item.project.world?.gameName || '生態桌遊', bx + cellWpx / 2, by + cellHpx / 2);
         }
@@ -452,7 +453,7 @@
     ctx.fillStyle = 'rgba(21,62,52,0.88)';
     ctx.fillRect(pad, pad, pxW - pad * 2, hdrH);
     ctx.fillStyle = '#ffdf88';
-    ctx.font = `800 ${mmToPx(Math.min(8, Math.max(5, sheet.widthMm * 0.032)), d)}px "PingFang TC",sans-serif`;
+    ctx.font = `800 ${mmToPx(Math.min(8, Math.max(5, sheet.widthMm * 0.032)), d)}px ${printFont}`;
     ctx.fillText(`${project.world?.gameName || '我的生態桌遊棋盤'}（${project.templateId === 'A' ? bc.gridLabel : `${bc.mapTilesCount}格`}・${bc.widthCm}×${bc.heightCm}cm）`, pad + mmToPx(5, d), pad + hdrH * 0.68);
 
     const areaY = pad + hdrH + mmToPx(5, d);
@@ -475,7 +476,7 @@
           ctx.strokeRect(gx + c * cellS, gy + r * cellS, cellS, cellS);
           if (tMap[`${r},${c}`]) {
             ctx.fillStyle = '#1d4e89';
-            ctx.font = `700 ${Math.min(mmToPx(6, d), Math.round(cellS * 0.22))}px "PingFang TC",sans-serif`;
+            ctx.font = `700 ${Math.min(mmToPx(6, d), Math.round(cellS * 0.22))}px ${printFont}`;
             ctx.fillText(tMap[`${r},${c}`], gx + c * cellS + 10, gy + r * cellS + cellS / 2);
           }
         }
@@ -495,9 +496,9 @@
         ctx.lineWidth = Math.max(2, mmToPx(0.5, d));
         ctx.strokeRect(tx + 4, ty + 4, cw - 8, ch - 8);
         ctx.fillStyle = '#142f2a';
-        ctx.font = `800 ${mmToPx(4.2, d)}px "PingFang TC",sans-serif`;
+        ctx.font = `800 ${mmToPx(4.2, d)}px ${printFont}`;
         ctx.fillText(`${t.index}. ${t.label}`, tx + 12, ty + mmToPx(8, d));
-        ctx.font = `500 ${mmToPx(3.2, d)}px "PingFang TC",sans-serif`;
+        ctx.font = `500 ${mmToPx(3.2, d)}px ${printFont}`;
         wrapText(ctx, t.desc, tx + 12, ty + mmToPx(14, d), cw - 24, mmToPx(4.5, d), 3);
       });
     } else {
@@ -508,7 +509,7 @@
       ctx.lineWidth = 4;
       ctx.strokeRect(pad, areaY, areaW, areaH);
       ctx.fillStyle = '#142f2a';
-      ctx.font = `800 ${mmToPx(6, d)}px "PingFang TC",sans-serif`;
+      ctx.font = `800 ${mmToPx(6, d)}px ${printFont}`;
       ctx.fillText('🌿 生態健康值軌道 (0 失敗 ← 5 起始 → 8 滿分)', pad + mmToPx(8, d), areaY + mmToPx(16, d));
       const bw = (areaW - mmToPx(16, d)) / 9;
       for (let i = 0; i <= 8; i++) {
@@ -539,11 +540,11 @@
     const artY = mmToPx(66, d), artH = mmToPx(150, d), pad = mmToPx(16, d);
 
     ctx.fillStyle = '#153e34';
-    ctx.font = `900 ${mmToPx(14, d)}px "PingFang TC",sans-serif`;
+    ctx.font = `900 ${mmToPx(14, d)}px ${printFont}`;
     ctx.textAlign = 'center';
     ctx.fillText(project.world?.gameName || '我的生態桌遊', pxW / 2, mmToPx(38, d));
     ctx.fillStyle = '#2d6a4f';
-    ctx.font = `700 ${mmToPx(6, d)}px "PingFang TC",sans-serif`;
+    ctx.font = `700 ${mmToPx(6, d)}px ${printFont}`;
     ctx.fillText(project.world?.tagline || `生態議題：${project.world?.ecoTopic || ''}`, pxW / 2, mmToPx(52, d));
 
     if (coverImg) {
@@ -551,16 +552,16 @@
     } else {
       ctx.strokeStyle = '#6b8479'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]);
       ctx.strokeRect(pad, artY, pxW - pad * 2, artH); ctx.setLineDash([]);
-      ctx.fillStyle = '#6b8479'; ctx.font = `700 ${mmToPx(7, d)}px "PingFang TC",sans-serif`;
+      ctx.fillStyle = '#6b8479'; ctx.font = `700 ${mmToPx(7, d)}px ${printFont}`;
       ctx.fillText('[請上傳手繪封面原稿 COVER-01]', pxW / 2, artY + artH / 2);
     }
 
     const tpl = window.RulesEngine.getTemplate(project.templateId);
     ctx.fillStyle = '#153e34';
-    ctx.font = `700 ${mmToPx(5.5, d)}px "PingFang TC",sans-serif`;
+    ctx.font = `700 ${mmToPx(5.5, d)}px ${printFont}`;
     ctx.fillText(`設計師：${project.designerName || project.studentCode} ｜ ${tpl.players} ｜ ${tpl.duration} ｜ ${project.version || 'V1'}`, pxW / 2, mmToPx(242, d));
     ctx.fillStyle = '#4a665d';
-    ctx.font = `600 ${mmToPx(4.5, d)}px "PingFang TC",sans-serif`;
+    ctx.font = `600 ${mmToPx(4.5, d)}px ${printFont}`;
     ctx.fillText(`${DATA.common.course.courseName}・${DATA.common.course.projectTitle}`, pxW / 2, mmToPx(260, d));
 
     drawCropMarks(ctx, bleed, bleed, pxW - bleed * 2, pxH - bleed * 2, bleed);
@@ -588,7 +589,7 @@
       ctx.fillStyle = '#153e34';
       ctx.fillRect(pad, pad, pxW - pad * 2, mmToPx(16, d));
       ctx.fillStyle = '#ffdf88';
-      ctx.font = `800 ${mmToPx(6.2, d)}px "PingFang TC",sans-serif`;
+      ctx.font = `800 ${mmToPx(6.2, d)}px ${printFont}`;
       ctx.fillText(`《${project.world?.gameName || '生態桌遊'}》官方遊戲規則書（第 ${pageNum} 頁）`, pad + mmToPx(5, d), pad + mmToPx(10.5, d));
       y = pad + mmToPx(24, d);
     }
@@ -598,7 +599,7 @@
     const maxY = pxH - pad - mmToPx(10, d);
     const lineH = mmToPx(5.2, d);
 
-    const bodyFont = `400 ${mmToPx(3.6, d)}px "PingFang TC",sans-serif`;
+    const bodyFont = `400 ${mmToPx(3.6, d)}px ${printFont}`;
     const titleHeight = mmToPx(5.5, d);
     const inset = mmToPx(3, d);
     function savePage() {
@@ -606,7 +607,7 @@
     }
     function sectionTitle(sec, continued) {
       ctx.fillStyle = '#1b6654';
-      ctx.font = `800 ${mmToPx(4.4, d)}px "PingFang TC",sans-serif`;
+      ctx.font = `800 ${mmToPx(4.4, d)}px ${printFont}`;
       ctx.fillText(`${sec.num}. ${sec.title}${continued ? '（續）' : ''}`, pad, y);
       y += titleHeight;
       ctx.fillStyle = '#1c2b26';
@@ -664,7 +665,7 @@
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, pxW, pxH);
 
       ctx.fillStyle = '#153e34';
-      ctx.font = `800 ${mmToPx(5.4, d)}px "PingFang TC",sans-serif`;
+      ctx.font = `800 ${mmToPx(5.4, d)}px ${printFont}`;
       const pageTag = allTokens.length > perPage ? `（第 ${Math.floor(start / perPage) + 1} 頁）` : '';
       ctx.fillText(`《${project.world?.gameName || '動物大對決'}》厚紙棋片送印版（${rA.campNames.blue}${rA.bluePieces.length}枚＋${rA.campNames.orange}${rA.orangePieces.length}枚）${pageTag}`, pad, pad + mmToPx(6, d));
 
@@ -686,7 +687,7 @@
           ctx.arc(cx, cy, dotR, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.font = `900 ${mmToPx(has2 ? 2.6 : 3.2, d)}px "PingFang TC",sans-serif`;
+          ctx.font = `900 ${mmToPx(has2 ? 2.6 : 3.2, d)}px ${printFont}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(has2 ? (dirSyms[dk] + '2') : dirSyms[dk], cx, cy + 1);
@@ -698,7 +699,7 @@
         const innerPad = mmToPx(7.5, d);
         if (img) ctx.drawImage(img, x + innerPad, y + mmToPx(9, d), size - innerPad * 2, size - mmToPx(19, d));
         ctx.fillStyle = '#111';
-        ctx.font = `800 ${mmToPx(3.4, d)}px "PingFang TC",sans-serif`;
+        ctx.font = `800 ${mmToPx(3.4, d)}px ${printFont}`;
         ctx.fillText(`${p.isLeader ? '👑' : ''}${p.name}`, x + size / 2, y + size - mmToPx(4.5, d));
         ctx.textAlign = 'left';
       });
@@ -708,6 +709,16 @@
   }
 
   async function exportPdf(type, projects, opts) {
+    // Canvas captures pixels immediately. Wait for the same face used in the workshop.
+    if (document.fonts) {
+      try {
+        await document.fonts.load(`16px ${printFont}`, '生態桌遊');
+      } catch (err) {
+        console.warn('芫荽字型尚未載入，請重新整理網頁再輸出。', err);
+        alert('無法載入芫荽字型。請確認網路或重新整理後再輸出 PDF。');
+        return false;
+      }
+    }
     const list = Array.isArray(projects) ? projects : [projects];
     const baseName = list.length === 1 ? `${list[0].studentCode}_${list[0].world?.gameName || '桌遊'}` : `全班合併送印_${list.length}套`;
     const pages = [];

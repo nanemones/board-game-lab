@@ -1,0 +1,17 @@
+/* 芫荽 Iansui, upstream release v1.020, full character set. See OFL.txt. */
+@font-face {
+  font-family: "Iansui";
+  src: url("./Iansui-Regular-v1.020.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  font-family: "Iansui", serif;
+}
+button, input, textarea, select, option, optgroup, output,
+pre, code, kbd, samp, dialog, svg text {
+  font-family: inherit;
+}
+input::file-selector-button { font-family: inherit; }

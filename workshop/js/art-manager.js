@@ -17,11 +17,13 @@
       alert('瀏覽器阻擋了列印視窗，請允許彈出視窗後再試一次！');
       return;
     }
+    win.document.open();
     win.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(title)}</title>
       <style>
         @page { size: A4 portrait; margin: 10mm; }
         * { box-sizing: border-box; }
-        body { font-family: "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; color:#152a24; margin:0; font-size:10pt; line-height:1.45; }
+        body, button { font-family: "Iansui", serif; }
+        body { color:#152a24; margin:0; font-size:10pt; line-height:1.45; }
         .no-print { background:#153e34; color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
         .no-print button { background:#ffdf88; color:#153e34; border:none; border-radius:8px; padding:7px 14px; font-weight:800; cursor:pointer; }
         .hdr { border:2px solid #153e34; border-radius:8px; padding:7px 10px; margin-bottom:8px; background:#f4faf6; }
@@ -37,11 +39,23 @@
       </style></head><body>
       <div class="no-print">
         <span>🌿 ${esc(title)}（A4 列印版）</span>
-        <button onclick="window.print()">🖨️ 立即列印 / 存成 PDF</button>
+        <button id="print-now" disabled>🖨️ 立即列印 / 存成 PDF</button>
       </div>
       ${bodyHtml}
       </body></html>`);
     win.document.close();
+    // Share the loaded face with about:blank, including when the device is offline.
+    if (document.fonts && win.document.fonts) {
+      document.fonts.forEach(face => {
+        if (face.family === 'Iansui') win.document.fonts.add(face);
+      });
+    }
+    const button = win.document.getElementById('print-now');
+    button.onclick = async () => {
+      if (win.document.fonts) await win.document.fonts.ready;
+      win.print();
+    };
+    button.disabled = false;
   }
 
   function printPersonalizedArtWorksheet(project, layoutMode) {
