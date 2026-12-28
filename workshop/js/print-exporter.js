@@ -427,17 +427,12 @@
     return { frontPages, backPages, imp };
   }
 
-  // Keep the original print fills for projects without an explicit setting.
-  function tileTransparency(project, special=false) {
-    const value=project.printOptions?.tileTransparency;
-    if (Number.isFinite(value)) return Math.min(100,Math.max(0,Math.round(value)));
-    return project.templateId==='A' ? (special ? 15 : 22) : project.templateId==='B' ? 14 : 12;
+  // Resolve each setting at read time. Never write defaults into shared drafts.
+  function percentOrDefault(value, fallback) {
+    return Number.isFinite(value) ? Math.min(100,Math.max(0,Math.round(value))) : fallback;
   }
-
-  function gridLineTransparency(project) {
-    const value=project.printOptions?.gridLineTransparency;
-    return Number.isFinite(value) ? Math.min(100,Math.max(0,Math.round(value))) : 0;
-  }
+  const tileTransparency = project => percentOrDefault(project.printOptions?.tileTransparency,83);
+  const gridLineTransparency = project => percentOrDefault(project.printOptions?.gridLineTransparency,65);
 
   // Optional mats reuse the cover without adding a required board or art slot.
   const usesCardMat = p => p.templateId==='C' || p.templateId==='D';
@@ -466,9 +461,7 @@
     ctx.fillStyle = '#f7f6ed';
     ctx.fillRect(0, 0, pxW, pxH);
 
-    const custom=Number.isFinite(project.printOptions?.tileTransparency);
     const alpha=1-tileTransparency(project)/100;
-    const terrainAlpha=1-tileTransparency(project,true)/100;
     const lineAlpha=1-gridLineTransparency(project)/100;
     // Stroke shared edges only once so inner lines stay as light as outer ones.
     const grid=(x,y,w,h,cols,rows,color,weight)=>{
@@ -492,7 +485,6 @@
     };
     if (bgImg) {
       ctx.save();
-      ctx.globalAlpha = custom ? 1 : 0.82;
       if (mat) {
         const scale=Math.max(pxW/bgImg.width,pxH/bgImg.height);
         const w=bgImg.width*scale, h=bgImg.height*scale;
@@ -518,7 +510,7 @@
     ctx.fillText(`${project.world?.gameName || '我的生態桌遊'}（${layout}・${sheet.widthMm/10}×${sheet.heightMm/10}cm）`, pad + mmToPx(5, d), pad + hdrH * 0.68,pxW-2*pad-mmToPx(10,d));
 
     const label=(text,x,y)=>{
-      if (custom && alpha<.65) {
+      if (alpha<.65) {
         ctx.save();
         ctx.lineJoin='round';
         ctx.strokeStyle='rgba(255,255,255,.96)';
@@ -541,7 +533,7 @@
       (project.components.terrainCells || []).forEach(tc => { tMap[`${tc.r},${tc.c}`] = tc.type; });
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          ctx.fillStyle = tMap[`${r},${c}`] ? `rgba(219,234,254,${terrainAlpha})` : `rgba(255,255,255,${alpha})`;
+          ctx.fillStyle = tMap[`${r},${c}`] ? `rgba(219,234,254,${alpha})` : `rgba(255,255,255,${alpha})`;
           ctx.fillRect(gx + c * cellS, gy + r * cellS, cellS, cellS);
           if (tMap[`${r},${c}`]) {
             ctx.fillStyle = '#1d4e89';

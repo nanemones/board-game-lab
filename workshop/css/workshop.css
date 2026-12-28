@@ -922,7 +922,7 @@ button.fix-warn, button.fix-warn:hover { color:#7b4b00; background:#fff3c7; }
 .with-board-art { background-position:center;background-size:100% 100%;background-repeat:no-repeat; }
 .with-board-art .play-cell,.with-board-art .map-tile-btn,
 .with-board-art.card-table :is(.opt-choice,.battle-card-box) {
-  background-color:color-mix(in srgb,var(--paper-color,#fff) var(--fill,var(--tile-fill)),transparent);
+  background-color:color-mix(in srgb,var(--paper-color,#fff) var(--tile-fill),transparent);
   text-shadow:0 1px 2px white,0 -1px 2px white,1px 0 2px white,-1px 0 2px white;
 }
 .with-board-art .p0 { --paper-color:#e8f3ff; }
@@ -933,7 +933,6 @@ button.fix-warn, button.fix-warn:hover { color:#7b4b00; background:#fff3c7; }
 .with-board-art .t-crisis,.with-board-art .t-backward { --paper-color:#fef2f2; }
 .with-board-art .t-rest,.with-board-art .t-shop,.with-board-art .t-portal,.with-board-art .terrain-safe_zone { --paper-color:#fef9c3; }
 .with-board-art .terrain-rock { --paper-color:#d6d3d1; }
-.with-board-art [class*="terrain-"] { --fill:var(--special-fill); }
 .with-board-art .play-cell.legal { --paper-color:#dcfce7; box-shadow:inset 0 0 0 3px #15803d,inset 0 0 0 5px #fff; }
 .with-board-art .piece-dir-dot { text-shadow:none; }
 .with-board-art .map-tile-btn:disabled { opacity:1; }

@@ -897,7 +897,6 @@
       grid.style.backgroundImage=valid ? 'url("'+src+'")' : '';
       grid.style.setProperty('--grid-ink',(100-lines)+'%');
       grid.style.setProperty('--tile-fill',(100-Exporter.tileTransparency(proj))+'%');
-      grid.style.setProperty('--special-fill',(100-Exporter.tileTransparency(proj,true))+'%');
     }
   }
 
