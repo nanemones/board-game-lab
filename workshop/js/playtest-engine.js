@@ -817,7 +817,7 @@
           const oName = st.campNames?.orange || '橘方';
           cells += `<button type="button" class="${cls}" data-pt-act="A" data-r="${r}" data-c="${c}">
             ${dirDots}
-            ${tType ? `<span style="font-size:var(--detail);color:#475569;">${esc(tType)}</span>` : ''}
+            ${tType ? `<span style="font-size:var(--detail);color:#475569;">${esc(window.RulesEngine.terrainName(tType))}</span>` : ''}
             ${p ? `<strong style="font-size:var(--detail);line-height:1.15;">${p.isLeader ? '👑' : ''}${esc(p.name)}</strong><span style="font-size:var(--detail);opacity:0.85;">${esc(p.owner === 0 ? bName : oName)}${p.evolved ? '★進化' : ''}</span>` : '<span style="color:#b0c4b8;">·</span>'}
           </button>`;
         }

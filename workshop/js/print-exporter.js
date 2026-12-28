@@ -477,7 +477,7 @@
           if (tMap[`${r},${c}`]) {
             ctx.fillStyle = '#1d4e89';
             ctx.font = `700 ${Math.min(mmToPx(6, d), Math.round(cellS * 0.22))}px ${printFont}`;
-            ctx.fillText(tMap[`${r},${c}`], gx + c * cellS + 10, gy + r * cellS + cellS / 2);
+            ctx.fillText(window.RulesEngine.terrainName(tMap[`${r},${c}`]), gx + c * cellS + 10, gy + r * cellS + cellS / 2);
           }
         }
       }

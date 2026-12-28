@@ -755,7 +755,7 @@
         copyGasBtn.disabled = true;
         copyGasBtn.textContent = '⏳ 讀取程式碼中...';
         try {
-          const resp = await fetch('./gas-code.txt?v=20261228d');
+          const resp = await fetch('./gas-code.txt?v=20261228f');
           if (!resp.ok) throw new Error('無法讀取 gas-code.txt');
           const code = await resp.text();
           await navigator.clipboard.writeText(code);

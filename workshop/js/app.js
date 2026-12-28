@@ -251,7 +251,10 @@
       const el = document.getElementById('top-save-badge');
       if (el) el.textContent = (Cloud && Cloud.isConfigured() ? '☁️ ' : '💾 ') + state.saveStatus;
     } catch (err) {
-      alert(err.message);
+      if (proj.team && Cloud?.isConfigured()) {
+        try { Cloud.remember(state.session,proj); } catch (_) {}
+        window.StudentSync?.warn('無法存檔，請先保留畫面。' + err.message);
+      } else alert(err.message);
     }
   }
 
@@ -272,7 +275,8 @@
     if (!topEl) return;
     topEl.innerHTML = `
       ${renderCloudPillHtml()}
-      ${state.view === 'wizard' ? `<span class="save-badge" id="top-save-badge">💾 ${esc(state.saveStatus)}</span>` : ''}
+      ${sess?.role === 'student' && Cloud?.isConfigured() ? '<button type="button" class="btn-sm btn-gold" id="sync-alert" hidden>查看更新</button>' : ''}
+      ${state.view === 'wizard' && !Cloud?.isConfigured() ? `<span class="save-badge" id="top-save-badge">💾 ${esc(state.saveStatus)}</span>` : ''}
       <button type="button" class="btn-sm" id="nav-home">首頁</button>
       <button type="button" class="btn-sm" id="nav-templates">五種模板</button>
       ${sess ? `
@@ -281,6 +285,8 @@
         <button type="button" class="btn-sm" id="nav-logout">登出</button>
       ` : `<button type="button" class="btn-sm btn-gold" id="nav-login">登入</button>`}`;
 
+    const updateAlert = document.getElementById('sync-alert');
+    if (updateAlert) updateAlert.onclick = () => document.getElementById('student-sync')?.scrollIntoView({block:'center'});
     document.getElementById('nav-home').onclick = () => go('home');
     document.getElementById('nav-templates').onclick = () => go('templates');
     if (document.getElementById('nav-my')) document.getElementById('nav-my').onclick = () => go('my_projects');
@@ -288,6 +294,7 @@
     if (document.getElementById('nav-login')) document.getElementById('nav-login').onclick = () => go('login');
     if (document.getElementById('nav-logout')) {
       document.getElementById('nav-logout').onclick = async () => {
+        window.StudentSync?.leave();
         if (Cloud?.isConfigured()) await Cloud.finishSaves(state.session);
         Store.setSession(null);
         if (Cloud) Cloud.setAuthSecret(null);
@@ -299,6 +306,7 @@
   }
 
   function go(view, opts) {
+    returnStep=0; playNotes=null;
     state.view = view;
     if (opts && opts.projectId !== undefined) state.projectId = opts.projectId;
     if (opts && opts.step) state.step = opts.step;
@@ -323,6 +331,7 @@
       if (state.session?.role !== 'teacher') { go('login'); return; }
       window.TeacherPanel.render(root, state.session, () => go('home'));
     } else if (state.view === 'wizard') renderWizard(root);
+    window.StudentSync?.mount(state);
   }
 
   // ========================================================
@@ -572,17 +581,36 @@
   // ========================================================
   // 3. 我的桌遊作品空間 (Section 十六)
   // ========================================================
+  let refreshing = false;
   async function reloadWorks() {
+    if (refreshing) return;
     const auth = Cloud?.getAuthSecret();
     if (!auth || auth.role !== 'student') { alert('請先登出再登入，以取得最新作品。'); return; }
-    await Cloud.finishSaves(state.session);
-    const result = await Cloud.studentLogin(auth.className, auth.code, auth.pin);
-    if (result.ok) {
+    if ((state.editingArtId || (state.view === 'wizard' && state.step === 5)) &&
+        !confirm('重新載入會結束目前試玩或圖片編輯。請先儲存紀錄和裁切結果。要繼續嗎？')) return;
+    refreshing = true;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'sync-wait';
+    dialog.innerHTML = '<strong>正在載入最新版…</strong><p role="status">先確認這台裝置的存檔，再取得雲端作品。請稍候。</p><progress aria-label="載入進度"></progress>';
+    dialog.oncancel = e => e.preventDefault();
+    document.body.append(dialog);
+    dialog.showModal();
+    window.StudentSync?.setLoading(true);
+    try {
+      await Cloud.finishSaves(state.session);
+      if (Cloud.recoveries(state.session).length &&
+          !confirm('有尚未同步的修改。按「取消」可先到「我的作品」下載本機備份。按「確定」會保留備份並載入雲端版本。')) return;
+      const result = await Cloud.studentLogin(auth.className, auth.code, auth.pin, true);
+      if (!result.ok || result.source !== 'cloud') { alert(result.error || '目前無法載入最新版，原畫面已保留。'); return; }
       state.session = result.session;
       state.playSession = null;
       go('my_projects');
+    } finally {
+      refreshing = false;
+      dialog.close();
+      dialog.remove();
+      window.StudentSync?.setLoading(false);
     }
-    if (result.source !== 'cloud') alert(result.error || '暫時無法載入雲端最新版，請確認網路。');
   }
 
   function teamBanner(p) {
@@ -603,13 +631,13 @@
             <p style="color:var(--muted);margin:0;">預設目標完成 1 款正式出版作品，也可以保留其他草稿構想；所有變更自動儲存在這台裝置中。</p>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-            ${Cloud?.isConfigured() ? '<button id="team-refresh">載入最新版</button>' : ''}
             <button type="button" class="btn-primary" id="btn-new-project">➕ 建立新桌遊作品</button>
             <label class="btn btn-sm" style="margin:0;">📥 匯入備份 JSON<input type="file" id="import-json-input" accept=".json" style="display:none;"></label>
           </div>
         </div>
       </div>
 
+      ${window.StudentSync?.panel(state.session) || ''}
       ${backups.map((p, i) => `<div class="alert alert-warn">《${esc(p.world?.gameName || '未命名')}》有尚未同步的修改。${esc(Store.formatTime(p.updatedAt))}
         <button data-backup="${i}">下載本機備份</button> <button data-forget="${i}">移除備份</button></div>`).join('')}
       ${myList.length === 0 ? `
@@ -775,8 +803,56 @@
   // ========================================================
   // 5. 八關精靈設計器 (STEP 01 ~ STEP 08)
   // ========================================================
+  // Wizard handlers close over this object. Apply incoming fields to that
+  // same object so the next keypress cannot resubmit the previous screen.
+  let openDraft=null, repaintAfterInput=false;
+  function applyDraft(next) {
+    if (state.session?.role!=='student' || refreshing) return;
+    if (state.view==='my_projects') { render(); return; }
+    if (state.view!=='wizard' || openDraft?.id!==next.id) return;
+    const proj=openDraft, focused=document.activeElement;
+    const shape=p=>[p.templateId,...['pieces','cards','events','roles','crises'].map(k=>p.components?.[k]?.map(x=>x.id))];
+    const structural=JSON.stringify(shape(proj))!==JSON.stringify(shape(next));
+    for (const k of Object.keys(proj)) if (!(k in next)) delete proj[k];
+    Object.assign(proj,next);
+    // Never restart a live playtest or discard the student's crop or notes.
+    if (state.step===5) {
+      const check=document.getElementById('rule-checks');
+      if (check) {
+        check.innerHTML=ruleChecks(proj,Rules.checkRules(proj,Store.loadTeacherSettings()));
+        bindFixLinks(document.getElementById('app-root'));
+      }
+      return;
+    }
+    if (state.editingArtId || state.previewArtId) return;
+    if (structural || !focused?.matches('#wizard-step-body :is(input,textarea,select)')) {
+      render();
+      return;
+    }
+    // Keep the actual focused element, keyboard, selection and IME alive.
+    // Defer layout changes until editing ends, patch other controls now.
+    const html=state.step===2 ? renderStep2(proj,false) :
+      state.step===3 ? renderStep3(proj,Store.loadTeacherSettings(),false) :
+      state.step===4 ? renderStep4(proj,false) : null;
+    repaintAfterInput=true;
+    if (!html) return;
+    const template=document.createElement('template');
+    template.innerHTML=html;
+    window.StudentSync.patchFields(template.content);
+  }
+  document.addEventListener('focusout',()=>{
+    if (!repaintAfterInput) return;
+    setTimeout(()=>{
+      if (repaintAfterInput && state.view==='wizard' &&
+          !document.activeElement?.matches('#wizard-step-body :is(input,textarea,select)')) render();
+    },120);
+  });
+  Cloud?.onDraft(applyDraft);
+
   function renderWizard(root) {
     const proj = currentProject();
+    openDraft=proj;
+    repaintAfterInput=false;
     if (!proj || (!proj.isDemo && !Store.canEdit(proj, state.session))) { go('my_projects'); return; }
     const settings = Store.loadTeacherSettings();
     const readOnly = isReadOnly(proj);
@@ -803,8 +879,7 @@
 
     root.innerHTML = `
       ${readOnly ? `<div class="alert alert-warn">👀 <strong>示範作品唯讀檢視模式：</strong>你正在體驗《${esc(proj.world?.gameName)}》（所有步驟、規則書、試玩與預算皆可自由探索）。若要建立自己的作品，請登入學生代號！</div>` : ''}
-      ${teamBanner(proj)}
-      ${Store.shared(proj) && Cloud?.isConfigured() && state.session?.role === 'student' ? '<div class="alert alert-warn">請輪流編輯。等上方顯示「已同步雲端」，再換下一位同學載入。 <button id="team-refresh">載入最新版</button></div>' : ''}
+      ${!readOnly && Cloud?.isConfigured() ? window.StudentSync?.panel(state.session) || '' : teamBanner(proj)}
       <div class="stepper">${stepperHtml}</div>
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.5rem;">
@@ -819,6 +894,7 @@
 
         ${state.impactAlert.length ? `<div class="alert alert-warn"><strong>⚠️ 返回修改影響提醒（系統已保留原本資料備份，不會直接清空）：</strong><br>${state.impactAlert.map(esc).join('<br>')}</div>` : ''}
 
+        ${returnStep && state.step!==returnStep ? `<button id="fix-back" type="button" class="btn-sm">← 回第 ${returnStep} 關再檢查</button>` : ''}
         <div id="wizard-step-body">${stepBody}</div>
 
         <div class="wizard-footer">
@@ -832,7 +908,11 @@
       </div>
       ${renderArtModals(proj, readOnly)}`;
 
-    if (root.querySelector('#team-refresh')) root.querySelector('#team-refresh').onclick = reloadWorks;
+    const refreshButton=root.querySelector('#team-refresh');
+    if (refreshButton) {
+      refreshButton.textContent='立即同步';
+      refreshButton.onclick=()=>window.StudentSync.check();
+    }
     // Bind stepper & footer
     root.querySelectorAll('[data-go-step]').forEach(b => {
       b.onclick = () => {
@@ -855,6 +935,7 @@
     document.getElementById('wiz-print-art').onclick = () => Art.printPersonalizedArtWorksheet(proj, 'grid-4');
 
     bindStepEvents(root, proj, settings, readOnly);
+    bindFixLinks(root);
   }
 
   // --- STEP 01: 選擇遊戲模式（可先點看基本規則與試玩，再決定要選哪一款！）---
@@ -1057,7 +1138,7 @@
       </div>
       ${tpl.questions.map(q => {
         const cur = a[q.id];
-        return `<div class="q-block">
+        return `<div class="q-block" data-rule-block="${esc(q.id)}">
           <div class="q-header">
             <div><span class="q-code">${esc(q.id)}</span> <strong>${esc(q.title)}</strong></div>
             <span class="badge badge-info">${q.type === 'multi' ? '可複選' : '單選'}</span>
@@ -1178,7 +1259,7 @@
               <div class="q-header">
                 <strong>${esc(p.id)}・${esc(p.roleType || '自訂角色')}</strong>
                 <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-                  ${rA.isAsymmetric
+                  ${rA.isAsymmetric || (!readOnly && rA.bluePieces.filter(x=>x.isLeader).length!==1)
                     ? `<label style="display:inline-flex;align-items:center;gap:3px;font-size:var(--detail);cursor:pointer;background:var(--amber-bg);padding:2px 7px;border-radius:99px;font-weight:700;">
                         <input type="checkbox" data-pa-leader="${idx}" ${p.isLeader ? 'checked' : ''} style="width:15px;min-height:15px;" ${dis}> 👑 首領
                       </label>`
@@ -1192,15 +1273,15 @@
                 <div style="display:flex;gap:0.6rem;flex-wrap:wrap;background:#f4faf6;border:1.5px solid var(--line);border-radius:10px;padding:0.45rem 0.6rem;margin-bottom:0.55rem;align-items:center;justify-content:space-between;">
                   <div style="display:flex;align-items:center;gap:5px;">
                     <strong style="color:#1d4ed8;font-size:var(--detail);">🔵 ${esc(rA.campNames.blue)}：</strong>
-                    <button type="button" class="btn-sm" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || bCnt <= 0) ? 'disabled' : ''}>－</button>
+                    <button type="button" class="btn-sm" data-camp-adj="blue" data-piece-index="${idx}" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || bCnt <= 0) ? 'disabled' : ''}>－</button>
                     <strong style="min-width:20px;text-align:center;">${bCnt}</strong>
-                    <button type="button" class="btn-sm btn-primary" data-camp-adj="blue" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || rA.bluePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
+                    <button type="button" class="btn-sm btn-primary" data-camp-adj="blue" data-piece-index="${idx}" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || rA.bluePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
                   </div>
                   <div style="display:flex;align-items:center;gap:5px;">
                     <strong style="color:#c2410c;font-size:var(--detail);">🟠 ${esc(rA.campNames.orange)}：</strong>
-                    <button type="button" class="btn-sm" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || oCnt <= 0) ? 'disabled' : ''}>－</button>
+                    <button type="button" class="btn-sm" data-camp-adj="orange" data-piece-index="${idx}" data-camp-pid="${esc(p.id)}" data-camp-d="-1" style="min-height:44px;padding:0 10px;" ${(readOnly || oCnt <= 0) ? 'disabled' : ''}>－</button>
                     <strong style="min-width:20px;text-align:center;">${oCnt}</strong>
-                    <button type="button" class="btn-sm btn-gold" data-camp-adj="orange" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || rA.orangePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
+                    <button type="button" class="btn-sm btn-gold" data-camp-adj="orange" data-piece-index="${idx}" data-camp-pid="${esc(p.id)}" data-camp-d="1" style="min-height:44px;padding:0 10px;" ${(readOnly || rA.orangePieces.length >= rA.maxPerSide) ? 'disabled' : ''}>＋</button>
                   </div>
                 </div>` : ''}
 
@@ -1239,14 +1320,14 @@
         </div>
         ${a.A07 && a.A07 !== 'none' ? `
           <div class="q-block">
-            <h4>🏞️ 棋盤特殊地形放置器（${bc.gridLabel}，點選格子切換「${esc(a.A07)}」地形，建議勿封死通道）</h4>
+            <h4>🏞️ 棋盤特殊地形放置器（${bc.gridLabel}，點選格子切換「${esc(Rules.terrainName(a.A07))}」地形，建議勿封死通道）</h4>
             <div class="board-scroll" tabindex="0" aria-label="棋盤地形，可左右捲動">
             <div class="play-grid terrain-grid" style="--cols:${cols};">
               ${Array.from({ length: rows * cols }).map((_, i) => {
                 const r = Math.floor(i / cols), c = i % cols;
-                const has = !!tMap[`${r},${c}`];
-                return `<button type="button" class="play-cell ${has ? 'terrain-' + a.A07 : ''}" data-terr-r="${r}" data-terr-c="${c}" ${dis}>
-                  ${has ? `<strong>${esc(a.A07)}</strong>` : `<span style="color:#89a;">(${r + 1},${c + 1})</span>`}
+                const has = tMap[`${r},${c}`];
+                return `<button type="button" class="play-cell ${has ? 'terrain-' + esc(has) : ''}" data-terr-r="${r}" data-terr-c="${c}" ${dis}>
+                  ${has ? `<strong>${esc(Rules.terrainName(has))}</strong>` : `<span style="color:#89a;">(${r + 1},${c + 1})</span>`}
                 </button>`;
               }).join('')}
             </div></div>
@@ -1370,7 +1451,7 @@
 
     // Template E
     return `
-      <h3>🛡️ 救援角色卡（${(proj.components.roles || []).length} 位）</h3>
+      <h3 id="rescue-roles">🛡️ 救援角色卡（${(proj.components.roles || []).length} 位）</h3>
       <div class="grid-2">
         ${(proj.components.roles || []).map((r, idx) => `
           <div class="q-block">
@@ -1391,12 +1472,26 @@
               <div><label style="font-size:var(--detail);">解除資源數 (1–4)</label><input type="number" min="1" max="4" data-ec-i="${idx}" data-ec-f="resolveCost" value="${cr.resolveCost}" ${dis}></div>
             </div>
             <label style="font-size:var(--detail);margin-top:0.35rem;display:block;">登場影響與生態衝擊</label>
-            <input type="text" data-ec-i="${idx}" data-ec-f="immediateEffect" value="${esc(cr.immediateEffect)}" ${dis}>
+            ${Number(cr.healthPenalty)>=4 ? `<label>危機扣血數<input type="number" min="0" data-ec-i="${idx}" data-ec-f="healthPenalty" value="${Number(cr.healthPenalty)}" ${dis}></label>` : ''}
+            <input type="text" data-ec-i="${idx}" data-ec-f="immediateEffect"  value="${esc(cr.immediateEffect)}" ${dis}>
           </div>`).join('')}
       </div>`;
   }
 
   // --- STEP 05: 試玩與修正 + 規則檢查器 + 規則書 + V1/V2/V3 版本管理 ---
+  function ruleChecks(proj,check) {
+    return `
+        <div class="q-header">
+          <strong>🔎 規則檢查器（通過 ${check.summary.pass} ／ 建議修改 ${check.summary.warn} ／ 必須修正 ${check.summary.error}）</strong>
+          <span class="badge ${check.summary.error ? 'badge-err' : 'badge-ok'}">${check.summary.error ? '有必改項目' : '可進入試玩！'}</span>
+        </div>
+        ${fixLinks(check,proj)}
+        <details><summary>已通過的項目（${check.summary.pass}）</summary>
+          ${check.checks.filter(c=>c.level==='pass').map(c=>`<div><span class="badge badge-ok">✔ 通過</span>
+            <strong>${esc(c.category)}</strong> ${esc(c.message)}</div>`).join('')}
+        </details>
+    `;
+  }
   function renderStep5(proj, settings, readOnly) {
     if (!state.playSession) state.playSession = Play.createSession(proj);
     const check = Rules.checkRules(proj, settings);
@@ -1404,17 +1499,7 @@
     const dis = readOnly ? 'disabled' : '';
 
     return `
-      <div class="q-block">
-        <div class="q-header">
-          <strong>🔎 規則檢查器（通過 ${check.summary.pass} ／ 建議修改 ${check.summary.warn} ／ 必須修正 ${check.summary.error}）</strong>
-          <span class="badge ${check.summary.error ? 'badge-err' : 'badge-ok'}">${check.summary.error ? '有必改項目' : '可進入試玩！'}</span>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:4px;font-size:0.9rem;">
-          ${check.checks.map(c => `<div>
-            <span class="badge ${c.level === 'pass' ? 'badge-ok' : (c.level === 'warn' ? 'badge-warn' : 'badge-err')}">${c.level === 'pass' ? '✔ 通過' : (c.level === 'warn' ? '💡 建議' : '✖ 必改')}</span>
-            <strong>[${esc(c.category)}]</strong> ${esc(c.message)}
-          </div>`).join('')}
-        </div>
+      <div class="q-block" id="rule-checks">${ruleChecks(proj,check)}
       </div>
 
       <div class="q-block" style="background:#f4faf6;">
@@ -1616,7 +1701,7 @@
           ${assets.map(a => {
             const up = proj.artAssets && proj.artAssets[a.id];
             const hasImg = !!(up && up.thumbDataUrl);
-            return `<div class="panel" style="padding:0.75rem;margin:0;">
+            return `<div class="panel" data-art-slot="${esc(a.id)}" style="padding:0.75rem;margin:0;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                 <strong>${esc(a.id)}</strong>
                 <span class="badge ${up ? 'badge-ok' : 'badge-warn'}">${up ? '✔ 已上傳' : '待繪製'}</span>
@@ -1647,7 +1732,7 @@
 
     return `
       <div class="grid-2">
-        <div class="q-block">
+        <div class="q-block" id="budget-settings">
           <h3>💰 出版預算即時試算（目標 ≤ \$${budget.limit} 元）</h3>
           <p style="font-size:var(--detail);color:var(--muted);">${esc(budget.disclaimer)}</p>
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.7rem;">
@@ -1746,6 +1831,91 @@
       </details>`;
   }
 
+  // Only code-defined targets are used. A child's answer is never treated
+  // as a selector. Indexed checks point at the first affected piece/card.
+  function fixTarget(c,proj) {
+    const i=Number(c.item)||0;
+    const question=id=>[3,'[data-rule-block="'+id+'"]'];
+    const targets={
+      基本資料:[2,'[data-w-field="gameName"]'], 遊戲目標:[2,'[data-w-field="playerGoal"]'],
+      生態連結:[2,'[data-w-field="ecoConnection"]'], 個人特色:[2,'[data-feat="diffFromTemplate"]'],
+      規則缺漏:question(c.item), 規則矛盾:question(c.item), 屬性用途:question('C06'),
+      非對稱陣容:[4,'[data-camp-adj="'+(c.item==='orange'?'orange':'blue')+'"][data-camp-d="1"]'],
+      棋盤空間:question('A01'), 首領配置:[4,'[data-pa-leader="'+i+'"]'],
+      非對稱平衡:[4,'#a-camp-blue-name'], 角色配置:[4,'[data-pa-leader]'],
+      平衡檢查:[4,'[data-dir-idx="'+i+'"]'], 地形檢查:[4,'.terrain-grid'],
+      事件卡數量:[4,'#btn-add-event'], 事件比例:[4,proj.components.events?.length ? '[data-ev-f="effectType"]' : '#btn-add-event'],
+      節奏檢查:[4,'[data-map-idx="'+i+'"]'],
+      數值總和:[4,'[data-stat-range-i="'+i+'"]'], 數值下限:[4,'[data-stat-range-i="'+i+'"]'],
+      分類均衡:[4,'[data-dc-f="category"]'], 開局必敗檢查:[4,'[data-ec-i="'+i+'"][data-ec-f="healthPenalty"]'],
+      資源供給檢查:[4,'[data-ec-f="resolveCost"]'], 隊員陣容:[4,'#rescue-roles'],
+      出版配件上限:question(({B:'B03',C:'C01',D:'D06',E:'E01'})[proj.templateId] || 'A02'),
+      出版預算檢查:[7,'#budget-settings'], 試玩驗證:[5,'#pt-tester'], 自訂規則審核:[3,'#custom-rule-notes']
+    };
+    return targets[c.category];
+  }
+  function fixLinks(check,proj,includeArt=false) {
+    const issues=check.checks.filter(c=>c.level!=='pass').sort((a,b)=>Number(b.level==='error')-Number(a.level==='error'));
+    if (includeArt) {
+      const missing=Rules.getRequiredArtAssets(proj).filter(a=>!proj.artAssets?.[a.id]);
+      if (missing.length) issues.push({level:'warn',category:'手繪圖',
+        message:'還有 '+missing.length+' 張待上傳，先看看「'+missing[0].name+'」。', art:missing[0].id});
+    }
+    if (!issues.length) return '';
+    return `<div class="fix-list" aria-label="修改提醒">
+      <strong>點紅字或黃字，就能到要修改的地方。</strong>
+      ${issues.map(c=>{
+        const [step,target]=c.art ? [6,'[data-art-slot="'+CSS.escape(c.art)+'"]'] : fixTarget(c,proj);
+        return `<button type="button" class="fix-link fix-${c.level}" data-fix-step="${step}" data-fix-target="${esc(target)}">
+          <span><b>${c.level==='error'?'必改':'建議'} · ${esc(c.category)}</b>　${esc(c.message)}</span>
+          <span class="fix-arrow">第 ${step} 關 →</span></button>`;
+      }).join('')}
+    </div>`;
+  }
+  let returnStep=0, playNotes=null;
+  function pointTo(target) {
+    document.querySelectorAll('.fix-focus').forEach(el=>el.classList.remove('fix-focus'));
+    if (!target) return;
+    target.closest('details')?.setAttribute('open','');
+    if (!target.matches('input,textarea,select,button,a')) target.tabIndex=-1;
+    target.classList.add('fix-focus');
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  }
+  function bindFixLinks(root) {
+    const body=root.querySelector('#wizard-step-body');
+    if (state.step===5 && playNotes) {
+      for (const [id,value] of playNotes) {
+        const field=document.getElementById(id);
+        if (field) field.value=value;
+      }
+      playNotes=null;
+    }
+    function visit(step,selector) {
+      if (state.step!==step) {
+        if (state.step===5) playNotes=Array.from(body.querySelectorAll('input[id^="pt-"],textarea[id^="pt-"]'),el=>[el.id,el.value]);
+        state.step=step;
+        state.playSession=null;
+        state.impactAlert=[];
+        render();
+      }
+      const destination=document.getElementById('wizard-step-body');
+      pointTo(destination.querySelector(selector)||destination);
+    }
+    body.querySelectorAll('[data-fix-step]').forEach(btn=>{
+      btn.onclick=()=>{
+        const step=Number(btn.dataset.fixStep);
+        if (step!==state.step) returnStep=state.step;
+        visit(step,btn.dataset.fixTarget);
+      };
+    });
+    const back=root.querySelector('#fix-back');
+    if (back) back.onclick=()=>{
+      const step=returnStep;
+      returnStep=0;
+      visit(step,'.fix-list, .q-header');
+    };
+  }
   // --- STEP 08: 出版與送印 ---
   function renderStep8(proj, settings, readOnly) {
     const check = Rules.checkRules(proj, settings);
@@ -1758,11 +1928,8 @@
           <h3>✅ 出版審核提交</h3>
           <p>目前狀態：<strong>${proj.status === 'approved' ? '🎉 老師已核准出版！' : (proj.status === 'submitted' ? '⏳ 已送交老師審核中' : '📝 設計草稿')}</strong></p>
           ${proj.teacherReview?.feedback ? `<div class="alert alert-info"><strong>👩‍🏫 老師回饋：</strong>${esc(proj.teacherReview.feedback)}</div>` : ''}
-          <ul style="font-size:0.9rem;">
-            <li>規則無必改錯誤：${check.summary.error === 0 ? '✅ 通過' : `❌ 尚有 ${check.summary.error} 項必改`}</li>
-            <li>已完成同學試玩：${(proj.playtests || []).length >= 1 ? '✅ 通過' : '⚠️ 尚未填寫試玩紀錄'}</li>
-            <li>卡牌總數 ≤ 27 張：${specs.cardCount <= 27 ? `✅ ${specs.cardCount} 張` : `❌ 超出上限`}</li>
-          </ul>
+          <p>必改 ${check.summary.error} 項　規則建議 ${check.summary.warn} 項　卡牌 ${specs.cardCount} 張</p>
+          ${fixLinks(check,proj,true) || '<div class="alert alert-ok">已完成工坊檢查，請和老師一起確認作品。</div>'}
           ${!readOnly ? `<button type="button" class="btn-primary" id="btn-submit-review" ${check.summary.error > 0 ? 'disabled' : ''}>📮 提交給老師進行出版審核</button>` : ''}
         </div>
 
@@ -2201,7 +2368,7 @@
     });
     root.querySelectorAll('[data-ec-i]').forEach(el => {
       el.oninput = () => {
-        const v = el.dataset.ecF === 'resolveCost' ? Number(el.value || 2) : el.value;
+        const v = ['resolveCost','healthPenalty'].includes(el.dataset.ecF) ? Number(el.value || 2) : el.value;
         proj.components.crises[Number(el.dataset.ecI)][el.dataset.ecF] = v;
         autoSave(proj);
       };

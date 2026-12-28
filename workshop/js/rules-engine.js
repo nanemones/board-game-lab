@@ -637,24 +637,24 @@
     const specs = getComponentSpecs(project);
     const budget = window.BudgetEngine ? window.BudgetEngine.calculate(project, settings) : { total: 0, limit: 300 };
     const checks = [];
-    const add = (level, category, message) => checks.push({ level, category, message });
+    const add = (level, category, message, item) => checks.push({ level, category, message, item });
 
     // 1. World & Goal completeness
     if (w.gameName && w.gameName.trim().length >= 2) add('pass', '基本資料', `桌遊名稱「${w.gameName}」已填寫。`);
-    else add('error', '基本資料', '尚未填寫「我的桌遊名稱」，請返回 STEP 02 補齊。');
+    else add('error', '基本資料', '幫桌遊取一個至少 2 個字的名字。');
 
     if (w.playerGoal && w.playerGoal.trim().length >= 6) add('pass', '遊戲目標', '已具備明確的遊戲目標說明。');
-    else add('error', '遊戲目標', '尚未用自己的話說明「我的遊戲目標」（STEP 02）。');
+    else add('error', '遊戲目標', '用至少 6 個字說明玩家怎樣才算贏。');
 
     if (w.ecoConnection && w.ecoConnection.trim().length >= 6) add('pass', '生態連結', '已清楚說明遊戲與生態議題的關聯。');
-    else add('warn', '生態連結', '建議在 STEP 02 補充 1～2 句「桌遊與生態議題的連結」。');
+    else add('warn', '生態連結', '用一兩句話寫出遊戲跟生態的關係。');
 
     // 2. Meaningful design modification check
     const f = w.features || {};
     if ((f.diffFromTemplate && f.diffFromTemplate.trim().length >= 4) || (f.rulesChanged && f.rulesChanged.trim().length >= 4)) {
       add('pass', '個人特色', '已記錄至少一項具個人特色的修改與理由。');
     } else {
-      add('warn', '個人特色', '尚未填寫「與原模板的不同與修改理由」，請避免只改名字沒改玩法！');
+      add('warn', '個人特色', '寫下你改了哪個玩法，為什麼要改。');
     }
 
     // 3. Compatibility & contradiction check
@@ -665,12 +665,12 @@
       vals.forEach(v => {
         const opt = getOption(tpl, q.id, v);
         if (!opt) {
-          add('error', '規則缺漏', `題目 ${q.id}（${q.title}）尚未完成選擇。`);
+          add('error', '規則缺漏', `題目 ${q.id}（${q.title}）尚未完成選擇。`, q.id);
           compatErrors++;
         } else {
           const chk = isOptionAllowed(tpl, q, opt, a, settings);
           if (!chk.allowed) {
-            add('error', '規則矛盾', `${q.id} 選擇了「${opt.label.split('（')[0]}」，但${chk.reason}！`);
+            add('error', '規則矛盾', `${q.id} 選擇了「${opt.label.split('（')[0]}」，但${chk.reason}！`, q.id);
             compatErrors++;
           }
         }
@@ -685,7 +685,7 @@
         if (rA.bluePieces.length >= 1 && rA.orangePieces.length >= 1) {
           add('pass', '非對稱陣容', `已配置非對稱陣容：${rA.campNames.blue} ${rA.bluePieces.length} 枚 vs ${rA.campNames.orange} ${rA.orangePieces.length} 枚（上限各 ${rA.maxPerSide} 枚）。`);
         } else {
-          add('error', '非對稱陣容', `藍方與橘方各自至少須配置 1 枚棋子（目前 ${rA.campNames.blue} ${rA.bluePieces.length} 枚、${rA.campNames.orange} ${rA.orangePieces.length} 枚）。`);
+          add('error', '非對稱陣容', `藍方與橘方各自至少須配置 1 枚棋子（目前 ${rA.campNames.blue} ${rA.bluePieces.length} 枚、${rA.campNames.orange} ${rA.orangePieces.length} 枚）。`, rA.bluePieces.length ? 'orange' : 'blue');
         }
         if (rA.bluePieces.length > rA.maxPerSide || rA.orangePieces.length > rA.maxPerSide) {
           const bc = getBoardConfig(project);
@@ -697,7 +697,7 @@
           if (blueLeaders >= 1 && orangeLeaders >= 1) {
             add('pass', '首領配置', `${rA.campNames.blue}（${blueLeaders} 位首領）與 ${rA.campNames.orange}（${orangeLeaders} 位首領）皆設有首領。`);
           } else {
-            add('warn', '首領配置', `目前有陣營未配置「👑 首領」角色（藍方 ${blueLeaders} 位、橘方 ${orangeLeaders} 位）；若該陣營沒有首領，將改以「全部棋子被捕即落敗」計算。`);
+            add('warn', '首領配置', `目前有陣營未配置「👑 首領」角色（藍方 ${blueLeaders} 位、橘方 ${orangeLeaders} 位）；若該陣營沒有首領，將改以「全部棋子被捕即落敗」計算。`, Math.max(0, project.components.pieces.findIndex(p=>(blueLeaders ? rA.orangeIds : rA.blueIds).includes(p.id))));
           }
         }
         const bluePow = rA.bluePieces.reduce((s, p) => s + (p.dirs || []).length, 0);
@@ -712,11 +712,11 @@
       }
 
       const overpowered = rA.usedUniquePieces.filter(p => !p.isLeader && (p.dirs || []).length >= 7);
-      if (overpowered.length > 0 && !rA.isAsymmetric) add('warn', '平衡檢查', `非首領角色「${overpowered.map(p => p.name).join('、')}」可移動方向超過 7 個，可能過強！`);
+      if (overpowered.length > 0 && !rA.isAsymmetric) add('warn', '平衡檢查', `非首領角色「${overpowered.map(p => p.name).join('、')}」可移動方向超過 7 個，可能過強！`, project.components.pieces.indexOf(overpowered[0]));
       else add('pass', '平衡檢查', '各角色移動方向配置合理。');
 
       const zeroDir = rA.usedUniquePieces.filter(p => !p.dirs || p.dirs.length === 0);
-      if (zeroDir.length > 0) add('error', '平衡檢查', `上場角色「${zeroDir.map(p => p.name).join('、')}」沒有設定任何移動方向！`);
+      if (zeroDir.length > 0) add('error', '平衡檢查', `上場角色「${zeroDir.map(p => p.name).join('、')}」沒有設定任何移動方向！`, project.components.pieces.indexOf(zeroDir[0]));
 
       const terrains = project.components.terrainCells || [];
       const bcA = getBoardConfig(project);
@@ -739,7 +739,7 @@
       else add('warn', '事件比例', '建議同時包含正面獎勵事件與負面危機事件，冒險才更有起伏！');
 
       const restTiles = tiles.filter(t => t.type === 'rest').length;
-      if (restTiles > 2) add('warn', '節奏檢查', `地圖放了 ${restTiles} 個休息格，玩家太常跳過回合容易覺得無聊。`);
+      if (restTiles > 2) add('warn', '節奏檢查', `地圖放了 ${restTiles} 個休息格，玩家太常跳過回合容易覺得無聊。`, tiles.findIndex(t=>t.type==='rest'));
       else add('pass', '路徑檢查', '地圖起終點完整、無無限傳送循環。');
     }
 
@@ -749,8 +749,8 @@
       const cards = (project.components.cards || []).slice(0, roles);
       const badSum = cards.filter(c => (Number(c.atk) + Number(c.def) + Number(c.spd)) !== budgetPts);
       const badMin = cards.filter(c => Number(c.atk) < 1 || Number(c.def) < 1 || Number(c.spd) < 1);
-      if (badSum.length > 0) add('error', '數值總和', `角色「${badSum.map(c => c.name).join('、')}」的攻＋防＋速不等於 ${budgetPts} 點！`);
-      else if (badMin.length > 0) add('error', '數值下限', `每項能力至少須為 1 點，請檢查「${badMin.map(c => c.name).join('、')}」。`);
+      if (badSum.length > 0) add('error', '數值總和', `角色「${badSum.map(c => c.name).join('、')}」的攻＋防＋速不等於 ${budgetPts} 點！`, cards.indexOf(badSum[0]));
+      else if (badMin.length > 0) add('error', '數值下限', `每項能力至少須為 1 點，請檢查「${badMin.map(c => c.name).join('、')}」。`, cards.indexOf(badMin[0]));
       else add('pass', '數值平衡', `全部 ${roles} 種角色皆精準遵守總和 ${budgetPts} 點（每項 ≥ 1）的公平規範！`);
 
       if (a.C02 !== 'none' && a.C06 !== 'element_rps') {
@@ -775,7 +775,7 @@
       const roles = project.components.roles || [];
       const totalCost = crises.reduce((s, c) => s + Number(c.resolveCost || 2), 0);
       const killerCrisis = crises.filter(c => Number(c.healthPenalty || 0) >= 4);
-      if (killerCrisis.length > 0) add('error', '開局必敗檢查', `危機「${killerCrisis.map(c => c.name).join('、')}」單張扣血過高，可能導致開局瞬間失敗！`);
+      if (killerCrisis.length > 0) add('error', '開局必敗檢查', `危機「${killerCrisis.map(c => c.name).join('、')}」單張扣血過高，可能導致開局瞬間失敗！`, crises.indexOf(killerCrisis[0]));
       else add('pass', '危機強度', '沒有開局立即必敗的過強危機。');
 
       if (totalCost > 18) add('warn', '資源供給檢查', `6 張危機總解除成本高達 ${totalCost} 個資源，6 回合（初始 4＋行動收集）可能過難，建議調降至 12～16。`);
@@ -801,7 +801,7 @@
 
     // 6. Playtest & custom rule approval
     if ((project.playtests || []).length >= 1) add('pass', '試玩驗證', `已完成 ${project.playtests.length} 次同學試玩紀錄。`);
-    else add('warn', '試玩驗證', '自動檢查無法保證好玩，進入送印前請務必完成至少 1 次實際試玩並填寫紀錄（STEP 05）！');
+    else add('warn', '試玩驗證', '請同學照規則書玩一局，再填試玩紀錄。');
 
     if (hasCustomChoices(project) && !project.teacherReview?.customRuleApproved) {
       add('warn', '自訂規則審核', '你的設計包含「自訂規則／選項」，在老師於後台核可前不可視為完成出版審核。');
@@ -815,7 +815,12 @@
     return { checks, summary, canPlaytest: summary.error === 0, canSubmitForPrint: summary.error === 0 && (project.playtests || []).length >= 1 };
   }
 
+  function terrainName(type) {
+    return ({safe_zone:'安全區', rock:'岩石', river:'河流', forest:'森林', custom:'自訂地形', none:'普通格'})[type] || '';
+  }
+
   window.RulesEngine = {
+    terrainName,
     getTemplate,
     getOption,
     getBoardConfig,

@@ -117,7 +117,7 @@
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const tt = tMap[`${r},${c}`] || '';
-          gridCells += `<div style="border:1.5px solid #222;height:${cellH}mm;display:flex;align-items:center;justify-content:center;font-size:8pt;">${esc(tt)}</div>`;
+          gridCells += `<div style="border:1.5px solid #222;height:${cellH}mm;display:flex;align-items:center;justify-content:center;font-size:8pt;">${esc(window.RulesEngine.terrainName(tt))}</div>`;
         }
       }
       const dirSymsA = { NW: '↖', N: '↑', NE: '↗', W: '←', E: '→', SW: '↙', S: '↓', SE: '↘', N2: '↑↑', S2: '↓↓', W2: '←←', E2: '→→' };

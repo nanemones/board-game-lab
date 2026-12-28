@@ -9,15 +9,16 @@
 
   function mount(root, settings, all, sheetUrl) {
     const ready = Cloud.supportsTeams();
+    const modern = Cloud.separateTeams();
     root.innerHTML = `
       <h3>共同創作</h3>
       <p>選一份大家要接著做的作品，再勾選同班夥伴。每個人都用自己的帳號，其他草稿會各自保留。</p>
-      ${!ready ? `<div class="alert alert-warn"><strong>雲端共作待啟用</strong>　請先按「同步全班最新進度」。若仍顯示此訊息，請更新原試算表的 Apps Script，再同步一次。
+      ${Cloud.isConfigured() && !modern ? `<div class="alert alert-warn"><strong>${ready ? '目前使用 1.1，請升級至 1.2' : '雲端共作待啟用'}</strong>　請先按「同步全班最新進度」。若仍顯示此訊息，更新原部署即可啟用名單獨立儲存與組員編輯位置。
         <div class="team-actions"><button id="t-copy-gas-code" class="btn-sm">複製新版 Apps Script 程式碼</button>
         ${Cloud.getEndpoint() === Cloud.DEFAULT_CLOUD_URL ? `<a href="${esc(sheetUrl)}" target="_blank" rel="noopener">開啟原試算表 ↗</a>` : ''}</div>
         <details><summary>如何更新原本的部署</summary>
-          <p>從原試算表的「擴充功能」開啟 Apps Script，先備份現有程式並核對自訂設定。使用<a href="./gas-code.txt?v=20261228d" target="_blank" rel="noopener">新版程式碼</a>儲存後，選「部署 → 管理部署作業 → 原部署的鉛筆 → 新版本 → 部署」。沿用原網址、試算表與權限。</p>
-        </details></div>` : ''}
+          <p>從原試算表的「擴充功能」開啟 Apps Script，先備份現有程式並核對自訂設定。使用<a href="./gas-code.txt?v=20261228f" target="_blank" rel="noopener">新版程式碼</a>儲存後，選「部署 → 管理部署作業 → 原部署的鉛筆 → 新版本 → 部署」。沿用原網址、試算表與權限。</p>
+        </details></div>` : modern ? '<div class="alert alert-ok">雲端 1.2 已啟用。學生可以繼續編輯，儲存名單會保留雲端最新作品。若另一位老師調整了名單，會先請你核對。</div>' : ''}
       <div class="team-select">
         <label>1　選班別<select id="team-class">${settings.classes.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
         <label>2　選主要作品<select id="team-project"></select></label>
@@ -52,7 +53,7 @@
             <span>${esc(r.displayName)}　${esc(r.code)}${own ? '（原作者）' : ''}</span></label>`;
         }).join('')}</div>
         <div class="alert alert-info" aria-live="polite" id="team-count"></div>
-        <p>原作者固定保留。共作期間，組員都能改規則、補圖和試玩，學生不能刪除這份作品。換人前先等「已同步雲端」，下一位再載入最新版。</p>
+        <p>原作者固定保留。共作期間，組員都能改規則、補圖和試玩，學生不能刪除這份作品。不同欄位會自動合併。兩人改到同一格時，請一起核對畫面上的兩種改法。</p>
         <div class="team-actions"><button id="team-save" class="btn-primary">儲存共作名單</button>
           ${partners.length ? '<button id="team-stop" class="btn-danger">結束共作</button>' : ''}</div>`;
       const selected = () => [...form.querySelectorAll('input:checked:not(:disabled)')].map(box => {
@@ -76,7 +77,7 @@
           const next = await Cloud.setCollaborators(p, members);
           all[all.indexOf(p)] = next;
           showClass(p.id);
-          notify((Cloud.isConfigured() ? '雲端已更新' : '僅這台裝置已更新') + '。請同學重新登入或載入最新版。', true);
+          notify((Cloud.isConfigured() ? '雲端已更新' : '僅這台裝置已更新') + '。同學可以繼續編輯。新加入的組員可在「我的作品」查看。', true);
         } catch (error) { notify(error.message); }
         finally { root.inert = false; }
       }

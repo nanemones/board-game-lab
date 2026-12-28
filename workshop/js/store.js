@@ -308,7 +308,24 @@
     localStorage.setItem(LS_PROJECTS, JSON.stringify(list));
   }
 
+  // Other tabs may be editing the same work as different students. Keep
+  // each open tab on its own revision until its authenticated sync completes.
+  const working = new Map();
+  function startDrafts(projects) {
+    working.clear();
+    accepted.clear();
+    for (const p of projects) if (p.team) working.set(p.id,deepClone(p));
+  }
+  function installDraft(p) {
+    const list=loadAllProjects();
+    const index=list.findIndex(x=>x.id===p.id);
+    if (index<0) list.push(p);
+    else list[index]=p;
+    saveAllProjects(list);
+    working.set(p.id,deepClone(p));
+  }
   function getProjectById(id) {
+    if (working.has(id)) return deepClone(working.get(id));
     return loadAllProjects().find(p => p.id === id) || null;
   }
 
@@ -329,20 +346,22 @@
   // Only advance an open form through acknowledgements received in this tab.
   const accepted = new Map();
   function advanceRevision(p, result) {
-    if (!result.rev || !p.team) return;
+    if (!result.rev || (!p.team && !result.team)) return;
     const list = loadAllProjects();
-    const local = list.find(x => x.id === p.id);
-    if (local?.team?.rev !== p.team.rev) return;
-    accepted.set(p.team.rev, result.rev);
-    local.team.rev = result.rev;
+    const local = getProjectById(p.id);
+    if (!local || local.team?.rev !== p.team?.rev) return;
+    const prior = p.team?.rev || 'private:' + p.id;
+    accepted.set(prior, result.rev);
+    local.team = result.team || { ...local.team, rev: result.rev };
     if (result.updatedAt && local.updatedAt === p.updatedAt) local.updatedAt = result.updatedAt;
-    saveAllProjects(list);
-    p.team.rev = result.rev;
+    if (working.has(p.id) || getSession()?.role==='student') installDraft(local);
+    else saveAllProjects(list.map(x=>x.id===local.id ? local : x));
+    p.team = local.team;
   }
   function upsertProject(project, actorSession) {
     const list = loadAllProjects();
     const idx = list.findIndex(p => p.id === project.id);
-    const prev = list[idx];
+    const prev = working.get(project.id) || list[idx];
     if (actorSession?.role === 'student') {
       if (!canEdit(prev || project, actorSession) || (!prev && project.team)) {
         throw new Error('你沒有這份作品的編輯權限，請重新登入。');
@@ -354,7 +373,7 @@
       }
     }
     if (prev?.team || project.team) {
-      let rev = project.team?.rev;
+      let rev = project.team?.rev || 'private:' + project.id;
       while (accepted.has(rev) && accepted.get(rev) !== rev) rev = accepted.get(rev);
       if (!prev?.team || rev !== prev.team.rev) throw new Error('另一個分頁已更新，請先載入最新版。');
       project.team = prev.team;
@@ -363,6 +382,7 @@
     if (idx >= 0) list[idx] = project;
     else list.push(project);
     saveAllProjects(list);
+    if (working.has(project.id)) working.set(project.id,deepClone(project));
     return project;
   }
 
@@ -382,7 +402,7 @@
     const all = loadAllProjects();
     if (!session) return [];
     if (session.role === 'teacher') return all;
-    return all.filter(p => canEdit(p, session));
+    return all.map(p=>working.has(p.id) ? deepClone(working.get(p.id)) : p).filter(p => canEdit(p, session));
   }
 
   function listDemoProjects() {
@@ -399,10 +419,12 @@
   }
 
   function setSession(session) {
+    if (session?.role !== 'student') startDrafts([]);
     if (!session) {
       sessionStorage.removeItem(LS_SESSION);
       localStorage.removeItem(LS_SESSION);
     } else {
+      sessionStorage.setItem(LS_SESSION, JSON.stringify(session));
       localStorage.setItem(LS_SESSION, JSON.stringify(session));
     }
   }
@@ -602,7 +624,7 @@
     loadAllProjects,
     saveAllProjects,
     getProjectById,
-    shared, designers, canEdit, advanceRevision,
+    shared, designers, canEdit, advanceRevision, startDrafts, installDraft,
     upsertProject,
     deleteProject,
     listProjectsForSession,

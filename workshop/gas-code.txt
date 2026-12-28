@@ -2,7 +2,7 @@
  * ============================================================================
  * 115冬生態好好玩｜桌遊出版計劃 — Google 試算表＋雲端硬碟同步後端 (Apps Script)
  * ============================================================================
- * 115/12/28 V4　共同創作
+ * 115/12/28 V6　共同創作 1.2 ｜名單與作品分開比對、學生欄位同步與編輯位置
  * 已有工坊請沿用原試算表與原部署，備份並核對自訂設定後更新程式。
  * 使用「部署 → 管理部署作業 → 編輯 → 新版本」，保留原 /exec 與存取權限。
  * 以下僅供全新安裝使用：
@@ -44,6 +44,7 @@ function doPost(e) {
     if (action === 'ping') return jsonOut(handlePing());
     if (action === 'getPublicBootstrap') return jsonOut(handleGetPublicBootstrap());
     if (action === 'lookupStudent') return jsonOut(handleLookupStudent(body));
+    if (action === 'studentSyncState') return jsonOut(handleStudentSyncState(body));
     if (action === 'studentLogin') return jsonOut(handleStudentLogin(body));
     if (action === 'teacherLoadAll') return jsonOut(handleTeacherLoadAll(body));
     if (action === 'getArt') return jsonOut(handleGetArt(body));
@@ -51,7 +52,7 @@ function doPost(e) {
     // Write actions protected with ScriptLock so 14 students saving concurrently never collide
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(15000)) {
-      return jsonOut({ ok: false, error: '目前同時存檔人數較多，請稍候 2 秒再試一次。' });
+      return jsonOut({ ok: false, retryable: true, error: '目前同時存檔人數較多，請稍候 2 秒再試一次。' });
     }
     try {
       if (action === 'saveStudentProject') return jsonOut(handleSaveStudentProject(body));
@@ -213,25 +214,46 @@ function getOrCreateRootDriveFolder() {
   return folder;
 }
 
-function readAllProjectsRaw() {
+// Background checks never need drawings or private draft content. Cache only the
+// authorization and revision fields for Drive rows, keyed by file and write time.
+function readAllProjectsRaw(summaryClass) {
   const sh = ensureSheet(SHEET_PROJECTS, ['projectId', '班別', '學生代號', '設計者', '桌遊名稱', '模板', '版本', '狀態', 'updatedAt', 'jsonPayload']);
   const lastRow = sh.getLastRow();
   if (lastRow <= 1) return [];
   const rows = sh.getRange(2, 1, lastRow - 1, 10).getValues();
   const list = [];
+  const cache = summaryClass && typeof CacheService !== 'undefined' ? CacheService.getScriptCache() : null;
   rows.forEach(function (r) {
+    if (summaryClass && String(r[1] || '').trim() !== summaryClass) return;
     const pid = String(r[0] || '').trim();
     const raw = String(r[9] || '').trim();
     if (!pid || !raw) return;
     try {
       let jsonText = raw;
+      let key = '';
       if (raw.indexOf('DRIVE_JSON:') === 0) {
         const fid = raw.substring('DRIVE_JSON:'.length).trim();
+        if (cache && r[8]) {
+          key = 'sync12:' + fid + ':' + String(r[8]);
+          const cached = cache.get(key);
+          if (cached) { list.push(JSON.parse(cached)); return; }
+        }
         jsonText = DriveApp.getFileById(fid).getBlob().getDataAsString('UTF-8');
       }
       const proj = JSON.parse(jsonText);
-      if (proj && proj.id) list.push(proj);
+      if (!proj || !proj.id) return;
+      if (!summaryClass) { list.push(proj); return; }
+      const summary = {
+        id: proj.id, isDemo: !!proj.isDemo, className: proj.className, studentCode: proj.studentCode,
+        team: proj.team ? {
+          rev: teamRev(proj), membersRev: proj.team.membersRev || '',
+          members: proj.team.members.map(function (m) { return { code: m.code }; })
+        } : null
+      };
+      if (key) cache.put(key, JSON.stringify(summary), 600);
+      list.push(summary);
     } catch (_) {
+      if (summaryClass) throw new Error('暫時無法檢查共作更新，將自動重試。');
       // Skip malformed row
     }
   });
@@ -344,7 +366,8 @@ function handlePing() {
   return {
     ok: true,
     service: 'eco-boardgame-workshop-gas',
-    version: '1.1',
+    version: '1.2',
+    separateTeamUpdates: true,
     collaborationEnabled: true,
     spreadsheetName: getSS().getName(),
     classesCount: classes.length,
@@ -436,14 +459,92 @@ function canWorkOn(p, st) {
   return normCode(p.studentCode) === normCode(st.code) ||
     !!(teamRev(p) && p.team.members.some(function (m) { return normCode(m.code) === normCode(st.code); }));
 }
+// Ephemeral hints only. Never persist field values, names or cursor history.
+function activeFields(st, body, project) {
+  if (typeof CacheService === 'undefined' || !/^[a-z0-9-]{8,60}$/i.test(body.tab || '')) return [];
+  const cache = CacheService.getScriptCache();
+  const cacheKey = function (code) {
+    return 'field12:' + JSON.stringify([st.className, normCode(code)]);
+  };
+  const me = cacheKey(st.code);
+  const f = body.focus;
+  const now = Date.now();
+  if (project && f && Number.isInteger(f.step) && f.step >= 1 && f.step <= 8 &&
+      typeof f.key === 'string' && /^[a-zA-Z0-9_.:-]{1,96}$/.test(f.key)) {
+    const entry = { tab: body.tab, id: project.id, roster: project.team.membersRev || '',
+      key: f.key, step: f.step, at: now };
+    cache.put(me, JSON.stringify(entry), 40);
+  } else {
+    const prev = cache.get(me);
+    if (prev && JSON.parse(prev).tab === body.tab) cache.remove(me);
+  }
+  if (!project) return [];
+  const codes = [project.studentCode].concat(project.team.members.map(function (m) { return m.code; }))
+    .filter(function (code) { return normCode(code) !== normCode(st.code); });
+  if (!codes.length) return [];
+  const others = cache.getAll(codes.map(cacheKey));
+  const fields = [];
+  codes.forEach(function (code) {
+    const raw = others[cacheKey(code)];
+    if (!raw) return;
+    const item = JSON.parse(raw);
+    if (item.id !== project.id || item.roster !== (project.team.membersRev || '') || now - item.at >= 40000) return;
+    fields.push({ code: code, step: item.step, key: item.key, ttl: 40000 - (now - item.at) });
+  });
+  return fields;
+}
+
+function handleStudentSyncState(body) {
+  const st = authenticateStudent(body.className, body.code, body.pin);
+  if (!st) return { ok: false, needsRelogin: true, error: '請重新登入後再同步。' };
+  if (body.leave === true) {
+    activeFields(st, body, null);
+    return { ok: true };
+  }
+  const mine = readAllProjectsRaw(st.className).filter(function (p) {
+    return teamRev(p) && canWorkOn(p, st);
+  });
+  const shared = mine.find(function (p) { return p.id === body.projectId && p.team.members.length; });
+  const teams = mine.map(function (p) {
+    return { id: p.id, rev: teamRev(p), membersRev: p.team.membersRev || '' };
+  });
+  const result = { ok: true, teams: teams, fields: activeFields(st, body, shared) };
+  // Send contents only for authorized drafts which changed. Recheck the
+  // actual row, even if its revision summary came from the Drive cache.
+  if (Array.isArray(body.known)) {
+    result.updates = [];
+    mine.forEach(function (p) {
+      if (body.projectId && p.id !== body.projectId) return;
+      if (body.known.some(function (v) {
+        return v && v.id === p.id && v.rev === teamRev(p) && v.membersRev === (p.team.membersRev || '');
+      })) return;
+      const draft = storedProject(p.id);
+      if (teamRev(draft) && canWorkOn(draft, st)) result.updates.push(draft);
+    });
+  }
+  return result;
+}
+
 function teamConflict() {
-  return { ok: false, conflict: true, error: '作品或成員已更新，請先備份再載入最新版。' };
+  return { ok: false, conflict: true, error: '雲端有較新的作品，請先備份你的修改，再載入最新版。' };
 }
 function handleSetCollaborators(body) {
   if (!verifyTeacherPin(body.teacherPin)) return { ok: false, error: '需要教師權限。' };
   const p = storedProject(body.projectId);
   if (!p || p.isDemo || !p.className || !Array.isArray(body.memberCodes)) return { ok: false, error: '請先同步作品與班別。' };
-  if (teamRev(p) !== body.rev || (p.updatedAt || '') !== body.updatedAt) return teamConflict();
+  // Under the script lock, edit only the roster on the latest server copy.
+  // Older pages have no roster token. Keep their stricter guard until refreshed.
+  if (typeof body.membersRev === 'string') {
+    const current = (p.team ? p.team.members : []).map(function (m) { return normCode(m.code); }).sort();
+    if (p.className !== body.className || normCode(p.studentCode) !== normCode(body.ownerCode) ||
+        (p.team && p.team.membersRev || '') !== body.membersRev ||
+        !Array.isArray(body.previousMembers) ||
+        JSON.stringify(current) !== JSON.stringify(body.previousMembers.map(normCode).sort())) {
+      return { ok: false, rosterConflict: true, error: '共作名單已變更。請同步全班最新進度，核對成員再儲存。' };
+    }
+  } else if (teamRev(p) !== body.rev || (p.updatedAt || '') !== body.updatedAt) {
+    return { ok: false, conflict: true, error: '請重新整理教師後台，再同步最新進度。' };
+  }
   const roster = readRoster().filter(function (r) { return r.className === p.className; });
   const codes = [normCode(p.studentCode)].concat(body.memberCodes.map(normCode));
   const members = [];
@@ -454,24 +555,32 @@ function handleSetCollaborators(body) {
     if (i) members.push({ code: match[0].code, displayName: match[0].displayName });
   }
   // Keep a revision even after all collaborators are removed, to reject old devices.
-  p.team = { rev: Utilities.getUuid(), members: members };
+  if (!p.team) p.team = { rev: Utilities.getUuid(), joinBase: p.updatedAt || '' };
+  p.team.membersRev = Utilities.getUuid();
+  p.team.members = members;
   p.updatedAt = new Date().toISOString();
   upsertProjectRow(p);
   return { ok: true, project: p };
 }
 
-function persistDraft(proj, prev) {
-  if (teamRev(prev) !== teamRev(proj)) return teamConflict();
+// Accept the owner's in-flight private edit only when the first group was
+// formed on precisely that private draft. The first content write consumes it.
+function canJoinDuringSave(prev, st, base) {
+  return !!(prev && prev.team && st && base && prev.team.joinBase === base &&
+    normCode(st.code) === normCode(prev.studentCode) && st.className === prev.className);
+}
+function persistDraft(proj, prev, st, base) {
+  if (teamRev(prev) !== teamRev(proj) && (teamRev(proj) || !canJoinDuringSave(prev, st, base))) return teamConflict();
   delete proj.team;
   if (prev && teamRev(prev)) {
-    proj.team = { rev: Utilities.getUuid(), members: prev.team.members };
+    proj.team = { rev: Utilities.getUuid(), members: prev.team.members, membersRev: prev.team.membersRev || '' };
     proj.studentCode = prev.studentCode;
     proj.className = prev.className;
     proj.designerName = prev.designerName;
     proj.updatedAt = new Date().toISOString();
   }
   const ts = upsertProjectRow(proj);
-  return { ok: true, updatedAt: ts, rev: teamRev(proj) };
+  return { ok: true, updatedAt: ts, rev: teamRev(proj), team: proj.team || null };
 }
 
 function handleStudentLogin(body) {
@@ -491,6 +600,7 @@ function handleStudentLogin(body) {
       displayName: st.displayName,
       loginAt: new Date().toISOString()
     },
+    separateTeamUpdates: true,
     projects: mine,
     publicConfig: boot.publicConfig
   };
@@ -516,7 +626,11 @@ function handleSaveStudentProject(body) {
   } else {
     proj.status = prev && prev.status || 'draft';
   }
-  return persistDraft(proj, prev);
+  const result = persistDraft(proj, prev, st, body.baseUpdatedAt);
+  if (result.conflict && body.merge === true && teamRev(prev) && canWorkOn(prev,st)) {
+    result.latest = prev;
+  }
+  return result;
 }
 
 function handleDeleteStudentProject(body) {
@@ -554,7 +668,7 @@ function handleTeacherLoadAll(body) {
     unitPrices: cfg.unitPrices || null,
     printSpecs: cfg.printSpecs || null
   };
-  return { ok: true, collaborationEnabled: true, isEmptyCloud: isEmptyCloud, settings: settings, projects: projects };
+  return { ok: true, collaborationEnabled: true, separateTeamUpdates: true, isEmptyCloud: isEmptyCloud, settings: settings, projects: projects };
 }
 
 function handleTeacherSaveSettings(body) {
@@ -647,7 +761,7 @@ function handleUploadArt(body) {
 
   const proj = storedProject(projectId);
   if (who.role === 'student' && !canWorkOn(proj, who.student)) return { ok: false, error: '請先同步作品並確認共作權限。' };
-  if (teamRev(proj) !== (body.rev || '')) return teamConflict();
+  if (teamRev(proj) !== (body.rev || '') && (body.rev || !canJoinDuringSave(proj, who.student, body.baseUpdatedAt))) return teamConflict();
 
   const rootFolder = getOrCreateRootDriveFolder();
   const subName = String(projectId).replace(/[^a-zA-Z0-9_\u4e00-\u9fff-]/g, '_');
@@ -692,6 +806,7 @@ function handleUploadArt(body) {
 
   if (teamRev(proj)) {
     proj.team.rev = Utilities.getUuid();
+    delete proj.team.joinBase;
     // Keep the shared thumbnail and the Drive index in the same edit.
     if (body.assetMeta) {
       proj.artAssets = proj.artAssets || {};
@@ -704,7 +819,7 @@ function handleUploadArt(body) {
     proj.updatedAt = ts;
     upsertProjectRow(proj);
   }
-  return { ok: true, rev: teamRev(proj), originalFileId: rowVals[3], editedFileId: rowVals[4], updatedAt: ts };
+  return { ok: true, rev: teamRev(proj), team: proj && proj.team || null, originalFileId: rowVals[3], editedFileId: rowVals[4], updatedAt: ts };
 }
 
 function handleGetArt(body) {

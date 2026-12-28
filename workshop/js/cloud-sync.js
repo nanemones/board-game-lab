@@ -23,15 +23,26 @@
   };
   const listeners = new Set();
   const projectPushTimers = new Map();
+  const pendingSince = new Map();
   const writes = new Map();
   let teamEndpoint = '';
+  let independentEndpoint = '';
+  const separateTeams = () => isConfigured() && independentEndpoint === getEndpoint();
+  const busy = () => projectPushTimers.size > 0 || writes.size > 0;
+  const tab = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  let writeGeneration = 0;
+  let composing = false;
+  window.addEventListener('compositionstart',()=>{composing=true;});
+  window.addEventListener('compositionend',()=>{composing=false;});
+  window.addEventListener('blur',()=>{composing=false;});
   const supportsTeams = () => !isConfigured() || teamEndpoint === getEndpoint();
 
   // Serialize autosave and image updates on each device. Other devices use server revisions.
   function serialize(id, fn) {
+    writeGeneration++;
     const task = (writes.get(id) || Promise.resolve()).then(fn, fn);
     writes.set(id, task);
-    const done = () => { if (writes.get(id) === task) writes.delete(id); };
+    const done = () => { writeGeneration++; if (writes.get(id) === task) writes.delete(id); };
     task.then(done, done);
     return task;
   }
@@ -44,7 +55,8 @@
   }
   function remember(session, project, clear = false) {
     const list = recoveries(session);
-    const kept = list.filter(p => p.id !== project.id || (clear && p.updatedAt !== project.updatedAt));
+    const kept = list.filter(p => p.id !== project.id || p.team?.rev !== project.team?.rev ||
+      (clear && p.updatedAt !== project.updatedAt));
     if (!clear) kept.push(project);
     if (kept.length) localStorage.setItem(recoveryKey(session), JSON.stringify(kept));
     else localStorage.removeItem(recoveryKey(session));
@@ -53,34 +65,188 @@
     for (const [id, timer] of projectPushTimers) {
       clearTimeout(timer);
       projectPushTimers.delete(id);
+      pendingSince.delete(id);
       const p = window.WorkshopStore.getProjectById(id);
       if (p) pushProjectNow(session, p);
     }
     await Promise.allSettled([...writes.values()]);
   }
 
+  const codes = p => (p.team?.members || []).map(m => String(m.code).toUpperCase()).sort();
+  function sameRoster(a, b) {
+    return a && b && a.className === b.className && a.studentCode === b.studentCode &&
+      (a.team?.membersRev || '') === (b.team?.membersRev || '') &&
+      JSON.stringify(codes(a)) === JSON.stringify(codes(b));
+  }
+
   async function setCollaborators(p, members) {
     const Store = window.WorkshopStore;
-    const list = Store.loadAllProjects();
-    const target = list.find(x => x.id === p.id);
-    if (Store.getSession()?.role !== 'teacher' || !target || target.isDemo || target.team?.rev !== p.team?.rev || target.updatedAt !== p.updatedAt)
-      throw new Error('請由老師同步最新進度後再設定。');
+    const target = Store.getProjectById(p.id);
+    const changed = '共作名單已變更。請同步全班最新進度，核對成員再儲存。';
+    if (Store.getSession()?.role !== 'teacher' || !target || target.isDemo || !sameRoster(target, p))
+      throw new Error(changed);
     let next;
     if (isConfigured()) {
-      if (loadPendingIds().includes(p.id)) throw new Error('此裝置還有未同步的草稿，請原作者先確認。');
       const auth = getAuthSecret();
       if (!supportsTeams() || auth?.role !== 'teacher') throw new Error('請先更新雲端程式，再重新登入教師後台。');
-      const result = await postAction('teacherSetCollaborators', {
+      const endpoint = getEndpoint();
+      const submit = base => postAction('teacherSetCollaborators', {
         teacherPin: auth.teacherPin, projectId: p.id, memberCodes: members.map(m => m.code),
-        rev: p.team?.rev || '', updatedAt: p.updatedAt || ''
-      });
-      if (!result.ok || !result.project) throw new Error(result.error || '無法設定，請同步最新進度。');
+        previousMembers: codes(p), membersRev: p.team?.membersRev || '',
+        className: p.className, ownerCode: p.studentCode,
+        rev: base.team?.rev || '', updatedAt: base.updatedAt || ''
+      }, endpoint);
+      let result = await submit(p);
+      // During a rolling upgrade, 1.1 compares the content timestamp too.
+      // Retry once from a fresh snapshot only if the roster is still identical.
+      if (!separateTeams() && result?.conflict && !result.rosterConflict) {
+        const snapshot = await postAction('teacherLoadAll', { teacherPin: auth.teacherPin }, endpoint);
+        const latest = snapshot?.projects?.find(x => x.id === p.id);
+        if (!snapshot?.ok || !sameRoster(latest, p) || getEndpoint() !== endpoint ||
+            getAuthSecret()?.role !== 'teacher') throw new Error(changed);
+        result = await submit(latest);
+      }
+      if (!result?.ok || result.project?.id !== p.id) {
+        throw new Error(result?.conflict ? '舊版雲端仍在比對作品時間，請更新 Apps Script 至 1.2。' :
+          result?.error || '無法設定，請同步最新進度。');
+      }
       next = result.project;
     } else {
-      next = { ...target, updatedAt: Store.nowIso(), team: { rev: 'local-' + Date.now(), members } };
+      next = { ...target, updatedAt: Store.nowIso(), team: { rev: target.team?.rev || 'local-' + Date.now(), members } };
+    }
+    const current = Store.getProjectById(p.id);
+    if (current && isConfigured() && (loadPendingIds().includes(p.id) ||
+        (!current.team && Date.parse(current.updatedAt) > Date.parse(next.team?.joinBase || next.updatedAt)))) {
+      remember(current, current);
+      savePendingIds(loadPendingIds().filter(id => id !== p.id));
+    }
+    // A save may have finished in another tab while we waited for the server.
+    if (current && current.updatedAt !== target.updatedAt && Date.parse(current.updatedAt) > Date.parse(next.updatedAt)) {
+      throw new Error('名單已送出，這台裝置也有新修改。請先備份，再同步確認名單。');
     }
     Store.saveAllProjects(Store.loadAllProjects().map(x => x.id === p.id ? next : x));
     return next;
+  }
+
+  // Each tab keeps the last acknowledged snapshot. Conflicts are local
+  // overlays: the cloud keeps the other version until a student chooses.
+  const Merge = window.DraftMerge;
+  const bases = new Map(), disputed = new Map(), retry = new Map();
+  const draftListeners = new Set();
+  const onDraft = fn => draftListeners.add(fn);
+  const announce = p => draftListeners.forEach(fn=>fn(window.WorkshopStore.deepClone(p)));
+  function startDrafts(projects) {
+    bases.clear();
+    disputed.clear();
+    retry.forEach(clearTimeout);
+    retry.clear();
+    window.WorkshopStore.startDrafts(projects);
+    for (const p of projects) bases.set(p.id,window.WorkshopStore.deepClone(p));
+  }
+  function currentStudent(session) {
+    const live = window.WorkshopStore.getSession();
+    return session?.role==='student' && live?.loginAt===session.loginAt &&
+      live.studentCode===session.studentCode && live.className===session.className;
+  }
+  function choices(id) {
+    const base=bases.get(id), local=window.WorkshopStore.getProjectById(id);
+    return (disputed.get(id)||[]).map(path=>({
+      path, mine:Merge.get(local,path), theirs:Merge.get(base,path)
+    }));
+  }
+  function outgoing(p) {
+    const paths=disputed.get(p.id);
+    return paths?.length ? Merge.replace(p,bases.get(p.id),paths) : p;
+  }
+  function changed(p) {
+    const base = bases.get(p.id);
+    return !base || !Merge.equal({...p, updatedAt:base.updatedAt},base);
+  }
+  function resolveChoice(session,id,index,choice,mine) {
+    const Store=window.WorkshopStore;
+    const local=Store.getProjectById(id);
+    const now=choices(id)[index];
+    if (!currentStudent(session) || !Store.canEdit(local,session) || !now || !Merge.equal(now,choice)) return;
+    const next = mine ? local : Merge.replace(local,bases.get(id),[now.path]);
+    disputed.get(id).splice(index,1);
+    next.updatedAt=Store.nowIso();
+    Store.installDraft(next);
+    announce(next);
+    queueAndSaveProject(session,next);
+  }
+  function absorb(session,remote) {
+    const Store=window.WorkshopStore;
+    if (!currentStudent(session) || !remote?.team?.rev || remote.className!==session.className) return false;
+    const id=remote.id, local=Store.getProjectById(id), base=bases.get(id);
+    const member = {...session,teamIds:[id]};
+    if (!Store.canEdit(remote,member) || (base && (base.studentCode!==remote.studentCode ||
+        base.className!==remote.className || base.team?.rev!==local?.team?.rev))) return false;
+    if (!base && local && (recoveries(session).some(p=>p.id===id) ||
+        loadPendingIds().includes(id))) return false;
+    const {value,conflicts} = base && local ?
+      Merge.merge(base,local,remote,disputed.get(id)) : {value:window.WorkshopStore.deepClone(remote),conflicts:[]};
+    if (local && !Merge.equal(value,remote)) value.updatedAt=local.updatedAt;
+    Store.installDraft(value);
+    if (!session.teamIds?.includes(id)) session.teamIds=[...(session.teamIds||[]),id];
+    session.cloudTimes = {...session.cloudTimes,[id]:remote.updatedAt};
+    Store.setSession(session);
+    bases.set(id,window.WorkshopStore.deepClone(remote));
+    disputed.set(id,conflicts);
+    if (local && base && !Merge.equal(local,base)) {
+      if (!Merge.equal(value,remote)) remember(session,value);
+      if (local.team?.rev!==value.team.rev || Merge.equal(value,remote)) remember(session,local,true);
+    }
+    announce(value);
+    return true;
+  }
+  function scheduleRetry(session,id) {
+    if (retry.has(id)) return;
+    retry.set(id,setTimeout(()=>{
+      retry.delete(id);
+      const p=window.WorkshopStore.getProjectById(id);
+      if (currentStudent(session) && navigator.onLine && p && !projectPushTimers.has(id)) pushProjectNow(session,p);
+      else if (currentStudent(session) && !navigator.onLine) scheduleRetry(session,id);
+    },5000 + Math.random()*3000));
+  }
+
+  // Poll only with the signed-in student's credentials. The 1.1 fallback
+  // reads a fresh authorized snapshot without running the login side effects.
+  async function checkStudent(session, projectId, focus, leave = false) {
+    const auth=getAuthSecret(), Store=window.WorkshopStore;
+    if (!isConfigured() || !currentStudent(session) || auth?.role!=='student' ||
+        auth.code!==session.studentCode || auth.className!==session.className)
+      return {ok:false,needsRelogin:true};
+    const endpoint=getEndpoint(), modern=!!session.separateTeamUpdates;
+    if (leave && !modern) return {skipped:true};
+    const generation=writeGeneration;
+    const login={className:auth.className,code:auth.code,pin:auth.pin};
+    const known=Store.listProjectsForSession(session).filter(p=>p.team && bases.has(p.id)).map(p=>({
+      id:p.id,rev:p.team.rev,membersRev:p.team.membersRev||''
+    }));
+    const res=modern ? await postAction('studentSyncState',{...login,tab,projectId,focus,leave,known},endpoint)
+      : await postAction('studentLogin',login,endpoint);
+    if (leave || getEndpoint()!==endpoint || !currentStudent(session)) return {skipped:true};
+    if (!res?.ok) return {ok:false,needsRelogin:res?.needsRelogin};
+    // A save made after this read started takes precedence.
+    if (generation!==writeGeneration || busy() || composing) return {skipped:true,fields:res.fields};
+    if (!modern) {
+      res.teams=res.projects.filter(p=>p.team).map(p=>({id:p.id,rev:p.team.rev,membersRev:p.team.membersRev||''}));
+      res.updates=res.projects.filter(p=>p.team && (!projectId || p.id===projectId) &&
+        !known.some(k=>k.id===p.id && k.rev===p.team.rev && k.membersRev===(p.team.membersRev||'')));
+      res.fields=[];
+      if (res.separateTeamUpdates) { session.separateTeamUpdates=true; Store.setSession(session); }
+    }
+    if (!Array.isArray(res.teams)) return {ok:false};
+    let applied=false;
+    for (const p of res.updates||[]) {
+      if (!res.teams.some(t=>t.id===p.id && t.rev===p.team?.rev)) continue;
+      if (!absorb(session,p)) continue;
+      applied=true;
+      const next=Store.getProjectById(p.id);
+      if (changed(outgoing(next))) queueAndSaveProject(session,next);
+    }
+    if (applied && !busy()) setStatus('synced','已同步雲端');
+    return {ok:true,teams:res.teams,fields:res.fields,applied};
   }
 
   function notify() {
@@ -168,7 +334,7 @@
 
   function setAuthSecret(secretObj) {
     try {
-      if (!secretObj) sessionStorage.removeItem(SS_AUTH_SECRET);
+      if (!secretObj) { sessionStorage.removeItem(SS_AUTH_SECRET); startDrafts([]); }
       else sessionStorage.setItem(SS_AUTH_SECRET, JSON.stringify(secretObj));
     } catch (_) {}
   }
@@ -327,7 +493,8 @@
       seenCloudIds.add(cp.id);
       const lp = byId.get(cp.id);
       if (!lp || cp.team || lp.team) {
-        if (lp && !lp.team && cp.team && loadPendingIds().includes(lp.id)) {
+        if (lp && !lp.team && cp.team && (loadPendingIds().includes(lp.id) ||
+            Date.parse(lp.updatedAt) > Date.parse(cp.team.joinBase || cp.updatedAt))) {
           remember(lp, lp);
           savePendingIds(loadPendingIds().filter(id => id !== lp.id));
         }
@@ -354,7 +521,7 @@
     return newerLocalToPush;
   }
 
-  async function studentLogin(className, code, pin) {
+  async function studentLogin(className, code, pin, refresh = false) {
     if (!isConfigured()) {
       const sess = window.WorkshopStore.loginStudent(code, pin, className);
       if (!sess) return { ok: false, error: '班別、代號或登入密碼不正確，請確認後再試一次！' };
@@ -365,11 +532,14 @@
     try {
       const res = await postAction('studentLogin', { className, code, pin });
       if (!res || !res.ok) {
-        setStatus('synced', '雲端已連線');
+        if (refresh) setStatus('error', '驗證失敗，請重新登入。');
+        else setStatus('synced', '雲端已連線');
         return { ok: false, error: res?.error || '班別、代號或登入密碼不正確！' };
       }
       if (res.publicConfig) applyPublicConfig(res.publicConfig);
       const sess = res.session;
+      sess.separateTeamUpdates = !!res.separateTeamUpdates;
+      sess.cloudTimes = Object.fromEntries((res.projects || []).map(p => [p.id, p.updatedAt || '']));
       sess.teamIds = (res.projects || []).filter(p => p.team).map(p => p.id);
       window.WorkshopStore.setSession(sess);
       setAuthSecret({ role: 'student', className: sess.className, code: sess.studentCode, pin });
@@ -377,12 +547,17 @@
       const toPush = mergeCloudProjectsIntoLocal(res.projects || [], p =>
         p.className === sess.className && String(p.studentCode || '').toUpperCase() === String(sess.studentCode || '').toUpperCase()
       );
-      for (const lp of toPush) {
+      startDrafts(res.projects || []);
+      for (const lp of refresh ? [] : toPush) {
         queueAndSaveProject(sess, lp);
       }
       setStatus('synced', '已同步個人雲端作品');
       return { ok: true, session: sess, source: 'cloud' };
     } catch (err) {
+      if (refresh) {
+        setStatus('offline', '載入失敗，原本畫面已保留。');
+        return { ok: false, error: '無法取得雲端最新版，請檢查網路再試。' };
+      }
       // Offline fallback to cached local roster if available
       const localSess = window.WorkshopStore.loginStudent(code, pin, className);
       if (localSess) {
@@ -408,6 +583,7 @@
         return { ok: false, error: res?.error || '教師切換碼不正確！' };
       }
       const Store = window.WorkshopStore;
+      independentEndpoint = res.separateTeamUpdates ? getEndpoint() : '';
       teamEndpoint = res.collaborationEnabled ? getEndpoint() : '';
       if (res.isEmptyCloud) {
         // Brand-new Google Sheet! Automatically upload teacher's existing local classes/roster so nothing is lost!
@@ -522,12 +698,32 @@
     });
   }
 
+  function recordSave(session, project, result, sent=project) {
+    const Store = window.WorkshopStore;
+    Store.advanceRevision(project, result);
+    if (!currentStudent(session)) return;
+    const accepted = Store.deepClone(sent);
+    if (project.team) accepted.team = Store.deepClone(project.team);
+    if (result.updatedAt) accepted.updatedAt=result.updatedAt;
+    bases.set(project.id,accepted);
+    if (disputed.get(project.id)?.length) {
+      const latest=Store.getProjectById(project.id);
+      remember(session,latest);
+    }
+    session.cloudTimes = session.cloudTimes || {};
+    if (result.updatedAt) session.cloudTimes[project.id] = result.updatedAt;
+    if (result.team && !session.teamIds?.includes(project.id)) {
+      session.teamIds = [...(session.teamIds || []), project.id];
+    }
+    Store.setSession(session);
+  }
+
   async function sendProject(session, project) {
     if (!isConfigured() || !project || project.isDemo) return { ok: true, skipped: true };
     const auth = getAuthSecret();
     setStatus('syncing', '正在同步作品至雲端...');
     try {
-      let res;
+      let res, sent;
       if (session && session.role === 'teacher') {
         const pin = (auth && auth.role === 'teacher' ? auth.teacherPin : '') || window.WorkshopStore.loadTeacherSettings().teacherPin || 'admin';
         res = await postAction('teacherSaveProject', { teacherPin: pin, project });
@@ -536,30 +732,77 @@
           setStatus('offline', '已存本機（重新登入即可恢復雲端同步）');
           return { ok: false, needsRelogin: true };
         }
-        res = await postAction('saveStudentProject', {
-          className: auth.className,
-          code: auth.code,
-          pin: auth.pin,
-          project
-        });
+        // A stale revision is expected while classmates type. Rebase the
+        // newest local edit (including keystrokes during the request) on the
+        // authorized server snapshot. Every retry still uses the revision guard.
+        for (let attempt=0;attempt<3;attempt++) {
+          if (!currentStudent(session)) return {ok:false};
+          sent=outgoing(project);
+          if (sent.team && !changed(sent)) {
+            if (!disputed.get(project.id)?.length) remember(session,project,true);
+            setStatus('synced',disputed.get(project.id)?.length ? '其他欄位已同步，同一格請選擇版本。' : '已同步雲端');
+            return {ok:true,skipped:true};
+          }
+          res=await postAction('saveStudentProject',{
+            className:auth.className, code:auth.code, pin:auth.pin, merge:true,
+            baseUpdatedAt:session.cloudTimes?.[project.id],project:sent
+          });
+          if (!currentStudent(session)) return {ok:false};
+          if (!res?.conflict) break;
+          let remote=res.latest;
+          if (!remote && !session.separateTeamUpdates) {
+            const snapshot=await postAction('studentLogin',{className:auth.className,code:auth.code,pin:auth.pin});
+            remote=snapshot.projects?.find(p=>p.id===project.id);
+          }
+          if (!remote || !bases.has(project.id) || !absorb(session,remote)) break;
+          project=window.WorkshopStore.getProjectById(project.id);
+          if (attempt===2) {
+            scheduleRetry(session,project.id);
+            setStatus('syncing','同學也在存檔，會自動再試。可以繼續打字。');
+            return res;
+          }
+        }
       }
       if (res && res.ok) {
-        window.WorkshopStore.advanceRevision(project, res);
-        if (project.team) remember(session, project, true);
+        const old=window.WorkshopStore.deepClone(project);
+        recordSave(session, project, res, sent);
+        if (old.team) {
+          // Re-key a newer local recovery to the acknowledged revision.
+          const latest=window.WorkshopStore.getProjectById(project.id);
+          if (latest?.team?.rev===res.rev && latest.updatedAt!==res.updatedAt && latest.updatedAt!==old.updatedAt) {
+            remember(session,latest);
+            remember(session,{...latest,team:old.team},true);
+          }
+          remember(session, old, true);
+        }
+        clearTimeout(retry.get(project.id));
+        retry.delete(project.id);
         const rest = loadPendingIds().filter(id => id !== project.id);
         savePendingIds(rest);
-        setStatus('synced', `已同步雲端 ${new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' })}`);
+        const currentTime = window.WorkshopStore.getProjectById(project.id)?.updatedAt;
+        if (projectPushTimers.has(project.id) || (currentTime && currentTime !== res.updatedAt && currentTime !== project.updatedAt)) {
+          setStatus('syncing', '還有新修改，正在同步…');
+          return res;
+        }
+        setStatus('synced', disputed.get(project.id)?.length ? '其他欄位已同步，同一格請選擇版本。' : `已同步雲端 ${new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' })}`);
         return res;
       }
       if (res?.conflict) {
-        remember(session, project);
-        alert(res.error + ' 這次修改已留在「我的作品」的備份區。');
+        remember(session,window.WorkshopStore.getProjectById(project.id) || project);
+        setStatus('error','共作權限或版本已變更，本機修改已保留。請確認名單。');
+        return res;
+      }
+      if (res?.retryable) {
+        scheduleRetry(session,project.id);
+        setStatus('syncing','正在排隊存檔，可以繼續輸入。');
+        return res;
       }
       setStatus('error', res?.error || '雲端同步失敗');
       return res || { ok: false };
     } catch (err) {
       if (project.team) {
-        setStatus('offline', '共作未同步，請到「我的作品」下載備份。');
+        scheduleRetry(session,project.id);
+        setStatus('offline', '共作已存本機，連線後會自動補傳。');
         return { ok: false, offline: true, error: err.message };
       }
       const q = loadPendingIds();
@@ -572,18 +815,24 @@
 
   function queueAndSaveProject(session, project) {
     if (!isConfigured() || !project || project.isDemo) return;
+    writeGeneration++;
     if (project.team) {
       try { remember(session, project); }
       catch (_) { setStatus('error', '本機空間不足，請下載備份。'); }
     }
     if (projectPushTimers.has(project.id)) clearTimeout(projectPushTimers.get(project.id));
     setStatus('syncing', '準備同步至雲端...');
-    const t = setTimeout(() => {
+    const save = () => {
+      if (composing) { projectPushTimers.set(project.id,setTimeout(save,800)); return; }
       projectPushTimers.delete(project.id);
+      pendingSince.delete(project.id);
       const latest = window.WorkshopStore.getProjectById(project.id) || project;
       pushProjectNow(session, latest);
-    }, 1200);
-    projectPushTimers.set(project.id, t);
+    };
+    // Even an uninterrupted stream of keystrokes should reach teammates.
+    if (!pendingSince.has(project.id)) pendingSince.set(project.id,Date.now());
+    const wait=project.team ? Math.max(0,Math.min(1200,pendingSince.get(project.id)+4500-Date.now())) : 1200;
+    projectPushTimers.set(project.id, setTimeout(save,wait));
   }
 
   async function deleteProject(session, projectId) {
@@ -648,8 +897,18 @@
         const saved = await sendProject(session, p);
         if (!saved.ok) return saved;
       }
-      const result = await sendArt(session, projectId, assetId, rec, p.team?.rev || '', p.team ? p.artAssets?.[assetId] : undefined);
-      if (result.ok) window.WorkshopStore.advanceRevision(p, result);
+      const result = await sendArt(session, projectId, assetId, rec, p.team?.rev || '', p.artAssets?.[assetId]);
+      if (result.ok) {
+        // The upload acknowledges one image only. Text still in the save
+        // queue must not become a part of the acknowledged base yet.
+        const sent=window.WorkshopStore.deepClone(bases.get(projectId)||p);
+        if (p.team && p.artAssets?.[assetId]) {
+          sent.artAssets=sent.artAssets||{};
+          sent.artAssets[assetId]={...p.artAssets[assetId],
+            driveOriginalId:result.originalFileId||'',driveEditedId:result.editedFileId||''};
+        }
+        recordSave(session, p, result, sent);
+      }
       return result;
     });
   }
@@ -662,7 +921,7 @@
     try {
       const uploadOrig = rec.originalDataUrl ? await prepareUploadDataUrl(rec.originalDataUrl) : '';
       const res = await postAction('uploadArt', {
-        auth, rev, assetMeta,
+        auth, rev, assetMeta, baseUpdatedAt: session?.cloudTimes?.[projectId],
         projectId,
         assetId,
         fileName: rec.fileName || `${assetId}.jpg`,
@@ -725,8 +984,15 @@
     flushPendingQueue();
   });
 
+  // A restored tab already has its last saved screen in local storage.
+  // Never guess a common ancestor for an unsent recovery.
+  const restored=window.WorkshopStore.getSession();
+  if (restored?.role==='student' && getAuthSecret()?.role==='student' && isConfigured()) {
+    const pending=new Set(recoveries(restored).map(p=>p.id).concat(loadPendingIds()));
+    startDrafts(window.WorkshopStore.listProjectsForSession(restored).filter(p=>!pending.has(p.id)));
+  }
   window.CloudSync = {
-    supportsTeams, setCollaborators, recoveries, remember, finishSaves,
+    onDraft, choices, resolveChoice, supportsTeams, separateTeams, setCollaborators, checkStudent, busy, recoveries, remember, finishSaves,
     DEFAULT_CLOUD_URL,
     absorbUrlParam,
     getEndpoint,
