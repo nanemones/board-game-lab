@@ -427,25 +427,51 @@
     return { frontPages, backPages, imp };
   }
 
-  async function renderBoardPage(project, dpi) {
+  // Keep the original print fills for projects without an explicit setting.
+  function tileTransparency(project, special=false) {
+    const value=project.printOptions?.tileTransparency;
+    if (Number.isFinite(value)) return Math.min(100,Math.max(0,Math.round(value)));
+    return project.templateId==='A' ? (special ? 15 : 22) : project.templateId==='B' ? 14 : 12;
+  }
+
+  // Fetch just this board via the authorized local / Drive path. The previous
+  // bulk cache path missed original art uploaded on another student's device.
+  async function boardImage(project) {
+    const id=project.templateId+'-BOARD-01';
+    const rec=await window.WorkshopStore.getArtBlob(project.id,id);
+    const src=rec?.editedDataUrl || rec?.originalDataUrl;
+    if (!src) return null;
+    return window.ArtManager.loadImage(src);
+  }
+
+  // Both preview and PDF use the same dimensions and layer order. Never
+  // change the opacity of grid lines, game text or the original image file.
+  function drawBoard(canvas,project,dpi,bgImg,preview=false) {
     const bc = window.RulesEngine.getBoardConfig(project);
     const sheet = { widthMm: bc.widthMm || 210, heightMm: bc.heightMm || 297 };
     const d = dpi || 200; // 200-300 DPI safe memory on iPad for A3 / custom large boards
     const pxW = mmToPx(sheet.widthMm, d);
     const pxH = mmToPx(sheet.heightMm, d);
-    const canvas = document.createElement('canvas');
     canvas.width = pxW; canvas.height = pxH;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = '#f7f6ed';
     ctx.fillRect(0, 0, pxW, pxH);
 
-    const imgs = await loadProjectArtImages(project);
-    const bgImg = imgs[`${project.templateId}-BOARD-01`];
+    const custom=Number.isFinite(project.printOptions?.tileTransparency);
+    const alpha=1-tileTransparency(project)/100;
+    const terrainAlpha=1-tileTransparency(project,true)/100;
     if (bgImg) {
       ctx.save();
-      ctx.globalAlpha = 0.82;
+      ctx.globalAlpha = custom ? 1 : 0.82;
       ctx.drawImage(bgImg, 0, 0, pxW, pxH);
       ctx.restore();
+    } else if (preview) {
+      // Neutral transparency checker. Never included in an exported page.
+      const size=Math.max(8,Math.round(Math.min(pxH,pxW)/14));
+      ctx.fillStyle='#ddebe5';
+      ctx.fillRect(0,0,pxW,pxH);
+      ctx.fillStyle='#9dc0b4';
+      for(let y=0;y<pxH;y+=size) for(let x=(y/size%2)*size;x<pxW;x+=2*size) ctx.fillRect(x,y,size,size);
     }
 
     const pad = mmToPx(12, d);
@@ -456,6 +482,17 @@
     ctx.font = `800 ${mmToPx(Math.min(8, Math.max(5, sheet.widthMm * 0.032)), d)}px ${printFont}`;
     ctx.fillText(`${project.world?.gameName || '我的生態桌遊棋盤'}（${project.templateId === 'A' ? bc.gridLabel : `${bc.mapTilesCount}格`}・${bc.widthCm}×${bc.heightCm}cm）`, pad + mmToPx(5, d), pad + hdrH * 0.68);
 
+    const label=(text,x,y)=>{
+      if (custom && alpha<.65) {
+        ctx.save();
+        ctx.lineJoin='round';
+        ctx.strokeStyle='rgba(255,255,255,.96)';
+        ctx.lineWidth=Math.max(2,mmToPx(.85,d));
+        ctx.strokeText(text,x,y);
+        ctx.restore();
+      }
+      ctx.fillText(text,x,y);
+    };
     const areaY = pad + hdrH + mmToPx(5, d);
     const areaW = pxW - pad * 2;
     const areaH = pxH - areaY - pad;
@@ -469,7 +506,7 @@
       (project.components.terrainCells || []).forEach(tc => { tMap[`${tc.r},${tc.c}`] = tc.type; });
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          ctx.fillStyle = tMap[`${r},${c}`] ? 'rgba(219,234,254,0.85)' : 'rgba(255,255,255,0.78)';
+          ctx.fillStyle = tMap[`${r},${c}`] ? `rgba(219,234,254,${terrainAlpha})` : `rgba(255,255,255,${alpha})`;
           ctx.fillRect(gx + c * cellS, gy + r * cellS, cellS, cellS);
           ctx.strokeStyle = '#153e34';
           ctx.lineWidth = Math.max(3, mmToPx(0.8, d));
@@ -477,7 +514,7 @@
           if (tMap[`${r},${c}`]) {
             ctx.fillStyle = '#1d4e89';
             ctx.font = `700 ${Math.min(mmToPx(6, d), Math.round(cellS * 0.22))}px ${printFont}`;
-            ctx.fillText(window.RulesEngine.terrainName(tMap[`${r},${c}`]), gx + c * cellS + 10, gy + r * cellS + cellS / 2);
+            label(window.RulesEngine.terrainName(tMap[`${r},${c}`]), gx + c * cellS + 10, gy + r * cellS + cellS / 2);
           }
         }
       }
@@ -490,36 +527,43 @@
         const r = Math.floor(idx / cols);
         const c = (r % 2 === 1 && project.answers.B01 === 's_path') ? (cols - 1 - (idx % cols)) : (idx % cols);
         const tx = pad + c * cw, ty = areaY + r * ch;
-        ctx.fillStyle = 'rgba(255,255,255,0.86)';
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
         ctx.fillRect(tx + 4, ty + 4, cw - 8, ch - 8);
         ctx.strokeStyle = '#1b6654';
         ctx.lineWidth = Math.max(2, mmToPx(0.5, d));
         ctx.strokeRect(tx + 4, ty + 4, cw - 8, ch - 8);
         ctx.fillStyle = '#142f2a';
         ctx.font = `800 ${mmToPx(4.2, d)}px ${printFont}`;
-        ctx.fillText(`${t.index}. ${t.label}`, tx + 12, ty + mmToPx(8, d));
+        label(`${t.index}. ${t.label}`, tx + 12, ty + mmToPx(8, d));
         ctx.font = `500 ${mmToPx(3.2, d)}px ${printFont}`;
-        wrapText(ctx, t.desc, tx + 12, ty + mmToPx(14, d), cw - 24, mmToPx(4.5, d), 3);
+        textLines(ctx,t.desc,cw-24,3).forEach((line,n)=>label(line,tx+12,ty+mmToPx(14,d)+n*mmToPx(4.5,d)));
       });
     } else {
       // Template E eco mission board
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
       ctx.fillRect(pad, areaY, areaW, areaH);
       ctx.strokeStyle = '#1d4e89';
       ctx.lineWidth = 4;
       ctx.strokeRect(pad, areaY, areaW, areaH);
       ctx.fillStyle = '#142f2a';
       ctx.font = `800 ${mmToPx(6, d)}px ${printFont}`;
-      ctx.fillText('🌿 生態健康值軌道 (0 失敗 ← 5 起始 → 8 滿分)', pad + mmToPx(8, d), areaY + mmToPx(16, d));
+      label('🌿 生態健康值軌道 (0 失敗 ← 5 起始 → 8 滿分)', pad + mmToPx(8, d), areaY + mmToPx(16, d));
       const bw = (areaW - mmToPx(16, d)) / 9;
       for (let i = 0; i <= 8; i++) {
         ctx.strokeRect(pad + mmToPx(8, d) + i * bw, areaY + mmToPx(22, d), bw, mmToPx(24, d));
-        ctx.fillText(String(i), pad + mmToPx(14, d) + i * bw, areaY + mmToPx(37, d));
+        label(String(i), pad + mmToPx(14, d) + i * bw, areaY + mmToPx(37, d));
       }
-      ctx.fillText('⏱️ 6 回合救援軌道與危機擺放區', pad + mmToPx(8, d), areaY + mmToPx(66, d));
+      label('⏱️ 6 回合救援軌道與危機擺放區', pad + mmToPx(8, d), areaY + mmToPx(66, d));
     }
 
-    return { widthMm: sheet.widthMm, heightMm: sheet.heightMm, pxW, pxH, jpegBytes: canvasToJpegBytes(canvas, 0.9) };
+    return {widthMm:sheet.widthMm,heightMm:sheet.heightMm,pxW,pxH};
+  }
+
+  async function renderBoardPage(project,dpi) {
+    const canvas=document.createElement('canvas');
+    const bgImg=await boardImage(project);
+    const page=drawBoard(canvas,project,dpi,bgImg);
+    return {...page,jpegBytes:canvasToJpegBytes(canvas,0.9)};
   }
 
   async function renderCoverPage(project, dpi) {
@@ -761,6 +805,7 @@
   }
 
   window.PrintExporter = {
+    tileTransparency, boardImage, drawBoard,
     computeImposition,
     buildCardListForProject,
     exportPdf,

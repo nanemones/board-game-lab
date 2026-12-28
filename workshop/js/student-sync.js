@@ -3,7 +3,7 @@
 (function () {
   const Cloud = window.CloudSync, Store = window.WorkshopStore;
   const fieldNames = {
-    gameName:'桌遊名稱', ecoConnection:'生態連結', playerGoal:'遊戲目標', tagline:'封面標語',
+    tileTransparency:'板塊透明度', gameName:'桌遊名稱', ecoConnection:'生態連結', playerGoal:'遊戲目標', tagline:'封面標語',
     themeCustom:'自訂場景', ecoTopicCustom:'自訂議題', theme:'主題場景', ecoTopic:'生態議題',
     place:'故事地點', event:'故事事件', role:'故事角色', action:'故事任務',
     diffFromTemplate:'與模板的差別', rulesChanged:'修改的規則', whyChanged:'修改原因', ecoConcept:'生態概念',
@@ -165,7 +165,7 @@
         const v=local ? mine : theirs;
         const row=document.createElement('div');
         const text=document.createElement('span');
-        const pretty = path[0]==='answers' && path.length===2 ?
+        const pretty = path[1]==='tileTransparency' ? (v==null?'預設':v+'%') : path[0]==='answers' && path.length===2 ?
           window.RulesEngine.getOption(window.RulesEngine.getTemplate(project.templateId),path[1],v)?.label : null;
         text.textContent=pretty || (typeof v==='object' && v!==null ?
           (v.fileName || (Array.isArray(v) ? v.map(x=>x?.name||x?.label||x?.version||(typeof x==='string'?x:'配件')).join('、') : '一組設定')) :

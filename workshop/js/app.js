@@ -817,6 +817,7 @@
     Object.assign(proj,next);
     // Never restart a live playtest or discard the student's crop or notes.
     if (state.step===5) {
+      decorateBoard(proj);
       const check=document.getElementById('rule-checks');
       if (check) {
         check.innerHTML=ruleChecks(proj,Rules.checkRules(proj,Store.loadTeacherSettings()));
@@ -834,6 +835,7 @@
     const html=state.step===2 ? renderStep2(proj,false) :
       state.step===3 ? renderStep3(proj,Store.loadTeacherSettings(),false) :
       state.step===4 ? renderStep4(proj,false) : null;
+    document.getElementById('tileTransparency')?.refreshBoard?.();
     repaintAfterInput=true;
     if (!html) return;
     const template=document.createElement('template');
@@ -848,6 +850,97 @@
     },120);
   });
   Cloud?.onDraft(applyDraft);
+
+  // One setting per project for all board views and the exported board.
+  function tileControls(proj,readOnly) {
+    if (![4,7,8].includes(state.step) || !Rules.getComponentSpecs(proj).boardNeeded) return '';
+    const t=Exporter.tileTransparency(proj);
+    return `<section class="tile-tools" aria-label="棋盤外觀">
+      <div class="tile-settings">
+        <div class="tile-title"><label for="tileTransparency">板塊透明度</label>
+          <output id="tile-value" for="tileTransparency">${t}%</output></div>
+        <p id="tile-help">往右拉，底圖會更清楚。格線和文字會保留。</p>
+        <input type="range" min="0" max="100" step="1" value="${t}" id="tileTransparency"
+          aria-describedby="tile-help" aria-valuetext="${t}%" ${readOnly?'disabled':''}>
+        <div class="tile-range"><span>0%　不透明</span><span>完全透明　100%</span></div>
+        <div class="tile-footer">
+          ${readOnly?'':'<button type="button" id="tile-reset" class="btn-sm">還原預設</button>'}
+          <span id="tile-info">正在載入底圖…</span>
+        </div>
+      </div>
+      <figure><canvas id="tile-preview" aria-label="棋盤與底圖預覽"></canvas>
+        <figcaption>棋盤預覽</figcaption></figure>
+    </section>`;
+  }
+
+  function decorateBoard(proj) {
+    const grid=document.querySelector('#wizard-step-body .play-grid, #wizard-step-body .map-editor-grid, #playtest-stage .mission-board');
+    if (!grid) return;
+    const src=proj.artAssets?.[proj.templateId+'-BOARD-01']?.thumbDataUrl;
+    const valid=typeof src==='string' && /^data:image\/(png|webp|jpe?g);base64,[a-z0-9+/=]+$/i.test(src);
+    grid.classList.toggle('with-board-art',valid);
+    grid.style.backgroundImage=valid ? 'url("'+src+'")' : '';
+    grid.style.setProperty('--tile-fill',(100-Exporter.tileTransparency(proj))+'%');
+    grid.style.setProperty('--special-fill',(100-Exporter.tileTransparency(proj,true))+'%');
+  }
+
+  function bindTiles(root,proj,readOnly) {
+    const input=root.querySelector('#tileTransparency');
+    if ([4,5].includes(state.step)) decorateBoard(proj);
+    if (!input) return;
+    const canvas=root.querySelector('#tile-preview'), value=root.querySelector('#tile-value');
+    const reset=root.querySelector('#tile-reset'), info=root.querySelector('#tile-info');
+    const asset=proj.templateId+'-BOARD-01';
+    let img=null, frame=0, stamp;
+    const draw=()=>{
+      frame=0;
+      if (!canvas.isConnected) return;
+      const bc=Rules.getBoardConfig(proj);
+      const dpi=25.4*960/Math.max(bc.widthMm,bc.heightMm,120);
+      Exporter.drawBoard(canvas,proj,dpi,img,true);
+    };
+    const refresh=()=>{
+      const t=Exporter.tileTransparency(proj);
+      input.value=t;
+      value.textContent=t+'%';
+      input.setAttribute('aria-valuetext',t+'%');
+      if (reset) reset.disabled=!Number.isFinite(proj.printOptions?.tileTransparency);
+      decorateBoard(proj);
+      if (!frame) frame=requestAnimationFrame(draw);
+    };
+    async function load() {
+      const key=stamp=proj.artAssets?.[asset]?.updatedAt || '';
+      img=null;
+      info.textContent='正在載入底圖…';
+      let image=null;
+      try { image=await Exporter.boardImage(proj); } catch (_) {}
+      if (!canvas.isConnected || stamp!==key) return;
+      img=image;
+      info.textContent=img ? '這個設定會套用到棋盤 PDF。' : proj.artAssets?.[asset] ?
+        '底圖未載入。請確認連線與第 6 關原圖，格紋不會印出。' : '可在第 6 關上傳底圖。預覽格紋不會印出。';
+      refresh();
+    }
+    input.refreshBoard=()=>{
+      if (stamp!==(proj.artAssets?.[asset]?.updatedAt || '')) load();
+      refresh();
+    };
+    if (!readOnly) {
+      input.oninput=()=>{
+        proj.printOptions ||= {};
+        proj.printOptions.tileTransparency=Number(input.value);
+        refresh();
+        autoSave(proj);
+      };
+      reset.onclick=()=>{
+        if (proj.printOptions) delete proj.printOptions.tileTransparency;
+        refresh();
+        autoSave(proj);
+      };
+    }
+    refresh();
+    load();
+    document.fonts?.ready.then(()=>{ if (canvas.isConnected) refresh(); });
+  }
 
   function renderWizard(root) {
     const proj = currentProject();
@@ -877,6 +970,7 @@
     else if (state.step === 7) stepBody = renderStep7(proj, settings);
     else stepBody = renderStep8(proj, settings, readOnly);
 
+    stepBody=tileControls(proj,readOnly)+stepBody;
     root.innerHTML = `
       ${readOnly ? `<div class="alert alert-warn">👀 <strong>示範作品唯讀檢視模式：</strong>你正在體驗《${esc(proj.world?.gameName)}》（所有步驟、規則書、試玩與預算皆可自由探索）。若要建立自己的作品，請登入學生代號！</div>` : ''}
       ${!readOnly && Cloud?.isConfigured() ? window.StudentSync?.panel(state.session) || '' : teamBanner(proj)}
@@ -935,6 +1029,7 @@
     document.getElementById('wiz-print-art').onclick = () => Art.printPersonalizedArtWorksheet(proj, 'grid-4');
 
     bindStepEvents(root, proj, settings, readOnly);
+    bindTiles(root,proj,readOnly);
     bindFixLinks(root);
   }
 
@@ -2382,6 +2477,7 @@
         if (!b || b.disabled) return;
         Play.handleAction(state.playSession, b.dataset, () => {
           stage.innerHTML = Play.renderHtml(state.playSession);
+          decorateBoard(proj);
         });
       };
     }

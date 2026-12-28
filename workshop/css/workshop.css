@@ -902,3 +902,41 @@ button.fix-warn, button.fix-warn:hover { color:#7b4b00; background:#fff3c7; }
 .fix-focus { outline:4px solid #aa5400 !important; outline-offset:4px; box-shadow:0 0 0 8px #ffebaf !important; scroll-margin:6rem 0 2rem; }
 #fix-back { position:sticky; top:6rem; margin-bottom:.7rem; z-index:4; background:var(--pine); color:#fff; }
 @media(max-width:650px){ button.fix-link { flex-wrap:wrap; gap:.25rem; } .fix-arrow { margin-left:auto; } #fix-back {top:.4rem;} }
+
+/* Tile transparency affects the paper fill only. Keep labels and game
+   indicators fully opaque, including on touch devices. */
+.tile-tools { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:1rem 1.5rem;background:#f2f8f3;border:1.5px solid #b1d2bf;border-radius:16px;padding:1rem 1.2rem;margin-bottom:1rem; }
+.tile-settings { min-width:0; }
+.tile-title,.tile-range,.tile-footer { display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap; }
+.tile-title label { margin:0;font-size:1.22rem;font-weight:800;color:var(--pine); }
+#tile-value { color:var(--pine);background:#dceee2;border-radius:10px;font-size:1.25rem;font-weight:800;min-width:4.4rem;text-align:center; }
+#tile-help { margin:.5rem 0 .15rem; }
+#tileTransparency { display:block;min-height:44px;width:100%;margin:0;padding:0;cursor:pointer;accent-color:var(--teal); }
+.tile-range,.tile-footer,.tile-tools figcaption { font-size:var(--detail);color:#335a50; }
+.tile-footer { margin-top:1rem;justify-content:flex-start;gap:.75rem; }
+#tile-info { flex:1 1 11rem; }
+.tile-tools figure { margin:0;text-align:center;min-width:0; }
+#tile-preview { display:block;width:auto;max-width:100%;max-height:14rem;margin:0 auto .4rem;box-shadow:0 2px 8px #143f302b; }
+.with-board-art { background-position:center;background-size:100% 100%;background-repeat:no-repeat; }
+.with-board-art .play-cell,.with-board-art .map-tile-btn {
+  background-color:color-mix(in srgb,var(--paper-color,#fff) var(--fill,var(--tile-fill)),transparent);
+  text-shadow:0 1px 2px white,0 -1px 2px white,1px 0 2px white,-1px 0 2px white;
+}
+.with-board-art .p0 { --paper-color:#e8f3ff; }
+.with-board-art .p1 { --paper-color:#fff1e6; }
+.with-board-art .t-start,.with-board-art .t-finish { --paper-color:#dcfce7; }
+.with-board-art .t-event,.with-board-art .terrain-river { --paper-color:#dbeafe; }
+.with-board-art .t-reward,.with-board-art .t-forward,.with-board-art .t-resource,.with-board-art .terrain-forest { --paper-color:#dcfce7; }
+.with-board-art .t-crisis,.with-board-art .t-backward { --paper-color:#fef2f2; }
+.with-board-art .t-rest,.with-board-art .t-shop,.with-board-art .t-portal,.with-board-art .terrain-safe_zone { --paper-color:#fef9c3; }
+.with-board-art .terrain-rock { --paper-color:#d6d3d1; }
+.with-board-art [class*="terrain-"] { --fill:var(--special-fill); }
+.with-board-art .play-cell.legal { --paper-color:#dcfce7; box-shadow:inset 0 0 0 3px #15803d,inset 0 0 0 5px #fff; }
+.with-board-art .piece-dir-dot { text-shadow:none; }
+.with-board-art .map-tile-btn:disabled { opacity:1; }
+.with-board-art.mission-board { background-color:white;box-shadow:inset 0 0 0 100vmax color-mix(in srgb,#ebf6ff var(--tile-fill),transparent);text-shadow:0 0 3px #fff,0 0 4px #fff; }
+@media(max-width:700px) {
+  .tile-tools {grid-template-columns:1fr;padding:.8rem;gap:.8rem;}
+  .tile-footer { margin-top:.6rem; }
+  #tile-preview { max-height:11rem; }
+}

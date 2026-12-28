@@ -959,7 +959,7 @@
     const resCls = fx.res === 'dmg' ? 'anim-hp-dmg' : (fx.res === 'heal' ? 'anim-hp-heal' : '');
     return `${unsupHtml}
       ${fx.banner ? `<div class="fx-banner">${esc(fx.banner)}</div>` : ''}
-      <div class="alert ${st.outcome === 'win' ? 'alert-ok anim-win-pop' : (st.outcome === 'lose' ? 'alert-err anim-hit-shake' : 'alert-info')}">
+      <div class="alert mission-board ${st.outcome === 'win' ? 'alert-ok anim-win-pop' : (st.outcome === 'lose' ? 'alert-err anim-hit-shake' : 'alert-info')}">
         <strong>第 ${st.round}/${st.maxRounds} 回合</strong> ｜
         <span class="${hpCls}">🌿 生態健康：<strong>${st.health}/${st.maxHealth}</strong></span> ｜
         <span class="${resCls}">📦 共用資源：<strong>${st.resources}</strong></span> ｜
