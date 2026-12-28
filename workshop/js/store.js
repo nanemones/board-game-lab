@@ -331,11 +331,13 @@
 
   const norm = value => String(value || '').trim().toUpperCase();
   const shared = p => !!p?.team?.members?.length;
+  // Review data is owned by the teacher. Keep the full record for recovery.
+  const isTrashed = p => !!p?.teacherReview?.trashedAt && !p.isDemo;
   function designers(p) {
     return [p.designerName || p.studentCode, ...(p.team?.members || []).map(m => m.displayName || m.code)].join('、');
   }
   function canEdit(p, session) {
-    if (!session || !p || p.isDemo) return false;
+    if (!session || !p || p.isDemo || isTrashed(p)) return false;
     if (session.role === 'teacher') return true;
     if (session.role !== 'student' || !session.studentCode || p.className !== session.className) return false;
     if (p.team && window.CloudSync?.isConfigured() && !session.teamIds?.includes(p.id)) return false;
@@ -362,6 +364,7 @@
     const list = loadAllProjects();
     const idx = list.findIndex(p => p.id === project.id);
     const prev = working.get(project.id) || list[idx];
+    if (isTrashed(list[idx]) || isTrashed(project)) throw new Error('作品已在回收桶，請找老師還原。');
     if (actorSession?.role === 'student') {
       if (!canEdit(prev || project, actorSession) || (!prev && project.team)) {
         throw new Error('你沒有這份作品的編輯權限，請重新登入。');
@@ -391,6 +394,7 @@
     const target = list.find(p => p.id === projectId);
     if (!target) return false;
     if (target.isDemo) throw new Error('系統示範作品不可刪除。');
+    if (isTrashed(target)) throw new Error('這份作品已在教師回收桶。');
     if (actorSession && actorSession.role === 'student' && (!canEdit(target, actorSession) || shared(target))) {
       throw new Error('只能刪除自己的個人草稿，共同作品請先找老師。');
     }
@@ -399,7 +403,7 @@
   }
 
   function listProjectsForSession(session) {
-    const all = loadAllProjects();
+    const all = loadAllProjects().filter(p=>!isTrashed(p));
     if (!session) return [];
     if (session.role === 'teacher') return all;
     return all.map(p=>working.has(p.id) ? deepClone(working.get(p.id)) : p).filter(p => canEdit(p, session));
@@ -624,7 +628,7 @@
     loadAllProjects,
     saveAllProjects,
     getProjectById,
-    shared, designers, canEdit, advanceRevision, startDrafts, installDraft,
+    shared, designers, isTrashed, canEdit, advanceRevision, startDrafts, installDraft,
     upsertProject,
     deleteProject,
     listProjectsForSession,

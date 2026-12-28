@@ -83,7 +83,7 @@
     const Store = window.WorkshopStore;
     const target = Store.getProjectById(p.id);
     const changed = '共作名單已變更。請同步全班最新進度，核對成員再儲存。';
-    if (Store.getSession()?.role !== 'teacher' || !target || target.isDemo || !sameRoster(target, p))
+    if (Store.getSession()?.role !== 'teacher' || !target || target.isDemo || Store.isTrashed(target) || !sameRoster(target, p))
       throw new Error(changed);
     let next;
     if (isConfigured()) {
@@ -179,6 +179,15 @@
     if (!currentStudent(session) || !remote?.team?.rev || remote.className!==session.className) return false;
     const id=remote.id, local=Store.getProjectById(id), base=bases.get(id);
     const member = {...session,teamIds:[id]};
+    if (Store.isTrashed(remote)) {
+      if (!Store.canEdit({...remote,teacherReview:null},member)) return false;
+      if (local && !Store.isTrashed(local) && (changed(local) || disputed.get(id)?.length)) remember(session,local);
+      Store.installDraft(remote);
+      bases.set(id,Store.deepClone(remote));
+      disputed.delete(id);
+      announce(remote);
+      return true;
+    }
     if (!Store.canEdit(remote,member) || (base && (base.studentCode!==remote.studentCode ||
         base.className!==remote.className || base.team?.rev!==local?.team?.rev))) return false;
     if (!base && local && (recoveries(session).some(p=>p.id===id) ||
@@ -223,6 +232,10 @@
     const known=Store.listProjectsForSession(session).filter(p=>p.team && bases.has(p.id)).map(p=>({
       id:p.id,rev:p.team.rev,membersRev:p.team.membersRev||''
     }));
+    // Acknowledge hidden revisions without repeatedly fetching their artwork.
+    for (const p of bases.values()) {
+      if (p.team && Store.isTrashed(p)) known.push({id:p.id,rev:p.team.rev,membersRev:p.team.membersRev||''});
+    }
     const res=modern ? await postAction('studentSyncState',{...login,tab,projectId,focus,leave,known},endpoint)
       : await postAction('studentLogin',login,endpoint);
     if (leave || getEndpoint()!==endpoint || !currentStudent(session)) return {skipped:true};
@@ -243,10 +256,11 @@
       if (!absorb(session,p)) continue;
       applied=true;
       const next=Store.getProjectById(p.id);
-      if (changed(outgoing(next))) queueAndSaveProject(session,next);
+      if (!Store.isTrashed(next) && changed(outgoing(next))) queueAndSaveProject(session,next);
     }
     if (applied && !busy()) setStatus('synced','已同步雲端');
-    return {ok:true,teams:res.teams,fields:res.fields,applied};
+    const teams=res.teams.filter(t=>!Store.isTrashed(bases.get(t.id)));
+    return {ok:true,teams,fields:res.fields,applied};
   }
 
   function notify() {
@@ -492,6 +506,16 @@
       if (!cp || !cp.id || cp.isDemo) return;
       seenCloudIds.add(cp.id);
       const lp = byId.get(cp.id);
+      if (Store.isTrashed(cp) || Store.isTrashed(lp)) {
+        // A newer offline copy must not put a trashed work back into circulation.
+        if (lp && !Store.isTrashed(lp) && (loadPendingIds().includes(lp.id) ||
+            Date.parse(lp.updatedAt)>Date.parse(cp.updatedAt))) {
+          remember(lp,lp);
+          savePendingIds(loadPendingIds().filter(id=>id!==lp.id));
+        }
+        byId.set(cp.id,cp);
+        return;
+      }
       if (!lp || cp.team || lp.team) {
         if (lp && !lp.team && cp.team && (loadPendingIds().includes(lp.id) ||
             Date.parse(lp.updatedAt) > Date.parse(cp.team.joinBase || cp.updatedAt))) {
@@ -512,7 +536,7 @@
 
     // Also keep local non-demo projects not yet uploaded to cloud
     localAll.forEach(lp => {
-      if (!lp.isDemo && !lp.team && scopeFn(lp) && !seenCloudIds.has(lp.id)) {
+      if (!lp.isDemo && !Store.isTrashed(lp) && !lp.team && scopeFn(lp) && !seenCloudIds.has(lp.id)) {
         newerLocalToPush.push(lp);
       }
     });
@@ -755,6 +779,10 @@
             remote=snapshot.projects?.find(p=>p.id===project.id);
           }
           if (!remote || !bases.has(project.id) || !absorb(session,remote)) break;
+          if (window.WorkshopStore.isTrashed(remote)) {
+            setStatus('synced','老師已將作品移至回收桶，本機修改已保留。');
+            return {ok:false,trashed:true};
+          }
           project=window.WorkshopStore.getProjectById(project.id);
           if (attempt===2) {
             scheduleRetry(session,project.id);
@@ -833,6 +861,47 @@
     if (!pendingSince.has(project.id)) pendingSince.set(project.id,Date.now());
     const wait=project.team ? Math.max(0,Math.min(1200,pendingSince.get(project.id)+4500-Date.now())) : 1200;
     projectPushTimers.set(project.id, setTimeout(save,wait));
+  }
+
+  // Keep the ID, drawings and original review together. The existing server
+  // preserves teacherReview on student saves, including those from older tabs.
+  async function setProjectTrashed(project, trashed, endpoint) {
+    const Store=window.WorkshopStore;
+    const teacher=Store.getSession();
+    const stale='作品或登入狀態已更新。請同步最新進度後再確認。';
+    if (teacher?.role!=='teacher' || !project?.id || project.isDemo ||
+        typeof trashed!=='boolean' || Store.isTrashed(project)===trashed) throw new Error(stale);
+    const current=()=>{
+      const session=Store.getSession();
+      const rows=Store.loadAllProjects();
+      const matches=rows.filter(p=>p.id===project.id);
+      if (session?.role!=='teacher' || session.loginAt!==teacher.loginAt || getEndpoint()!==endpoint ||
+          matches.length!==1 || !Merge.equal(matches[0],project) || writes.has(project.id) ||
+          projectPushTimers.has(project.id) || loadPendingIds().includes(project.id)) throw new Error(stale);
+      return rows;
+    };
+    current();
+    const next=Store.deepClone(project);
+    next.teacherReview ||= {status:next.status || 'draft',history:[]};
+    next.updatedAt=Store.nowIso();
+    if (trashed) next.teacherReview.trashedAt=next.updatedAt;
+    else delete next.teacherReview.trashedAt;
+    if (endpoint) {
+      const auth=getAuthSecret();
+      if (auth?.role!=='teacher' || !auth.teacherPin) throw new Error('請重新登入教師後台。');
+      const teacherPin=auth.teacherPin;
+      const snapshot=await postAction('teacherLoadAll',{teacherPin},endpoint);
+      if (!snapshot?.ok) throw new Error(snapshot?.error || '無法核對雲端作品。');
+      const matches=snapshot.projects?.filter(p=>p.id===project.id);
+      if (matches?.length!==1 || !Merge.equal(matches[0],project)) throw new Error(stale);
+      current();
+      const result=await postAction('teacherSaveProject',{teacherPin,project:next},endpoint);
+      if (!result?.ok || result.skipped) throw new Error(result?.error || '雲端尚未確認，請同步最新進度。');
+      if (result.updatedAt) next.updatedAt=result.updatedAt;
+      if (result.team) next.team=result.team;
+    }
+    Store.saveAllProjects(current().map(p=>p.id===project.id ? next : p));
+    return next;
   }
 
   async function deleteProject(session, projectId) {
@@ -1011,6 +1080,7 @@
     teacherLoadAll,
     teacherSaveSettings,
     teacherSaveProject,
+    setProjectTrashed,
     queueAndSaveProject,
     pushProjectNow,
     deleteProject,

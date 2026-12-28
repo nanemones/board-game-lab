@@ -808,6 +808,11 @@
   let openDraft=null, repaintAfterInput=false;
   function applyDraft(next) {
     if (state.session?.role!=='student' || refreshing) return;
+    if (Store.isTrashed(next) && state.view==='wizard' && openDraft?.id===next.id) {
+      state.playSession=null;
+      go('my_projects');
+      return;
+    }
     if (state.view==='my_projects') { render(); return; }
     if (state.view!=='wizard' || openDraft?.id!==next.id) return;
     const proj=openDraft, focused=document.activeElement;

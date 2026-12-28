@@ -408,6 +408,31 @@ button.entry-card {
 .data-table th { background: #eaf3ee; color: var(--pine); font-weight: 700; }
 .table-scroll .data-table { min-width: 42rem; }
 .table-scroll th { white-space: nowrap; }
+.work-overview :is(th,td):last-child { position:sticky;right:0;box-shadow:-1px 0 var(--line); }
+.work-overview td:last-child { background:#fff; }
+.work-overview .data-table :is(td,th) { padding-inline:.35rem; }
+.work-overview td:nth-child(4),.work-overview td:nth-child(5),.work-overview td:nth-child(7),
+.work-overview td:nth-child(10) .badge { white-space:nowrap; }
+.work-overview tr > td:first-child .badge,.work-overview td[data-heading="最後更新"] {white-space:nowrap;}
+.work-overview tr > td:nth-child(3) { min-width:6rem;overflow-wrap:anywhere; }
+.work-actions { display:grid;gap:.5rem;min-width:3.8rem; }
+.work-actions button { white-space:nowrap;padding:.35rem .55rem; }
+.work-confirm { width:min(28rem,94vw);max-height:90dvh;overflow:auto;color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:1.2rem;overflow-wrap:anywhere; }
+.work-confirm::backdrop { background:#09282180; }
+.work-confirm h3 { margin-top:0; }
+.work-confirm [role="alert"] { color:var(--danger); }
+.work-confirm-buttons {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.75rem;margin-top:1rem;}
+.work-confirm-buttons [hidden] {display:none;}
+@media(max-width:700px) {
+  .work-overview .data-table,.work-overview tbody { display:block;min-width:0; }
+  .work-overview thead { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden; }
+  .work-overview tr { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;margin-bottom:.9rem;padding:.45rem;border:1px solid var(--line);border-radius:.75rem; }
+  .work-overview .data-table td { display:block;border:none;overflow-wrap:anywhere;min-width:0; }
+  .work-overview tr td:nth-child(3) { grid-row:1;grid-column:1/-1;border-bottom:1px solid var(--line); }
+  .work-overview td[data-heading]::before { content:attr(data-heading);display:block;color:var(--muted);font-size:var(--detail); }
+  .work-overview tr td:last-child { position:static;grid-column:1/-1;box-shadow:none; }
+  .work-actions { grid-auto-flow:column;grid-auto-columns:1fr; }
+}
 .preview-card-shell, .crop-stage-wrap, input, select { max-width: 100%; }
 .grid-2 > *, .grid-3 > *, .grid-4 > *, .grid-5 > * { min-width: 0; }
 #tpl-preview-panel { scroll-margin-top: 6rem; }

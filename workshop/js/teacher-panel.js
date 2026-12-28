@@ -14,11 +14,12 @@
   let activeTab = 'overview';
   let reviewingId = null;
   let filterClass = 'ALL';
+  let showTrash = false;
   let rosterClassFilter = 'ALL';
   let exportClassFilter = 'ALL';
   let batchSheet = 'A3';
   let batchBleed = 3;
-  let selectedForPrint = new Set();
+  let selectedForPrint = null;
 
   function esc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,7 +37,10 @@
 
   function render(container, session, onExit) {
     const settings = window.WorkshopStore.loadTeacherSettings();
-    const allProjects = window.WorkshopStore.loadAllProjects();
+    const records = window.WorkshopStore.loadAllProjects();
+    const allProjects = records.filter(p=>!window.WorkshopStore.isTrashed(p));
+    const trash = records.filter(window.WorkshopStore.isTrashed);
+    trash.forEach(p=>selectedForPrint?.delete(p.id));
 
     const tabBtns = [
       ['overview', '📋 學生進度總覽'],
@@ -50,7 +54,7 @@
     ].map(([id, lbl]) => `<button type="button" class="tab-btn ${activeTab === id ? 'active' : ''}" data-t-tab="${id}">${lbl}</button>`).join('');
 
     let body = '';
-    if (activeTab === 'overview') body = renderOverview(allProjects, settings);
+    if (activeTab === 'overview') body = renderOverview(allProjects, settings, trash);
     else if (activeTab === 'collaboration') body = '<section id="team-panel"></section>';
     else if (activeTab === 'roster') body = renderRosterManager(settings);
     else if (activeTab === 'cloud') body = renderCloudConfig(settings);
@@ -86,13 +90,14 @@
         <div id="teacher-tab-body">${body}</div>
       </div>`;
 
-    bindEvents(container, session, settings, allProjects, onExit);
+    bindEvents(container, session, settings, allProjects, onExit, trash);
   }
 
-  function renderOverview(projects, settings) {
+  function renderOverview(projects, settings, trash) {
     const classes = settings.classes || ['生態選修A班'];
-    const filtered = projects.filter(p => {
+    const filtered = showTrash ? trash : projects.filter(p => {
       if (filterClass === 'ALL') return true;
+      if (filterClass === 'STUDENTS') return !p.isDemo;
       if (filterClass === 'DEMO') return !!p.isDemo;
       return !p.isDemo && (p.className || '生態選修A班') === filterClass;
     });
@@ -109,32 +114,40 @@
         <td><strong>${esc(p.studentCode)}</strong><br><span style="font-size:var(--detail);color:var(--muted);">${esc(window.WorkshopStore.designers(p))}</span></td>
         <td><strong>${esc(p.world?.gameName || '未命名')}</strong><br><span style="font-size:var(--detail);">版本 ${esc(p.version || 'V1')}</span></td>
         <td>模板 ${esc(p.templateId)}</td>
-        <td>STEP 0${p.currentStep || 1}</td>
-        <td><span class="badge ${check.summary.error ? 'badge-err' : 'badge-ok'}">過${check.summary.pass}/警${check.summary.warn}/錯${check.summary.error}</span></td>
-        <td>${(p.playtests || []).length} 次</td>
-        <td>${artDone} / ${artList.length}</td>
-        <td><strong style="color:${budget.overBudget ? 'var(--danger)' : 'var(--ok)'};">\$${budget.total}</strong></td>
+        <td>第 ${p.currentStep || 1} 關</td>
+        <td data-heading="規則檢查"><span class="badge ${check.summary.error ? 'badge-err' : 'badge-ok'}">過${check.summary.pass}/警${check.summary.warn}/錯${check.summary.error}</span></td>
+        <td data-heading="試玩">${(p.playtests || []).length} 次</td>
+        <td data-heading="美術進度">${artDone} / ${artList.length}</td>
+        <td data-heading="預估成本"><strong style="color:${budget.overBudget ? 'var(--danger)' : 'var(--ok)'};">\$${budget.total}</strong></td>
         <td>${statusBadge(st)}</td>
-        <td style="font-size:var(--detail);">${esc(window.WorkshopStore.formatTime(p.updatedAt))}</td>
-        <td><button type="button" class="btn-sm btn-primary" data-review-id="${esc(p.id)}">審核</button></td>
+        <td data-heading="最後更新" style="font-size:var(--detail);">${esc(window.WorkshopStore.formatTime(p.updatedAt)).replace(' ','<br>')}</td>
+        <td><div class="work-actions">
+          ${showTrash ? `<button type="button" class="btn-sm btn-primary" data-restore-work="${esc(p.id)}">還原</button>` :
+            `<button type="button" class="btn-sm btn-primary" data-review-id="${esc(p.id)}">審核</button>
+            ${p.isDemo ? '' : `<button type="button" class="btn-sm btn-danger" data-trash-work="${esc(p.id)}">刪除</button>`}`}
+        </div></td>
       </tr>`;
     }).join('');
 
     return `
       <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.8rem;">
-        <label style="font-weight:700;">篩選班別：</label>
+        ${showTrash ? `<strong>回收桶（${trash.length} 件）</strong>${trash.length ? '還原後，原作者和組員就能再次開啟作品。' : ''}` : `
+        <label for="t-overview-class-filter" style="font-weight:700;">篩選班別</label>
         <select id="t-overview-class-filter" style="width:auto;min-width:180px;">
           <option value="ALL" ${filterClass === 'ALL' ? 'selected' : ''}>全部班別＋示範（${projects.length} 件）</option>
+          <option value="STUDENTS" ${filterClass === 'STUDENTS' ? 'selected' : ''}>只看學生作品（${projects.filter(p=>!p.isDemo).length} 件）</option>
           ${classes.map(c => `<option value="${esc(c)}" ${filterClass === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           <option value="DEMO" ${filterClass === 'DEMO' ? 'selected' : ''}>僅顯示 5 份示範作品</option>
-        </select>
+        </select>`}
+        <button type="button" class="btn-sm" id="t-toggle-trash">${showTrash?'返回進度總覽':`回收桶（${trash.length} 件）`}</button>
       </div>
-      <div class="table-scroll">
+      <div id="t-work-notice" role="status"></div>
+      <div class="table-scroll work-overview">
         <table class="data-table">
           <thead>
             <tr><th>班別</th><th>學生代號／姓名</th><th>桌遊名稱</th><th>模板</th><th>進度</th><th>規則檢查</th><th>試玩</th><th>美術進度</th><th>預估成本</th><th>審核狀態</th><th>最後更新</th><th>操作</th></tr>
           </thead>
-          <tbody>${rows || '<tr><td colspan="12" style="text-align:center;color:var(--muted);">此班別目前尚無學生建立作品。</td></tr>'}</tbody>
+          <tbody>${rows || `<tr><td colspan="12" style="text-align:center;color:var(--muted);">${showTrash?'回收桶是空的。':'此班別目前尚無學生建立作品。'}</td></tr>`}</tbody>
         </table>
       </div>`;
   }
@@ -488,7 +501,7 @@
     const imp = window.PrintExporter.computeImposition(batchSheet, batchBleed, 4, 8, 63, 88);
     const a3CardSheets = stats.totalCards > 0 ? Math.ceil(stats.totalCards / 12) : 0;
     const sra3CardSheets = stats.totalCards > 0 ? Math.ceil(stats.totalCards / 18) : 0;
-    if (selectedForPrint.size === 0) projects.forEach(p => selectedForPrint.add(p.id));
+    if (!selectedForPrint) selectedForPrint=new Set(projects.map(p=>p.id));
 
     return `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;margin-bottom:0.8rem;">
@@ -624,7 +637,7 @@
       </div>`;
   }
 
-  function bindEvents(container, session, settings, allProjects, onExit) {
+  function bindEvents(container, session, settings, allProjects, onExit, trash) {
     const Store = window.WorkshopStore;
     const Cloud = window.CloudSync;
     if (activeTab === 'collaboration') window.WorkshopTeams.mount(container.querySelector('#team-panel'), settings, allProjects, PRECREATED_SHEET_URL);
@@ -636,7 +649,7 @@
 
     container.querySelector('#t-exit-btn').onclick = onExit;
     container.querySelector('#t-export-all-json').onclick = () => {
-      const payload = { exportedAt: Store.nowIso(), settings, projects: allProjects };
+      const payload = { exportedAt: Store.nowIso(), settings, projects: allProjects.concat(trash) };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       window.PrintExporter.triggerDownload(blob, `全班桌遊工坊備份_${new Date().toISOString().slice(0, 10)}.json`);
     };
@@ -771,11 +784,80 @@
     }
 
     container.querySelectorAll('[data-t-tab]').forEach(btn => {
-      btn.onclick = () => { activeTab = btn.dataset.tTab; render(container, session, onExit); };
+      btn.onclick = () => { activeTab = btn.dataset.tTab; showTrash=false; render(container, session, onExit); };
     });
 
     const ovFilter = container.querySelector('#t-overview-class-filter');
     if (ovFilter) ovFilter.onchange = () => { filterClass = ovFilter.value; render(container, session, onExit); };
+
+    const toggleTrash = container.querySelector('#t-toggle-trash');
+    if (toggleTrash) toggleTrash.onclick=()=>{
+      showTrash=!showTrash;
+      render(container,session,onExit);
+      container.querySelector('#t-toggle-trash').focus();
+    };
+    container.querySelectorAll('[data-trash-work],[data-restore-work]').forEach(btn=>{
+      btn.onclick=()=>{
+        const removing=btn.hasAttribute('data-trash-work');
+        const id=removing ? btn.dataset.trashWork : btn.dataset.restoreWork;
+        const work=(removing?allProjects:trash).find(p=>p.id===id);
+        if (session?.role!=='teacher' || !work || work.isDemo) return;
+        const endpoint=Cloud.getEndpoint();
+        const title=work.world?.gameName || '未命名';
+        const action=removing?'刪除':'還原';
+        const dialog=document.createElement('dialog');
+        dialog.className='work-confirm';
+        dialog.setAttribute('aria-labelledby','work-question');
+        dialog.innerHTML=`
+          <h3 id="work-question">確定要${action}《${esc(title)}》嗎？</h3>
+          <p>${esc(work.className || '未分班')}　${esc(work.studentCode)}　${esc(Store.designers(work))}<br>
+            模板 ${esc(work.templateId)}　${esc(work.version || 'V1')}　${statusBadge(work.teacherReview?.status || work.status)}<br>
+            最後更新　${esc(Store.formatTime(work.updatedAt))}</p>
+          <p>${removing ? '作品將移到回收桶，從學生清單、審核及送印清單移除。原稿和審核紀錄會保留，老師可以還原。' :
+            '還原後，學生可以重新開啟作品。若要送印，請重新核對勾選清單。'}</p>
+          ${Store.shared(work) ? '<p class="alert alert-warn">這是共同作品，操作會影響所有組員。</p>' : ''}
+          <p>${endpoint ? (removing?'請先讓學生同步並關閉這份作品，再確認刪除。':'同步後，原作者和組員就能看見作品。'):'目前是單機模式，只會更新這台裝置。'}</p>
+          <div role="alert" hidden></div>
+          <div class="work-confirm-buttons">
+            <button type="button" data-cancel-work autofocus>取消</button>
+            <button type="button" class="${removing?'btn-danger':'btn-primary'}" data-confirm-work>確認${action}</button>
+          </div>`;
+        const cancel=dialog.querySelector('[data-cancel-work]');
+        const submit=dialog.querySelector('[data-confirm-work]');
+        const error=dialog.querySelector('[role=alert]');
+        dialog.onclose=()=>dialog.remove();
+        dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault();};
+        cancel.onclick=()=>dialog.close();
+        submit.onclick=async()=>{
+          if (submit.disabled || !btn.isConnected) return;
+          cancel.disabled=submit.disabled=true;
+          submit.textContent='正在處理…';
+          try {
+            await Cloud.setProjectTrashed(work,removing,endpoint);
+          } catch (err) {
+            error.hidden=false;
+            error.textContent=err.message || '操作未完成，請同步最新進度。';
+            cancel.disabled=false;
+            cancel.textContent='關閉';
+            submit.hidden=true;
+            cancel.focus();
+            return;
+          }
+          dialog.close();
+          if (reviewingId===id) reviewingId=null;
+          selectedForPrint?.delete(id);
+          if (!btn.isConnected || Store.getSession()?.role!=='teacher') return;
+          const scroll=container.querySelector('.work-overview').scrollLeft;
+          render(container,session,onExit);
+          container.querySelector('.work-overview').scrollLeft=scroll;
+          const notice=container.querySelector('#t-work-notice');
+          notice.textContent=`《${title}》已${removing?'移至回收桶，可在回收桶還原。':'還原至學生進度總覽。'}`;
+          notice.className='alert alert-ok';
+        };
+        container.append(dialog);
+        dialog.showModal();
+      };
+    });
 
     const gotoRoster = container.querySelector('#t-goto-roster-btn');
     if (gotoRoster) gotoRoster.onclick = () => { activeTab = 'roster'; render(container, session, onExit); };
