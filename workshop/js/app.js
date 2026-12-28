@@ -858,8 +858,11 @@
     return `<section class="tile-tools" aria-label="棋盤外觀">
       <div class="tile-settings">
         <div class="tile-title"><label for="tileTransparency">板塊透明度</label>
-          <output id="tile-value" for="tileTransparency">${t}%</output></div>
-        <p id="tile-help">往右拉，底圖會更清楚。格線和文字會保留。</p>
+          <span class="tile-percent"><input type="number" id="tile-value" inputmode="numeric"
+            min="0" max="100" step="1" value="${t}" aria-label="自訂板塊透明度，百分比"
+            aria-describedby="tile-help tile-warning" ${readOnly?'disabled':''}>%</span></div>
+        <p id="tile-help">輸入 0 到 100 的整數，或拖動滑桿。數字越大，底圖越清楚，格線和文字會保留。</p>
+        <p id="tile-warning" role="status" hidden>請填 0 到 100 的整數，例如 37。這次輸入還沒套用。</p>
         <input type="range" min="0" max="100" step="1" value="${t}" id="tileTransparency"
           aria-describedby="tile-help" aria-valuetext="${t}%" ${readOnly?'disabled':''}>
         <div class="tile-range"><span>0%　不透明</span><span>完全透明　100%</span></div>
@@ -890,6 +893,7 @@
     if (!input) return;
     const canvas=root.querySelector('#tile-preview'), value=root.querySelector('#tile-value');
     const reset=root.querySelector('#tile-reset'), info=root.querySelector('#tile-info');
+    const warning=root.querySelector('#tile-warning');
     const asset=proj.templateId+'-BOARD-01';
     let img=null, frame=0, stamp;
     const draw=()=>{
@@ -902,7 +906,7 @@
     const refresh=()=>{
       const t=Exporter.tileTransparency(proj);
       input.value=t;
-      value.textContent=t+'%';
+      if (warning.hidden && value.valueAsNumber!==t) value.value=t;
       input.setAttribute('aria-valuetext',t+'%');
       if (reset) reset.disabled=!Number.isFinite(proj.printOptions?.tileTransparency);
       decorateBoard(proj);
@@ -925,11 +929,30 @@
       refresh();
     };
     if (!readOnly) {
-      input.oninput=()=>{
+      const setPercent=t=>{
         proj.printOptions ||= {};
-        proj.printOptions.tileTransparency=Number(input.value);
+        proj.printOptions.tileTransparency=t;
         refresh();
         autoSave(proj);
+      };
+      input.oninput=()=>setPercent(input.valueAsNumber);
+      value.onfocus=()=>value.select();
+      value.oninput=()=>{
+        warning.hidden=value.value!=='' && value.validity.valid;
+        value.setAttribute('aria-invalid',String(!warning.hidden));
+        if (warning.hidden) setPercent(value.valueAsNumber);
+      };
+      value.onblur=()=>{
+        warning.hidden=true;
+        value.removeAttribute('aria-invalid');
+        value.value=Exporter.tileTransparency(proj);
+      };
+      value.onkeydown=e=>{
+        if (e.key==='Enter') {
+          e.preventDefault();
+          if (warning.hidden) value.blur();
+          else value.select();
+        }
       };
       reset.onclick=()=>{
         if (proj.printOptions) delete proj.printOptions.tileTransparency;

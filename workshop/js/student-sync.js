@@ -34,6 +34,7 @@
   // labels authored by children, the clipboard or uploaded files.
   function keyFor(el) {
     const d = el.dataset;
+    if (el.id==='tile-value') return 'tileTransparency';
     if (d.wField || d.story || d.feat || d.wPill) return d.wField || d.story || d.feat || d.wPill;
     if (d.qid) return 'rule:' + d.qid;
     if (d.terrR != null) return 'cell:' + d.terrR + ':' + d.terrC;
@@ -107,7 +108,8 @@
       tag.className = 'peer-tag' + (same ? ' peer-overlap' : '');
       tag.textContent = here.get(key).join('、') + (same ? ' 也在這一格，請先協調' : ' 正在編輯');
       // Do not insert siblings into a board grid or into select controls.
-      if (target.matches('input,select,textarea')) target.insertAdjacentElement('beforebegin',tag);
+      if (key==='tileTransparency') target.closest('.tile-settings').prepend(tag);
+      else if (target.matches('input,select,textarea')) target.insertAdjacentElement('beforebegin',tag);
       else if (target.matches('.q-block,[data-art-slot]')) target.prepend(tag);
       else {
         const group = target.closest('.board-scroll,.q-block,.panel');

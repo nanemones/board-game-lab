@@ -25,7 +25,7 @@ test('preview and export paint the same fills and keep text and lines opaque',()
   for(const id of ['A','B','E']) {
     const p=blank(id);
     if(id==='A')p.components.terrainCells=[{r:0,c:0,type:'safe_zone'}];
-    for (const value of [0,50,100]) {
+    for (const value of [0,37,50,82,100]) {
       p.printOptions.tileTransparency=value;
       const render=preview=>{
         const fills=[],texts=[],lines=[];
